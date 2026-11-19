@@ -28,7 +28,7 @@ namespace Aquarius.Prototype
             bool captured = Application.isFocused && Cursor.lockState == CursorLockMode.Locked;
             if (!captured) { water.Release(); wasCaptured = false; return; }
             if (!wasCaptured) { wasCaptured = true; return; }
-            if (Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame) { water.ResetWater(); return; }
+            if (Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame) { water.ResetWater(); ResetSourceDraws(); return; }
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) { water.Release(); return; }
             Ray ray = new Ray(view.transform.position, view.transform.forward);
             FrozenWaterStructure aimedIce = FindIce(ray);
@@ -44,14 +44,14 @@ namespace Aquarius.Prototype
             {
                 bool foundWater = water.TryPick(ray, reach, out int index, out float waterDistance) && !Obstructed(ray, waterDistance);
                 float sourceDistance = reach;
-                bool foundSource = TryFindSource(ray, out _, out sourceDistance);
+                bool foundSource = TryFindSource(ray, out WaterSource aimedSource, out sourceDistance);
                 bool pickup = foundWater && (!foundSource || waterDistance <= sourceDistance);
-                hint = pickup ? "Hold LMB to bend fallen water" : aimedIce != null ? "F melts the aimed ice structure" : foundSource ? "Hold LMB to draw from the water source" : "Aim at water to bend, or ice to melt";
+                hint = pickup ? "Hold LMB to bend fallen water" : aimedIce != null ? "F melts the aimed ice structure" : foundSource ? (aimedSource.DrawsRemaining > 0 ? (aimedSource.infiniteSupply ? "Hold LMB to draw water | Infinite supply" : "Hold LMB to draw water | Draws left: " + aimedSource.DrawsRemaining) : "Basin empty - reuse loose water or find another supply") : "Aim at water to bend, or ice to melt";
                 if (Mouse.current.leftButton.wasPressedThisFrame)
                 {
                     swipe = 0;
                     if (pickup) { SetHoldDistance(waterDistance); water.BeginPickup(index); }
-                    else if (foundSource) { SetHoldDistance(sourceDistance); water.BeginSource(ray.GetPoint(sourceDistance)); }
+                    else if (foundSource) { SetHoldDistance(sourceDistance); aimedSource.TryBeginDraw(water, ray.GetPoint(sourceDistance)); }
                 }
             }
             if (water.IsHeld)
@@ -66,6 +66,12 @@ namespace Aquarius.Prototype
                 water.SetTarget(ManipulationTarget, swipe);
                 hint = "BENDING - F commits this mass; earlier ice stays solid";
             }
+        }
+        public void ResetSourceDraws()
+        {
+            if (source != null) source.ResetDraws();
+            if (additionalSources != null)
+                foreach (var supply in additionalSources) if (supply != null) supply.ResetDraws();
         }
         public void SetHoldDistance(float distance)
         {
@@ -116,18 +122,18 @@ namespace Aquarius.Prototype
             return false;
         }
         void OnDisable() { if (water != null) water.Release(); }
+        GUIStyle feedbackStyle;
         void OnGUI()
         {
-            GUI.Box(new Rect(12, 74, 660, 75), "WATER + ICE | " + hint + "\nF while bending: freeze held mass | Aim at ice + F: melt only that structure\nEarlier ice persists | Backspace clears all water/ice | R resets player");
             if (water == null) return;
-            GUI.Label(new Rect(12, 150, 660, 24), "Ice structures: " + water.FrozenCount + (water.IsHeld ? " | Depth: " + holdDistance.ToString("F1") + " m | Wheel pushes/pulls" : ""));
-            if (water.AtLengthLimit) GUI.Label(new Rect(12, 174, 660, 24), "Full stream length: the tail follows your guidance.");
-            if (water.BudgetFull) GUI.Label(new Rect(12, 198, 660, 24), "Liquid budget full. Freeze or reuse water before drawing more.");
-            if (!string.IsNullOrEmpty(water.FreezeMessage)) GUI.Label(new Rect(12, 222, 660, 24), water.FreezeMessage);
+            if (feedbackStyle == null) feedbackStyle = new GUIStyle(GUI.skin.label)
+            { fontSize = 20, wordWrap = true, normal = { textColor = Color.white } };
+            string feedback = !string.IsNullOrEmpty(water.FreezeMessage) ? water.FreezeMessage :
+                water.BudgetFull ? "Water limit reached — freeze or reuse existing water" : hint;
+            float width = Mathf.Min(660, Screen.width - 32);
+            float height = feedbackStyle.CalcHeight(new GUIContent(feedback), width);
+            GUI.Box(new Rect(8, Screen.height - height - 24, width + 16, height + 16), GUIContent.none);
+            GUI.Label(new Rect(16, Screen.height - height - 16, width, height), feedback, feedbackStyle);
         }
     }
 }
-
-
-
-

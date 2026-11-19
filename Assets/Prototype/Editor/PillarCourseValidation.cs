@@ -66,12 +66,12 @@ namespace Aquarius.Prototype.Editor
                 var controller = player.GetComponent<CharacterController>();
                 controller.enabled = false; player.transform.position = new Vector3(0,0.2f,5); controller.enabled = true;
                 course.CheckProgress();
-                Require(course.Falls == 1 && Vector3.Distance(player.transform.position, spawn) < 0.01f && structure.IsSolid, "River contact must reset the player while preserving ice.");
+                Require(course.Falls == 0 && Vector3.Distance(player.transform.position, new Vector3(0,0.2f,5)) < 0.01f && structure.IsSolid, "Grass-level contact must not reset the player or remove ice.");
                 controller.enabled = false; player.transform.position = tops[1] + Vector3.up * 0.05f; controller.enabled = true; course.CheckProgress();
                 Require(!course.ReachedDestination, "Intermediate pillars must not complete the course.");
                 controller.enabled = false; player.transform.position = tops[3] + Vector3.up * 0.05f; controller.enabled = true; course.CheckProgress();
                 Require(course.ReachedDestination, "Reaching the goal pillar should register completion.");
-                string success = "PASS: preserved sandbox/movement, four accessible basins, blocked direct route, clear alternate bend, visible destination, starting-basin construction, river reset with persistent ice, distinct goal arrival.";
+                string success = "PASS: preserved sandbox/movement, four accessible basins, blocked direct route, clear alternate bend, visible destination, starting-basin construction, safe ground without respawn, persistent ice, distinct goal arrival.";
                 File.WriteAllText(report, success); Debug.Log(success);
             }
             catch(Exception e) { File.WriteAllText(report, "FAIL: " + e); Debug.LogException(e); }

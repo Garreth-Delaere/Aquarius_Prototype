@@ -8,6 +8,9 @@ namespace Aquarius.Prototype
         public Transform cameraPivot;
         [Range(0.01f, 1f)] public float mouseSensitivity = 0.1f;
         [Range(30f, 89f)] public float pitchLimit = 80f;
+        [Header("Controls overlay")]
+        [Range(16, 32)] public int controlsFontSize = 22;
+        GUIStyle controlsStyle;
         float pitch;
         bool skipDelta;
 
@@ -35,7 +38,14 @@ namespace Aquarius.Prototype
         public void ResetPitch() { pitch = 0f; if (cameraPivot != null) cameraPivot.localRotation = Quaternion.identity; }
         void OnGUI()
         {
-            GUI.Box(new Rect(12, 12, 510, 54), "Movement test: WASD move | Mouse look | Space jump\nR reset | Esc release cursor | Click to resume");
+            if (controlsStyle == null) controlsStyle = new GUIStyle(GUI.skin.label)
+            { wordWrap = true, normal = { textColor = Color.white } };
+            controlsStyle.fontSize = controlsFontSize;
+            const string controls = "\u2022 WASD \u2014 move\n\u2022 Hold Left Shift \u2014 sprint\n\u2022 Mouse \u2014 look\n\u2022 Space \u2014 jump\n\u2022 Hold LMB \u2014 draw / guide water\n\u2022 Scroll \u2014 push / pull water\n\u2022 F while bending \u2014 freeze\n\u2022 Aim at ice + F \u2014 melt\n\u2022 R \u2014 return to start\n\u2022 Esc \u2014 release cursor";
+            float width = Mathf.Min(460, Screen.width - 32);
+            float height = controlsStyle.CalcHeight(new GUIContent(controls), width);
+            GUI.Box(new Rect(8, 8, width + 16, height + 16), GUIContent.none);
+            GUI.Label(new Rect(16, 16, width, height), controls, controlsStyle);
             GUI.Label(new Rect(Screen.width / 2f - 4, Screen.height / 2f - 10, 20, 20), "+");
         }
     }

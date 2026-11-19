@@ -9,6 +9,8 @@ namespace Aquarius.Prototype
         public WaterStream water;
         public Transform destination;
         public Vector3 destinationSize = new Vector3(3.8f, 2.4f, 3.8f);
+        [Tooltip("Legacy river hazard. Leave disabled for walkable grass terrain.")]
+        public bool enableRiverReset = false;
         public float riverResetHeight = 0.45f;
         public bool ReachedDestination { get; private set; }
         public int Falls { get; private set; }
@@ -16,7 +18,7 @@ namespace Aquarius.Prototype
         public void CheckProgress()
         {
             if (player == null) return;
-            if (player.transform.position.y < riverResetHeight)
+            if (enableRiverReset && player.transform.position.y < riverResetHeight)
             {
                 if (water != null) water.Release();
                 player.ResetPlayer(); Falls++;
@@ -27,10 +29,8 @@ namespace Aquarius.Prototype
         }
         void OnGUI()
         {
-            GUI.Box(new Rect(12, 260, 660, 65), ReachedDestination ?
-                "DESTINATION REACHED\nYour ice route is still here. Try another route, or melt and rebuild it." :
-                "PILLAR COURSE | Reach the gold beacon\nBlue basins supply water. Build ice around the rock and across the canyon.\nRiver contact resets you to the start; your ice constructions remain.");
-            if (Falls > 0) GUI.Label(new Rect(12, 330, 660, 24), "River resets: " + Falls);
+            if (ReachedDestination)
+                GUI.Box(new Rect(Screen.width - 310, 12, 298, 40), "DESTINATION REACHED");
         }
     }
 }

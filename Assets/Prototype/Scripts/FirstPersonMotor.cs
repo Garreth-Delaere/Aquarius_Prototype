@@ -8,6 +8,7 @@ namespace Aquarius.Prototype
     {
         public InputActionAsset inputActions;
         [Min(0.1f)] public float walkingSpeed = 3f;
+        [Min(0.1f)] public float sprintSpeed = 5.5f;
         [Min(0f)] public float jumpHeight = 1f;
         [Min(0.1f)] public float gravity = 18f;
         [Range(0f, 80f)] public float slopeLimit = 55f;
@@ -18,7 +19,7 @@ namespace Aquarius.Prototype
 
         CharacterController controller;
         InputActionAsset actions;
-        InputAction move, jump;
+        InputAction move, jump, sprint;
         Vector3 horizontalVelocity, spawnPosition;
         Quaternion spawnRotation;
         float verticalVelocity;
@@ -33,28 +34,30 @@ namespace Aquarius.Prototype
             actions = Instantiate(inputActions);
             move = actions.FindAction("Player/Move", true);
             jump = actions.FindAction("Player/Jump", true);
+            sprint = actions.FindAction("Player/Sprint", false);
         }
-        void OnEnable() { move?.Enable(); jump?.Enable(); }
-        void OnDisable() { move?.Disable(); jump?.Disable(); }
+        void OnEnable() { move?.Enable(); jump?.Enable(); sprint?.Enable(); }
+        void OnDisable() { move?.Disable(); jump?.Disable(); sprint?.Disable(); }
         void OnDestroy() { if (actions != null) Destroy(actions); }
 
         void Update()
         {
             bool captured = Cursor.lockState == CursorLockMode.Locked;
             Vector2 input = captured ? move.ReadValue<Vector2>() : Vector2.zero;
-            SimulateMovement(input, captured && jump.WasPressedThisFrame(), Time.deltaTime);
+            SimulateMovement(input, captured && jump.WasPressedThisFrame(), Time.deltaTime, captured && sprint != null && sprint.IsPressed());
             if (transform.position.y < resetBelowY || (captured && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)) ResetPlayer();
         }
 
         // Separate input sampling from movement so traversal can also be checked in the editor.
-        public void SimulateMovement(Vector2 input, bool jumpPressed, float dt)
+        public void SimulateMovement(Vector2 input, bool jumpPressed, float dt, bool sprintHeld = false)
         {
             if (dt <= 0) return;
             if (controller == null) controller = GetComponent<CharacterController>();
             controller.slopeLimit = slopeLimit;
             controller.stepOffset = stepHeight;
             input = Vector2.ClampMagnitude(input, 1f);
-            Vector3 desired = (transform.right * input.x + transform.forward * input.y) * walkingSpeed;
+            float speed = sprintHeld ? Mathf.Max(walkingSpeed, sprintSpeed) : walkingSpeed;
+            Vector3 desired = (transform.right * input.x + transform.forward * input.y) * speed;
             bool supported = FindGround(out Vector3 normal) && verticalVelocity <= 0f;
             bool steep = supported && Vector3.Angle(normal, Vector3.up) > slopeLimit + 0.5f;
             bool grounded = controller.isGrounded || supported;

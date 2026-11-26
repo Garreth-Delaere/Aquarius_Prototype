@@ -120,6 +120,11 @@ namespace Aquarius.Prototype
             return !float.IsPositiveInfinity(nearest);
         }
 
+        public void OnNewIceSupport()
+        {
+            ledge?.Cancel();
+            if (verticalVelocity < 0) verticalVelocity = 0;
+        }
         public void ResetPlayer()
         {
             ledge?.Cancel(); timeSinceJump = 100f; ResetVersion++;

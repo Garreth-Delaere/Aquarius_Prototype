@@ -7,13 +7,15 @@ namespace Aquarius.Prototype
     public sealed class PlayerLedgeClimb : MonoBehaviour
     {
         public bool assistanceEnabled = true;
-        [Min(0.1f)] public float forwardReach = 0.7f;
+        [Min(0.1f)] public float forwardReach = 1f;
         [Min(0.05f)] public float minimumRise = 0.1f;
-        [Min(0.1f)] public float maximumRise = 1.05f;
+        [Min(0.1f)] public float maximumRise = 1.45f;
         [Min(0.01f)] public float landingInset = 0.18f;
         [Min(0.01f)] public float surfaceClearance = 0.045f;
         [Min(0.1f)] public float climbSpeed = 6f;
-        [Min(0.1f)] public float jumpCatchWindow = 0.9f;
+        [Min(0.1f)] public float jumpCatchWindow = 1.3f;
+        [Min(0f)] public float maximumUpwardCatchSpeed = 5f;
+        [Range(20f, 85f)] public float minimumFaceAngle = 40f;
         public LayerMask ledgeMask = ~0;
         public bool IsClimbing { get; private set; }
         public int ClimbCount { get; private set; }
@@ -29,13 +31,13 @@ namespace Aquarius.Prototype
 
         public bool TryBegin(Vector2 movement, float verticalSpeed, float timeSinceJump)
         {
-            if (!assistanceEnabled || IsClimbing || movement.y < 0.25f || verticalSpeed > 2f ||
+            if (!assistanceEnabled || IsClimbing || movement.y < 0.1f || verticalSpeed > maximumUpwardCatchSpeed ||
                 timeSinceJump > jumpCatchWindow) return false;
             if (capsule == null) capsule = GetComponent<CharacterController>();
             if (capsule.isGrounded) return false;
             Vector3 feet = transform.position;
             Vector3 forward = transform.forward;
-            // A near-vertical face in front, followed by a downward top probe just inside it.
+            // Catch steep faces from a forgiving angle; the top still has to support ordinary walking.
             if (!FindFace(feet, forward, out RaycastHit face)) return false;
             Vector3 inside = face.point + forward * (capsule.radius + landingInset);
             Vector3 probe = new Vector3(inside.x, feet.y + maximumRise + surfaceClearance, inside.z);
@@ -43,7 +45,9 @@ namespace Aquarius.Prototype
                 top.collider != face.collider || Vector3.Angle(top.normal, Vector3.up) > capsule.slopeLimit) return false;
             float rise = top.point.y - feet.y;
             if (rise < minimumRise || rise > maximumRise) return false;
-            LandingPosition = new Vector3(inside.x, top.point.y + surfaceClearance, inside.z);
+            // Rounded feet need extra vertical clearance on an incline, even when its top is walkable.
+            float slopeClearance = capsule.radius * (1f / Mathf.Max(.2f, top.normal.y) - 1f);
+            LandingPosition = new Vector3(inside.x, top.point.y + surfaceClearance + slopeClearance, inside.z);
             raisedPosition = new Vector3(feet.x, LandingPosition.y, feet.z);
             // Verify destination, headroom, and both legs of the L-shaped route with the full capsule.
             if (!ClearAt(LandingPosition) || !ClearAt(raisedPosition) ||
@@ -70,10 +74,11 @@ namespace Aquarius.Prototype
         }
         bool FindFace(Vector3 feet, Vector3 forward, out RaycastHit face)
         {
-            // Thin frozen ribbons may have empty space below their vertical edge.
-            for (int i = 0; i < 6; i++)
-                if (Nearest(feet + Vector3.up * Mathf.Lerp(minimumRise, maximumRise, i / 5f), forward, forwardReach, out face) &&
-                    Mathf.Abs(face.normal.y) <= 0.35f && Vector3.Dot(face.normal, -forward) >= 0.5f) return true;
+            // Keep thin-ice coverage as the height range grows; work is bounded to 16 probes.
+            float highestFaceNormal = Mathf.Cos(minimumFaceAngle * Mathf.Deg2Rad);
+            for (int i = 0; i < 16; i++)
+                if (Nearest(feet + Vector3.up * Mathf.Lerp(minimumRise, maximumRise, i / 15f), forward, forwardReach, out face) &&
+                    face.normal.y >= -.1f && face.normal.y <= highestFaceNormal && Vector3.Dot(face.normal, -forward) >= 0.25f) return true;
             face = default; return false;
         }
         void Endpoints(Vector3 at, out Vector3 a, out Vector3 b, out float radius)

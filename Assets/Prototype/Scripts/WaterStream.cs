@@ -48,6 +48,22 @@ namespace Aquarius.Prototype
         public LayerMask environmentMask = ~0;
         public Transform ignoredPlayer;
 
+        [Header("Loose water lifetime")]
+        public bool expireLooseWater = true;
+        [Min(0.1f)] public float looseWaterLifetime = 15f;
+        [Min(0f)] public float looseWaterFadeDuration = 3f;
+        [Header("Frozen water lifetime")]
+        public bool expireFrozenWater = true;
+        [Min(0.1f)] public float frozenWaterLifetime = 30f;
+        [Min(0f)] public float iceWarningDuration = 5f;
+        [Tooltip("Experimental alternative. Off removes expired ice without spawning its liquid snapshot.")]
+        public bool reclaimAutomaticallyExpiredIce = false;
+        [Header("Forgiving tutorial lifetimes (optional region)")]
+        public bool useTutorialLifetimes = true;
+        public Transform tutorialLifetimeSpace;
+        public Bounds tutorialLifetimeRegion = new Bounds(new Vector3(0, 2, 0), new Vector3(15, 8, 15));
+        [Min(0.1f)] public float tutorialLooseWaterLifetime = 30f;
+        [Min(0.1f)] public float tutorialFrozenWaterLifetime = 60f;
         [Header("Returning water to basins")]
         [Min(0.05f)] public float basinReturnDuration = 0.35f;
         public struct Droplet
@@ -56,6 +72,7 @@ namespace Aquarius.Prototype
             public bool grounded;
             public int shapeId;
             public float basinReturn;
+            public float looseAge, looseLifetime;
         }
         readonly List<Droplet> droplets = new List<Droplet>();
         readonly List<int> selected = new List<int>();
@@ -81,6 +98,7 @@ namespace Aquarius.Prototype
         public int FrozenCount => frozen.Count;
         public string FreezeMessage { get; private set; }
         public IReadOnlyList<Droplet> Droplets => droplets;
+        public WaterProjectileSystem Projectiles { get; private set; }
         public bool IsHeld { get; private set; }
         public int SelectedCount => selected.Count;
         public bool BudgetFull => droplets.Count >= dropletBudget;
@@ -90,6 +108,9 @@ namespace Aquarius.Prototype
         public void Initialize()
         {
             returnSources = FindObjectsByType<WaterSource>(FindObjectsSortMode.None);
+            Projectiles = GetComponent<WaterProjectileSystem>();
+            if (Projectiles == null) Projectiles = gameObject.AddComponent<WaterProjectileSystem>();
+            Projectiles.Bind(this);
             display = GetComponent<WaterDropletRenderer>();
             display.Initialize(dropletBudget);
             ice = GetComponent<WaterIceSurface>();
@@ -114,21 +135,57 @@ namespace Aquarius.Prototype
             target = droplets[index].position;
             for (int i = 0; i < droplets.Count; i++)
                 if ((droplets[i].position - target).sqrMagnitude <= pickupRadius * pickupRadius && ClearGatherPath(droplets[i].position, target))
-                { selected.Add(i); selectedSet.Add(i); var drop = droplets[i]; drop.shapeId = currentShapeId; drop.basinReturn = 0; droplets[i] = drop; }
+                { selected.Add(i); selectedSet.Add(i); var drop = droplets[i]; drop.shapeId = currentShapeId; drop.basinReturn = 0; drop.looseAge = drop.looseLifetime = 0; droplets[i] = drop; }
             // Start exactly where the selected water is; no source-position reset.
             sourcePosition = guidedTarget = target; followVelocity = Vector3.zero;
             guide.Add(target); guide.Add(target);
             IsHeld = selected.Count > 0; return IsHeld;
         }
+        internal IReadOnlyList<WaterSource> ReturnSources => returnSources;
+        internal bool TryGetControlledWaterOrigin(int quantity, out Vector3 origin)
+        {
+            origin = Vector3.zero;
+            if (!IsHeld || quantity <= 0 || selected.Count < quantity) return false;
+            // The first selected lanes form the leading end of the existing guide.
+            for (int i = 0; i < quantity; i++) origin += droplets[selected[i]].position;
+            origin /= quantity; return true;
+        }
+        internal bool ConsumeControlledWater(int quantity)
+        {
+            if (!TryGetControlledWaterOrigin(quantity, out _)) return false;
+            returnSelection.Clear(); int write = 0, spent = 0;
+            for (int read = 0; read < droplets.Count; read++)
+            {
+                if (spent < quantity && read == selected[spent]) { spent++; continue; }
+                droplets[write] = droplets[read];
+                if (selectedSet.Contains(read)) returnSelection.Add(write);
+                write++;
+            }
+            droplets.RemoveRange(write, droplets.Count - write);
+            selected.Clear(); selected.AddRange(returnSelection);
+            selectedSet.Clear(); foreach (int index in selected) selectedSet.Add(index);
+            // A source may finish supplying its already-authorized 160-droplet draw.
+            if (selected.Count == 0 && (!drawing || emitted >= dropletsPerDraw)) Release();
+            if (display != null) display.Show(this);
+            return true;
+        }
         public void SetTarget(Vector3 position, float speed) { target = position; swipe = Mathf.Clamp01(speed); }
         public void Release()
         {
+            // Only the held selection gets a new clock. Repeated idle Release calls do not prolong loose water.
+            foreach (int index in selected)
+                if (index >= 0 && index < droplets.Count)
+                {
+                    var drop = droplets[index]; drop.looseAge = 0;
+                    drop.looseLifetime = GetLooseLifetime(drop.position); droplets[index] = drop;
+                }
             magnetTimer = 0; gatherCursor = 0;
             IsHeld = drawing = false; selected.Clear(); selectedSet.Clear(); guide.Clear(); distances.Clear();
             emission = 0; swipe = 0; followVelocity = Vector3.zero; AtLengthLimit = false;
         }
         public void ResetWater()
         {
+            if (Projectiles != null) Projectiles.Clear();
             Release(); ClearStructures(); droplets.Clear(); nextShapeId = 0; accumulator = 0; FreezeMessage = null;
             if (display != null) display.Show(this);
         }
@@ -148,23 +205,27 @@ namespace Aquarius.Prototype
             frozen.Add(structure);
             // Selection indices are ascending; remove backwards to preserve other liquid.
             for (int i = selected.Count - 1; i >= 0; i--) droplets.RemoveAt(selected[i]);
+            selected.Clear(); selectedSet.Clear(); // Committed drops are no longer a loose-water release.
             Release(); FreezeMessage = null;
             if (display != null) display.Show(this);
             return true;
         }
-        public bool Melt(FrozenWaterStructure structure)
+        public bool Melt(FrozenWaterStructure structure) => RemoveStructure(structure, true);
+        public bool Expire(FrozenWaterStructure structure) => RemoveStructure(structure, reclaimAutomaticallyExpiredIce);
+        bool RemoveStructure(FrozenWaterStructure structure, bool reclaimWater)
         {
             if (structure == null || structure.Owner != this || !frozen.Remove(structure)) return false;
             structure.DisableCollision(); // Remove support immediately, before the next liquid step.
             int restoredShape = nextShapeId++;
-            foreach (var saved in structure.Snapshot)
+            if (reclaimWater) foreach (var saved in structure.Snapshot)
             {
-                var drop = saved; drop.position += structure.Displacement; drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0;
+                var drop = saved; drop.position += structure.Displacement; drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0; drop.looseAge = 0; drop.looseLifetime = GetLooseLifetime(drop.position);
                 droplets.Add(drop);
             }
             // Puddles that were sleeping on this structure must fall too.
             for (int i = 0; i < droplets.Count; i++)
             { var drop = droplets[i]; drop.grounded = false; droplets[i] = drop; }
+            structure.ReleaseResources();
             FreezeMessage = null; Dispose(structure.gameObject);
             if (display != null) display.Show(this);
             return true;
@@ -172,21 +233,28 @@ namespace Aquarius.Prototype
         void ClearStructures()
         {
             foreach (var structure in frozen)
-                if (structure != null) { structure.DisableCollision(); Dispose(structure.gameObject); }
+                if (structure != null) { structure.ReleaseResources(); Dispose(structure.gameObject); }
             frozen.Clear();
         }
         static void Dispose(Object obj) { if (Application.isPlaying) Destroy(obj); else DestroyImmediate(obj); }
-        void OnDisable() { Release(); }
+        void OnDisable() { Release(); if (Projectiles != null) Projectiles.Clear(); }
         void OnDestroy() { ClearStructures(); }
         void LateUpdate()
         {
             const float step = 1f / 90f;
             accumulator += Mathf.Min(Time.deltaTime, 0.06f);
-            while (accumulator >= step) { SimulateStep(step); accumulator -= step; }
+            while (accumulator >= step) { SimulateFluidStep(step); accumulator -= step; }
+            // Lifetimes use frame time, not the fluid catch-up cap: low FPS must not prolong water.
+            UpdateBasinReturns(Time.deltaTime);
             if (display != null) display.Show(this);
         }
         // Also used by editor validation to exercise the actual simulation deterministically.
         public void SimulateStep(float dt)
+        {
+            if (dt <= 0) return;
+            SimulateFluidStep(dt); UpdateBasinReturns(dt);
+        }
+        void SimulateFluidStep(float dt)
         {
             elapsed += dt;
             if (IsHeld)
@@ -287,7 +355,17 @@ namespace Aquarius.Prototype
                 MoveWithCollision(ref drop, dt, held);
                 droplets[i] = drop;
             }
-            UpdateBasinReturns(dt);
+        }
+        bool InTutorialLifetimeRegion(Vector3 position) => useTutorialLifetimes && tutorialLifetimeSpace != null &&
+            tutorialLifetimeRegion.Contains(tutorialLifetimeSpace.InverseTransformPoint(position));
+        public float GetFrozenLifetime(Vector3 position) => Mathf.Max(0.1f, InTutorialLifetimeRegion(position) ? tutorialFrozenWaterLifetime : frozenWaterLifetime);
+        float GetLooseLifetime(Vector3 position) => Mathf.Max(0.1f, InTutorialLifetimeRegion(position) ? tutorialLooseWaterLifetime : looseWaterLifetime);
+        public float DropletVisibility(Droplet drop)
+        {
+            float visible = 1f - Mathf.Clamp01(drop.basinReturn);
+            if (expireLooseWater && drop.looseLifetime > 0 && looseWaterFadeDuration > 0)
+                visible *= Mathf.Clamp01((drop.looseLifetime - drop.looseAge) / Mathf.Min(drop.looseLifetime, looseWaterFadeDuration));
+            return visible;
         }
         void UpdateBasinReturns(float dt)
         {
@@ -299,29 +377,36 @@ namespace Aquarius.Prototype
             {
                 var drop = droplets[i];
                 if (IsHeld && selectedSet.Contains(i))
-                { if (drop.basinReturn > 0) { drop.basinReturn = 0; droplets[i] = drop; } continue; }
+                { drop.basinReturn = drop.looseAge = drop.looseLifetime = 0; droplets[i] = drop; continue; }
+                if (expireLooseWater)
+                {
+                    if (drop.looseLifetime <= 0) drop.looseLifetime = GetLooseLifetime(drop.position);
+                    drop.looseAge += dt;
+                    remove |= drop.looseAge >= drop.looseLifetime;
+                }
                 if (scan && drop.grounded && drop.basinReturn == 0 && returnSources != null)
                     foreach (var source in returnSources)
                         if (source != null && source.gameObject.scene == gameObject.scene && source.ContainsReturnedWater(drop.position))
                         { drop.basinReturn = 0.0001f; break; }
-                if (drop.basinReturn <= 0) continue;
-                drop.basinReturn += dt / Mathf.Max(0.05f, basinReturnDuration);
-                droplets[i] = drop; remove |= drop.basinReturn >= 1;
+                if (drop.basinReturn > 0)
+                { drop.basinReturn += dt / Mathf.Max(0.05f, basinReturnDuration); remove |= drop.basinReturn >= 1; }
+                droplets[i] = drop;
             }
             if (!remove) return;
-            // Compact once, preserving order and the held selection even when earlier
-            // loose droplets vanish while the player is bending a different mass.
+            // One stable compaction handles both expirations and basin returns, remapping the held selection.
             returnSelection.Clear(); int write = 0;
             for (int read = 0; read < droplets.Count; read++)
             {
-                if (droplets[read].basinReturn >= 1) continue;
-                droplets[write] = droplets[read];
+                var drop = droplets[read];
+                if (drop.basinReturn >= 1 || (expireLooseWater && drop.looseLifetime > 0 && drop.looseAge >= drop.looseLifetime)) continue;
+                droplets[write] = drop;
                 if (selectedSet.Contains(read)) returnSelection.Add(write);
                 write++;
             }
             droplets.RemoveRange(write, droplets.Count - write);
             selected.Clear(); selected.AddRange(returnSelection);
             selectedSet.Clear(); foreach (int index in selected) selectedSet.Add(index);
+            gatherCursor = droplets.Count == 0 ? 0 : gatherCursor % droplets.Count;
         }
         void GatherNearbyWater()
         {
@@ -350,7 +435,7 @@ namespace Aquarius.Prototype
                 if (nearest < 0) continue;
                 checks++;
                 if (!ClearGatherPath(drop.position, gatheringAnchors[nearest])) continue;
-                drop.shapeId = currentShapeId; drop.grounded = false; drop.basinReturn = 0;
+                drop.shapeId = currentShapeId; drop.grounded = false; drop.basinReturn = 0; drop.looseAge = drop.looseLifetime = 0;
                 droplets[i] = drop; selected.Add(i); selectedSet.Add(i); changed = true;
             }
             // Bound physics work and rotate the starting index so blocked water cannot

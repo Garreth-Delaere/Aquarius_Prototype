@@ -15,6 +15,10 @@ namespace Aquarius.Prototype
         [Min(0.1f)] public float maximumConnectionGap = 0.8f;
         [Range(0, 2)] public int smoothingPasses = 2;
         [Range(0.01f, 0.25f)] public float edgeBevel = 0.15f;
+        [Header("Safe freezing beneath player")]
+        public bool allowUnderfootFreezing = true;
+        [Range(0f, 0.5f)] public float maximumUnderfootLift = .35f;
+        [Min(0.005f)] public float underfootClearance = .035f;
         [Header("Magic ice hover")]
         [Range(0f, 0.1f)] public float hoverAmplitude = 0.06f;
         [Min(0f)] public float hoverFrequency = 0.35f;
@@ -24,6 +28,12 @@ namespace Aquarius.Prototype
         Mesh mesh;
         MeshCollider collision;
         Material fallbackMaterial;
+        MeshRenderer iceRenderer;
+        MaterialPropertyBlock warningProperties;
+        Color originalColor;
+        bool wasWarning;
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly int ColorId = Shader.PropertyToID("_Color");
         public MeshCollider Collision => collision;
         public bool IsSolid => collision != null && collision.enabled && collision.sharedMesh != null;
         struct Section { public Vector3 centre; public float width; }
@@ -32,6 +42,7 @@ namespace Aquarius.Prototype
 
         public void CopySettingsFrom(WaterIceSurface template)
         {
+            allowUnderfootFreezing = template.allowUnderfootFreezing; maximumUnderfootLift = template.maximumUnderfootLift; underfootClearance = template.underfootClearance;
             hoverAmplitude = template.hoverAmplitude; hoverFrequency = template.hoverFrequency; anchorContactTolerance = template.anchorContactTolerance;
             iceMaterial = template.iceMaterial; dropletsPerSection = template.dropletsPerSection;
             surfacePadding = template.surfacePadding; thickness = template.thickness;
@@ -94,19 +105,14 @@ namespace Aquarius.Prototype
                 if (shader != null) fallbackMaterial = new Material(shader) { color = new Color(0.65f, 0.9f, 1f) };
             }
             var renderer = iceObject.GetComponent<MeshRenderer>(); renderer.sharedMaterial = iceMaterial != null ? iceMaterial : fallbackMaterial;
+            iceRenderer = renderer;
+            originalColor = renderer.sharedMaterial != null && renderer.sharedMaterial.HasProperty(BaseColorId) ? renderer.sharedMaterial.GetColor(BaseColorId) : new Color(.65f,.9f,1);
+            wasWarning = false; renderer.SetPropertyBlock(null);
             renderer.enabled = true; collision.convex = false; collision.sharedMesh = mesh; collision.enabled = true;
             Physics.SyncTransforms();
-            // Reject creation through the player's capsule rather than ejecting or trapping them.
             var player = ignoredPlayer != null ? ignoredPlayer.GetComponent<CharacterController>() : null;
-            if (player != null && player.enabled)
-            {
-                Vector3 centre = player.transform.TransformPoint(player.center);
-                float half = Mathf.Max(0, player.height * 0.5f - player.radius);
-                Collider[] overlaps = Physics.OverlapCapsule(centre + player.transform.up * half, centre - player.transform.up * half,
-                    player.radius + 0.015f, ~0, QueryTriggerInteraction.Ignore);
-                foreach (var hit in overlaps) if (hit == collision)
-                { reason = "Step clear of the water before freezing it."; Clear(); return false; }
-            }
+            if (!IcePlayerSupport.Resolve(player, collision, allowUnderfootFreezing, maximumUnderfootLift, underfootClearance, out reason))
+            { Clear(); return false; }
             return true;
         }
         void AddRun(List<Section> run, List<Vector3> vertices, List<int> triangles)
@@ -175,6 +181,18 @@ namespace Aquarius.Prototype
         static Section Blend(Section a, Section b, float t) => new Section
         { centre = Vector3.Lerp(a.centre, b.centre, t), width = Mathf.Lerp(a.width, b.width, t) };
         static void Triangle(List<int> triangles, int a, int b, int c) { triangles.Add(a); triangles.Add(b); triangles.Add(c); }
+        // Color-only warning: geometry, opacity, and supporting collision stay unchanged until expiration.
+        public void SetMeltWarning(float fraction, float age)
+        {
+            if (iceRenderer == null || (!wasWarning && fraction <= 0)) return;
+            if (fraction <= 0) { iceRenderer.SetPropertyBlock(null); wasWarning = false; return; }
+            if (warningProperties == null) warningProperties = new MaterialPropertyBlock();
+            float pulse = .72f + .28f * Mathf.Sin(age * Mathf.PI * 4f);
+            Color color = Color.Lerp(originalColor, new Color(1f, .38f, .08f, originalColor.a), (.35f + .65f * fraction) * pulse);
+            color.a = originalColor.a;
+            warningProperties.SetColor(BaseColorId, color); warningProperties.SetColor(ColorId, color);
+            iceRenderer.SetPropertyBlock(warningProperties); wasWarning = true;
+        }
         public void Clear()
         {
             if (collision != null) { collision.enabled = false; collision.sharedMesh = null; }

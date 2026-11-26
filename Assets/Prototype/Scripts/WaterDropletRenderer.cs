@@ -69,7 +69,7 @@ namespace Aquarius.Prototype
             {
                 var drop = stream.Droplets[i];
                 float returning = Mathf.Clamp01(drop.basinReturn);
-                float diameter = stream.dropletRadius * 2f * (1f - returning);
+                float diameter = stream.dropletRadius * 2f * stream.DropletVisibility(drop);
                 float speed = drop.velocity.magnitude;
                 buffer[i] = new ParticleSystem.Particle
                 {
@@ -85,7 +85,7 @@ namespace Aquarius.Prototype
             particles.SetParticles(buffer, count);
             particlesPopulated = count > 0;
         }
-        static Mesh CreateDroplet(int detail)
+        internal static Mesh CreateDroplet(int detail)
         {
             Vector3[] corners = { Vector3.up * 0.5f, Vector3.down * 0.5f, Vector3.right * 0.5f, Vector3.forward * 0.5f, Vector3.left * 0.5f, Vector3.back * 0.5f };
             int[] faces = { 0,3,2, 0,4,3, 0,5,4, 0,2,5, 1,2,3, 1,3,4, 1,4,5, 1,5,2 };

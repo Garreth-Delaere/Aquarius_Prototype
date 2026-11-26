@@ -77,7 +77,7 @@ namespace Aquarius.Prototype
             float step = Mathf.Max(0.03f, cellSize);
             foreach (var drop in water.Droplets)
             {
-                float remaining = 1f - Mathf.Clamp01(drop.basinReturn);
+                float remaining = water.DropletVisibility(drop);
                 if (remaining < 0.04f) continue;
                 Vector3 centre = drop.position - Vector3.up * ((1 - remaining) * water.dropletRadius);
                 float radius = Mathf.Max(0.02f, water.dropletRadius * influenceRadiusMultiplier);

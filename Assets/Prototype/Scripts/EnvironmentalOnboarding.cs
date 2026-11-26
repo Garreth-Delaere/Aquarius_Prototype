@@ -24,6 +24,10 @@ namespace Aquarius.Prototype
         public float outsideMinimumY = 3.3f;
         [Range(18, 36)] public int fontSize = 24;
         public float feedbackDuration = 4f;
+        [Header("Optional outdoor projectile practice")]
+        public WaterPracticeTarget projectilePracticeTarget;
+        [Min(1)] public float projectilePromptRadius = 10f;
+        int initialShots;
         public bool Finished { get; private set; }
         public string CurrentPrompt { get; private set; }
         bool moved, looked, sprinted, jumped, climbed, drawn, scrolled, frozen, melted;
@@ -43,6 +47,7 @@ namespace Aquarius.Prototype
             initialSprint = player.SprintDistance; initialJump = player.JumpCount; initialClimb = ledge != null ? ledge.ClimbCount : 0;
             initialDraw = bending.AcquisitionCount; initialScroll = bending.ScrollCount; initialFreeze = bending.FreezeCount; initialMelt = bending.MeltCount;
             resetVersion = player.ResetVersion; Finished = false;
+            initialShots = bending.water.Projectiles != null ? bending.water.Projectiles.ShotsFired : 0;
             moved = looked = sprinted = jumped = climbed = drawn = scrolled = frozen = melted = false;
             lastFeedback = null; messageUntil = 0;
         }
@@ -54,7 +59,15 @@ namespace Aquarius.Prototype
             if (resetVersion != player.ResetVersion) ResetLessons();
             Vector3 at = tutorialSpace.InverseTransformPoint(player.transform.position);
             if (at.z > outsideStartZ && at.y >= outsideMinimumY) Finished = true;
-            if (Finished) { ShowWaterFeedback(); return; }
+            if (Finished)
+            {
+                if (ShowWaterFeedback()) return;
+                if (projectilePracticeTarget != null && projectilePracticeTarget.isActiveAndEnabled && bending.water.IsHeld &&
+                    bending.water.Projectiles != null && bending.water.Projectiles.ShotsFired == initialShots &&
+                    Vector3.Distance(player.transform.position, projectilePracticeTarget.transform.position) <= projectilePromptRadius)
+                    CurrentPrompt = "While bending, click LMB to shoot water.";
+                return;
+            }
             moveDistance += Vector3.ProjectOnPlane(player.transform.position - lastPosition, Vector3.up).magnitude;
             lastPosition = player.transform.position;
             moved |= moveDistance > 2.5f; looked |= Quaternion.Angle(firstRotation, player.transform.rotation) > 12f ||
@@ -87,7 +100,7 @@ namespace Aquarius.Prototype
         }
         bool ShowWaterFeedback()
         {
-            string feedback = bending.water.FreezeMessage;
+            string feedback = bending.water.Projectiles != null && !string.IsNullOrEmpty(bending.water.Projectiles.Feedback) ? bending.water.Projectiles.Feedback : bending.water.FreezeMessage;
             if (feedback != lastFeedback) { lastFeedback = feedback; messageUntil = Time.unscaledTime + feedbackDuration; }
             if (string.IsNullOrEmpty(feedback) || Time.unscaledTime >= messageUntil) return false;
             CurrentPrompt = feedback; return true;

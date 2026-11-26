@@ -43,11 +43,12 @@ namespace Aquarius.Prototype
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) { water.Release(); return; }
             ProcessBendingInput(Mouse.current.rightButton.isPressed, Mouse.current.rightButton.wasPressedThisFrame,
                 Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame,
-                Mouse.current.delta.ReadValue(), Mouse.current.scroll.ReadValue().y, Time.unscaledDeltaTime);
+                Mouse.current.delta.ReadValue(), Mouse.current.scroll.ReadValue().y, Time.unscaledDeltaTime, Mouse.current.leftButton.wasPressedThisFrame);
         }
         // Keep input sampling separate so the real acquisition/freeze path can be validated deterministically.
-        public void ProcessBendingInput(bool bendHeld, bool bendPressed, bool freezePressed, Vector2 pointerDelta, float wheel, float dt)
+        public void ProcessBendingInput(bool bendHeld, bool bendPressed, bool freezePressed, Vector2 pointerDelta, float wheel, float dt, bool shootPressed = false)
         {
+            bool heldAtStart = water.IsHeld;
             Ray ray = new Ray(view.transform.position, view.transform.forward);
             FrozenWaterStructure aimedIce = FindIce(ray);
             AimedIce = aimedIce; AimedWater = false;
@@ -85,6 +86,9 @@ namespace Aquarius.Prototype
                 ApplyScrollDepth(wheel);
                 water.SetTarget(ManipulationTarget, swipe);
                 hint = "BENDING - F commits this mass; earlier ice stays solid";
+                // F has priority above; acquisition and shooting never consume the same press.
+                if (shootPressed && bendHeld && heldAtStart && !bendPressed && water.Projectiles != null)
+                    water.Projectiles.TryShoot(new Ray(view.transform.position, view.transform.forward));
             }
         }
         public void ResetSourceDraws()
@@ -149,7 +153,8 @@ namespace Aquarius.Prototype
             if (water == null || !showLegacyFeedback) return;
             if (feedbackStyle == null) feedbackStyle = new GUIStyle(GUI.skin.label)
             { fontSize = 20, wordWrap = true, normal = { textColor = Color.white } };
-            string feedback = !string.IsNullOrEmpty(water.FreezeMessage) ? water.FreezeMessage :
+            string feedback = water.Projectiles != null && !string.IsNullOrEmpty(water.Projectiles.Feedback) ? water.Projectiles.Feedback :
+                !string.IsNullOrEmpty(water.FreezeMessage) ? water.FreezeMessage :
                 water.BudgetFull ? "Water limit reached — freeze or reuse existing water" : hint;
             float width = Mathf.Min(660, Screen.width - 32);
             float height = feedbackStyle.CalcHeight(new GUIContent(feedback), width);

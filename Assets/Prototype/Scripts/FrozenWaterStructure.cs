@@ -16,6 +16,10 @@ namespace Aquarius.Prototype
         Collider[] touching = new Collider[8];
         Collider[] candidates = new Collider[16];
         readonly HashSet<FrozenWaterStructure> visited = new HashSet<FrozenWaterStructure>();
+        public float Age { get; private set; }
+        public float Lifetime { get; private set; }
+        public float RemainingLifetime => Mathf.Max(0, Lifetime - Age);
+        public float WarningFraction { get; private set; }
         public bool IsAnchored { get; private set; }
         public Vector3 Displacement => transform.position - restPosition;
         public bool IsSolid => Surface != null && Surface.IsSolid;
@@ -26,11 +30,27 @@ namespace Aquarius.Prototype
             Surface = gameObject.AddComponent<WaterIceSurface>(); Surface.CopySettingsFrom(template);
             if (!Surface.Build(snapshot, owner.dropletRadius, owner.ignoredPlayer, out reason)) return false;
             restPosition = hoverCentre = transform.position; hoverTime = 0;
+            Age = 0; Lifetime = owner.GetFrozenLifetime(Surface.Collision.bounds.center);
             contactVertices = Surface.Collision.sharedMesh.vertices;
             CheckAnchoring();
             return true;
         }
+        void Update() { AdvanceLifetime(Time.deltaTime); }
         void FixedUpdate() { SimulateHover(Time.fixedDeltaTime); }
+        // Deterministic equivalent of both update paths for editor validation.
+        public void SimulateStep(float dt) { if (AdvanceLifetime(dt)) SimulateHover(dt); }
+        public bool AdvanceLifetime(float dt)
+        {
+            if (!IsSolid || Owner == null || dt <= 0) return IsSolid;
+            if (!Owner.expireFrozenWater)
+            { WarningFraction = 0; Surface.SetMeltWarning(0, Age); return true; }
+            Age += dt;
+            if (Age >= Lifetime) { Owner.Expire(this); return false; }
+            float warning = Mathf.Min(Lifetime, Mathf.Max(0, Owner.iceWarningDuration));
+            WarningFraction = warning > 0 ? Mathf.Clamp01(1f - RemainingLifetime / warning) : 0;
+            Surface.SetMeltWarning(WarningFraction, Age);
+            return true;
+        }
         public void SimulateHover(float dt)
         {
             if (!IsSolid || dt <= 0) return;
@@ -103,6 +123,11 @@ namespace Aquarius.Prototype
             return false;
         }
         public void DisableCollision() { if (Surface != null) Surface.Clear(); }
+        public void ReleaseResources()
+        {
+            enabled = false;
+            DisableCollision(); snapshot.Clear(); contactVertices = null; visited.Clear();
+        }
         public bool Melt() => Owner != null && Owner.Melt(this);
     }
 }

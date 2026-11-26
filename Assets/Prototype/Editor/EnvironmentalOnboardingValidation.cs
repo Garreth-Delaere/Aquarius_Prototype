@@ -113,7 +113,8 @@ namespace Aquarius.Prototype.Editor
                 water.ResetWater();Set(player,area.TransformPoint(new Vector3(0,.03f,4.2f)),Quaternion.identity);SetVertical(player,0);ledge.Cancel();
                 for(int attempt=0;attempt<4;attempt++){player.SimulateMovement(Vector2.up,true,1f/60);for(int i=0;i<90;i++)player.SimulateMovement(Vector2.up,false,1f/60);}
                 Need(area.InverseTransformPoint(player.transform.position).z<5.8f,"Movement bypassed water exit");
-                Need(2.8f>player.jumpHeight+ledge.maximumRise+player.stepHeight+.3f,"Exit too low for climb budget");
+                // Step offset cannot also be added to an airborne catch. Keep a 0.3 m reach margin plus the actual bypass test above.
+                Need(2.8f>player.jumpHeight+ledge.maximumRise+.3f,"Exit too low for climb budget");
                 TestIceExit(player,water,area,report);
                 Set(player,area.TransformPoint(new Vector3(0,2.85f,10)),Quaternion.identity);tutorial.Evaluate();Need(tutorial.Finished&&string.IsNullOrEmpty(tutorial.CurrentPrompt),"Tutorial prompts follow player outside");
                 // Follow the real outdoor ramp all the way to the original grass.

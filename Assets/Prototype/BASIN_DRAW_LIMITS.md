@@ -1,3 +1,7 @@
+> Fix (19 November 2026): basin limits are now explicitly opt-in through **Limit Draws**, disabled on all 17 course supplies and off by default. The legacy serialized Infinite Supply flag is ignored, preventing older finite-source scene states from restoring the two-draw restriction. To test depletion later, enable Limit Draws and set Draw Limit. Restart Play Mode after script reload.
+
+> Current setup (19 November 2026): all 17 course supplies are endless, and new WaterSource components default to Infinite Supply enabled. The limited-draw behavior below is retained as an optional mode. Enable Limit Draws on a source to restore its saved Draw Limit (still 2). Existing stock colors and draw-count feedback work in limited mode; endless sources stay full blue and show Infinite supply. This change adds no automatic ice melting.
+
 # Two draws per water supply
 
 Each of the four pillar basins and four rock pockets now has Draw Limit = 2. The default for new WaterSource components is also 2. This is a count of separate draws, not a shared water-volume limit.
@@ -19,3 +23,5 @@ PASS: two successful draws, third denied, early release charged, held redraw rej
 WaterSource exposes Full Color, Low Color, Empty Color and an optional Water Surface Renderer reference. Existing basin and pocket surfaces are found by their child name containing Surface; stone beds are excluded. Colors use per-renderer MaterialPropertyBlock overrides without changing shared materials or shaders. Updates happen on source initialization, successful draws, reset and Inspector edits, not every frame. With non-default draw limits, more than half remaining uses Full Color, half or less uses Low Color, and zero uses Empty Color.
 
 Isolated Unity compilation and the extended basin validation passed: full/low/empty colors, independent surface tints, stone exclusion, reset color restoration and existing draw limits. Actual color appearance under the course lighting still requires Play Mode review.
+
+Post-fix isolated Unity verification passed: legacy finite-source JSON does not enable limits; new sources default endless; explicit limited mode still depletes after two; repeated infinite draws remain full blue; existing color/reset/selection checks passed.

@@ -1,3 +1,5 @@
+> Current supply setup: all sources are endless unless **Limit Draws** is explicitly enabled. The former Infinite Supply scene flag is superseded; limited-mode details below describe the historical experiment.
+
 # Extra water supplies — 18 November 2026
 
 Added six small two-draw basins to six distinct rocks in the terrain extension. Existing pillar basins and rock pockets are preserved. Each chosen extension rock previously had no source, maintaining at most one basin per rock.

@@ -9,8 +9,13 @@ namespace Aquarius.Prototype
         public Vector2 surfaceSize = new Vector2(1.8f, 22f);
         [Tooltip("Number of separate draws available before this source is exhausted.")]
         [Min(0)] public int drawLimit = 2;
-        public bool infiniteSupply = false;
+        [Tooltip("Enable basin depletion. Off means endless water, regardless of old scene settings.")]
+        public bool limitDraws = false;
+        // Keep the existing code-facing API; legacy serialized infiniteSupply fields no longer impose limits.
+        public bool infiniteSupply { get => !limitDraws; set => limitDraws = !value; }
         public bool ellipticalSurface = false;
+        [Tooltip("Loose water resting on this surface disappears cosmetically without replenishing draw stock.")]
+        public bool acceptReturnedWater = true;
         [Header("Water stock colors")]
         [Tooltip("Only the water surface renderer, not the surrounding stone. Auto-detects a child named Surface if unset.")]
         public Renderer waterSurfaceRenderer;
@@ -55,6 +60,15 @@ namespace Aquarius.Prototype
         }
         // Full sandbox reset only; player respawns and component toggles do not refill sources.
         public void ResetDraws() { drawsUsed = 0; RefreshStockColor(); }
+        public bool ContainsReturnedWater(Vector3 position)
+        {
+            if (!isActiveAndEnabled || !acceptReturnedWater) return false;
+            FindSurfaceRenderer();
+            Transform surface = waterSurfaceRenderer != null ? waterSurfaceRenderer.transform : transform;
+            Vector3 normal = surface.worldToLocalMatrix.transpose.MultiplyVector(Vector3.up).normalized;
+            // Reuse the actual visible footprint and its scaled/moved selection plane.
+            return normal.sqrMagnitude > 0.0001f && TryPick(new Ray(position + normal * 0.15f, -normal), 0.3f, out _);
+        }
         public bool TryPick(Ray ray, float reach, out float distance)
         {
             distance = 0;

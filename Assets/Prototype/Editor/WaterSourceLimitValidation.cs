@@ -19,7 +19,13 @@ namespace Aquarius.Prototype.Editor
             try
             {
                 var a=new GameObject("Basin A").AddComponent<WaterSource>();
+                Require(!a.limitDraws && a.infiniteSupply,"Draw limits must default off even when legacy scene data is absent.");
                 var b=new GameObject("Basin B").AddComponent<WaterSource>();
+                // Explicitly exercise the optional limited mode; new sources default to endless.
+                a.limitDraws=true;b.limitDraws=true;
+                var legacy=new GameObject("Legacy source settings").AddComponent<WaterSource>();
+                EditorJsonUtility.FromJsonOverwrite("{\"infiniteSupply\":false,\"drawLimit\":2}",legacy);
+                Require(!legacy.limitDraws && legacy.infiniteSupply,"Legacy finite-source flags must not restore depletion.");
                 var water=new GameObject("Water").AddComponent<WaterStream>();water.Initialize();
                 var surfaceA=new GameObject("Basin surface A").AddComponent<MeshRenderer>();surfaceA.transform.SetParent(a.transform);
                 var surfaceB=new GameObject("Basin surface B").AddComponent<MeshRenderer>();surfaceB.transform.SetParent(b.transform);
@@ -28,7 +34,7 @@ namespace Aquarius.Prototype.Editor
                 Require(a.waterSurfaceRenderer==surfaceA && b.waterSurfaceRenderer==surfaceB,"Only water surface children should be selected.");
                 CheckColor(surfaceA,a.fullColor);CheckColor(surfaceB,b.fullColor);
                 var origin=new Vector3(2000,20,2000);
-                Require(a.DrawsRemaining==2 && b.DrawsRemaining==2,"All sources must start with two draws.");
+                Require(a.DrawsRemaining==2 && b.DrawsRemaining==2,"Configured limited sources must start with two draws.");
                 Require(a.TryBeginDraw(water,origin),"First draw must start.");water.SimulateStep(1f/90);
                 Require(water.Droplets.Count>0 && a.DrawsRemaining==1,"First draw must create water and consume one allowance.");
                 CheckColor(surfaceA,a.lowColor);CheckColor(surfaceB,b.fullColor);
@@ -70,7 +76,7 @@ namespace Aquarius.Prototype.Editor
                 Vector3 normal=unlimitedSurface.transform.worldToLocalMatrix.transpose.MultiplyVector(Vector3.up).normalized;
                 Require(unlimited.TryPick(new Ray(visibleEdge+normal*2,-normal),6,out scaledDistance)&&Mathf.Abs(scaledDistance-2)<0.001f,"Parent nonuniform scale and tilt must preserve selection.");
                 Require(!unlimited.TryPick(new Ray(visibleEdge+normal*7,-normal),6,out _),"Scaled puddles must still respect reach.");
-                var pass="PASS: two successful draws, third denied, early release charged, held redraw rejected, independent basins, loose-water reuse, no refill from toggling, full-budget attempts not charged, full sandbox refill, existing ray selection; full/low/empty stock colors, independent renderer tints, stone exclusion, reset color restoration; repeated infinite draws retain full color, oval center/corner selection; moved/scaled child meshes, parent nonuniform scale/tilt, unchanged six-metre reach.";
+                var pass="PASS: limits default off, legacy finite flags ignored, explicit opt-in limited mode; two successful draws, third denied, early release charged, held redraw rejected, independent basins, loose-water reuse, no refill from toggling, full-budget attempts not charged, full sandbox refill, existing ray selection; full/low/empty stock colors, independent renderer tints, stone exclusion, reset color restoration; repeated infinite draws retain full color, oval center/corner selection; moved/scaled child meshes, parent nonuniform scale/tilt, unchanged six-metre reach.";
                 File.WriteAllText("WaterSourceLimitValidation.txt",pass);Debug.Log(pass);
             }
             catch(Exception e){File.WriteAllText("WaterSourceLimitValidation.txt","FAIL: "+e);Debug.LogException(e);}

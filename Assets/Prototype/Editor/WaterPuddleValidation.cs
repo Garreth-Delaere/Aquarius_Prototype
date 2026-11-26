@@ -32,7 +32,7 @@ namespace Aquarius.Prototype.Editor
                 Require(water.FreezeHeld()&&water.FrozenCount==1,"Recovered water must still freeze.");
                 Require(water.Melt(water.FrozenStructures[0]),"Ice must melt back into water.");Step(water,360);
                 Require(drops.Count==24&&drops[0].grounded,"Melted water must settle without disappearing.");
-                water.GetComponent<WaterDropletRenderer>().Show(water);Require(water.GetComponent<ParticleSystem>().particleCount==24,"Puddles must remain rendered.");
+                water.GetComponent<WaterDropletRenderer>().Show(water);Require(water.GetComponent<ParticleSystemRenderer>().enabled ? water.GetComponent<ParticleSystem>().particleCount==24 : water.GetComponent<WaterMetaballSurface>().VertexCount>0,"Puddles must remain rendered through the active path.");
                 var standingPlayer=new GameObject("Safe ground reset check");standingPlayer.SetActive(false);
                 var motor=standingPlayer.AddComponent<FirstPersonMotor>();standingPlayer.transform.position=new Vector3(0,0.2f,5);
                 var course=new GameObject("Course reset check").AddComponent<PillarCourse>();course.player=motor;

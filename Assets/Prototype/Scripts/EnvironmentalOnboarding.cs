@@ -1,0 +1,110 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Aquarius.Prototype
+{
+    // One positional tutorial presenter. Geometry, not this component, gates progress.
+    [DefaultExecutionOrder(300)]
+    public sealed class EnvironmentalOnboarding : MonoBehaviour
+    {
+        public FirstPersonMotor player;
+        public StreamManipulator bending;
+        public Transform tutorialSpace;
+        public WaterSource puddle;
+        [Header("Room boundaries (local to tutorial space)")]
+        public Bounds movementRoom = new Bounds(new Vector3(0, 2, -19.5f), new Vector3(9, 7, 27));
+        public Bounds waterRoom = new Bounds(new Vector3(0, 2, 0), new Vector3(15, 8, 15));
+        public float sprintPromptStartZ = -25f;
+        public float jumpPromptStartZ = -21f;
+        public float ledgePromptStartZ = -14f;
+        public float jumpClearedZ = -17.5f;
+        public float ledgeClearedZ = -11.8f;
+        public float freezePromptStartZ = 0.5f;
+        public float outsideStartZ = 9f;
+        public float outsideMinimumY = 3.3f;
+        [Range(18, 36)] public int fontSize = 24;
+        public float feedbackDuration = 4f;
+        public bool Finished { get; private set; }
+        public string CurrentPrompt { get; private set; }
+        bool moved, looked, sprinted, jumped, climbed, drawn, scrolled, frozen, melted;
+        Vector3 lastPosition;
+        Quaternion firstRotation;
+        float moveDistance, initialSprint, messageUntil;
+        int initialJump, initialClimb, initialDraw, initialScroll, initialFreeze, initialMelt, resetVersion = -1;
+        string lastFeedback;
+        PlayerLedgeClimb ledge;
+        GUIStyle style;
+        void Start() { ResetLessons(); }
+        public void ResetLessons()
+        {
+            if (player == null || bending == null) return;
+            ledge = player.GetComponent<PlayerLedgeClimb>();
+            lastPosition = player.transform.position; firstRotation = player.transform.rotation; moveDistance = 0;
+            initialSprint = player.SprintDistance; initialJump = player.JumpCount; initialClimb = ledge != null ? ledge.ClimbCount : 0;
+            initialDraw = bending.AcquisitionCount; initialScroll = bending.ScrollCount; initialFreeze = bending.FreezeCount; initialMelt = bending.MeltCount;
+            resetVersion = player.ResetVersion; Finished = false;
+            moved = looked = sprinted = jumped = climbed = drawn = scrolled = frozen = melted = false;
+            lastFeedback = null; messageUntil = 0;
+        }
+        void LateUpdate() { Evaluate(); }
+        public void Evaluate()
+        {
+            CurrentPrompt = null;
+            if (player == null || bending == null || tutorialSpace == null) return;
+            if (resetVersion != player.ResetVersion) ResetLessons();
+            Vector3 at = tutorialSpace.InverseTransformPoint(player.transform.position);
+            if (at.z > outsideStartZ && at.y >= outsideMinimumY) Finished = true;
+            if (Finished) { ShowWaterFeedback(); return; }
+            moveDistance += Vector3.ProjectOnPlane(player.transform.position - lastPosition, Vector3.up).magnitude;
+            lastPosition = player.transform.position;
+            moved |= moveDistance > 2.5f; looked |= Quaternion.Angle(firstRotation, player.transform.rotation) > 12f ||
+                (bending.view != null && Quaternion.Angle(bending.view.transform.localRotation, Quaternion.identity) > 12f);
+            sprinted |= player.SprintDistance - initialSprint > 2.5f; jumped |= player.JumpCount > initialJump && at.z > jumpClearedZ;
+            climbed |= ledge != null && ledge.ClimbCount > initialClimb && at.z > ledgeClearedZ;
+            drawn |= bending.AcquisitionCount > initialDraw; scrolled |= bending.ScrollCount > initialScroll;
+            frozen |= bending.FreezeCount > initialFreeze; melted |= bending.MeltCount > initialMelt;
+            if (movementRoom.Contains(at))
+            {
+                if (at.z >= ledgePromptStartZ) { if (!climbed) CurrentPrompt = "Jump toward the ledge and keep moving forward to climb"; }
+                else if (at.z >= jumpPromptStartZ) { if (!jumped) CurrentPrompt = "Space - jump over the low barrier"; }
+                else if (at.z >= sprintPromptStartZ) { if (!sprinted) CurrentPrompt = "Hold Left Shift - sprint along the open stretch"; }
+                else if (!moved) CurrentPrompt = "WASD - move toward the opening";
+                else if (!looked) CurrentPrompt = "Mouse - look around";
+                return;
+            }
+            if (!waterRoom.Contains(at)) return;
+            // A failed construction has brief feedback; never retain the old all-controls HUD.
+            if (ShowWaterFeedback()) return;
+            if (bending.water.BudgetFull && !bending.water.IsHeld) { CurrentPrompt = "Reuse loose water or melt an earlier ice structure"; return; }
+            if (!bending.water.IsHeld && bending.AimedIce != null && !melted) { CurrentPrompt = "F - melt the ice you are aiming at"; return; }
+            if (bending.water.IsHeld)
+            {
+                if (at.z >= freezePromptStartZ && !frozen) CurrentPrompt = "Shape a way up, then press F to freeze the water";
+                else if (!scrolled) CurrentPrompt = "Scroll - push / pull water along your view";
+            }
+            else if ((!drawn && Vector3.Distance(player.transform.position, puddle.transform.position) < 6f) || bending.AimedWater)
+                CurrentPrompt = drawn ? "Hold RMB - draw or pick up water" : "Hold RMB - draw and guide water";
+        }
+        bool ShowWaterFeedback()
+        {
+            string feedback = bending.water.FreezeMessage;
+            if (feedback != lastFeedback) { lastFeedback = feedback; messageUntil = Time.unscaledTime + feedbackDuration; }
+            if (string.IsNullOrEmpty(feedback) || Time.unscaledTime >= messageUntil) return false;
+            CurrentPrompt = feedback; return true;
+        }
+        void OnGUI()
+        {
+            if (style == null) style = new GUIStyle(GUI.skin.label) { wordWrap = true, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
+            style.fontSize = fontSize;
+            bool help = Keyboard.current != null && Keyboard.current.hKey.isPressed;
+            string text = help ? "R - return to tutorial start\nBackspace - clear water / ice for a fresh attempt\nEsc - release cursor\nClick - capture cursor" :
+                Cursor.lockState != CursorLockMode.Locked ? "Click to resume | Hold H for reset / cursor help" : CurrentPrompt;
+            if (string.IsNullOrEmpty(text)) return;
+            float width = Mathf.Min(700, Screen.width - 48);
+            float height = style.CalcHeight(new GUIContent(text), width);
+            Rect box = new Rect((Screen.width - width) * 0.5f - 12, Screen.height * 0.78f, width + 24, height + 20);
+            GUI.Box(box, GUIContent.none);
+            GUI.Label(new Rect(box.x + 12, box.y + 10, width, height), text, style);
+        }
+    }
+}

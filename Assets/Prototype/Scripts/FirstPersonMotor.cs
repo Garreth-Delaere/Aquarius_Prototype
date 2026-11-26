@@ -23,11 +23,17 @@ namespace Aquarius.Prototype
         Vector3 horizontalVelocity, spawnPosition;
         Quaternion spawnRotation;
         float verticalVelocity;
+        float timeSinceJump = 100f;
+        PlayerLedgeClimb ledge;
+        public int JumpCount { get; private set; }
+        public int ResetVersion { get; private set; }
+        public float SprintDistance { get; private set; }
         readonly RaycastHit[] groundHits = new RaycastHit[12];
 
         void Awake()
         {
             controller = GetComponent<CharacterController>();
+            ledge = GetComponent<PlayerLedgeClimb>();
             spawnPosition = transform.position;
             spawnRotation = transform.rotation;
             if (inputActions == null) { Debug.LogError("Assign the input actions asset.", this); enabled = false; return; }
@@ -53,6 +59,12 @@ namespace Aquarius.Prototype
         {
             if (dt <= 0) return;
             if (controller == null) controller = GetComponent<CharacterController>();
+            timeSinceJump += dt;
+            if (ledge != null && ledge.IsClimbing)
+            {
+                ledge.Advance(dt); horizontalVelocity = Vector3.zero; verticalVelocity = 0;
+                return;
+            }
             controller.slopeLimit = slopeLimit;
             controller.stepOffset = stepHeight;
             input = Vector2.ClampMagnitude(input, 1f);
@@ -78,13 +90,17 @@ namespace Aquarius.Prototype
                 // impulse on takeoff so steering can pull the player away from the snag.
                 if (jumpPressed)
                 {
+                    timeSinceJump = 0; JumpCount++;
                     verticalVelocity = Mathf.Sqrt(2f * gravity * jumpHeight);
                     horizontalVelocity = desired;
                 }
             }
             else horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, desired, airAcceleration * dt);
             verticalVelocity = Mathf.Max(verticalVelocity - gravity * dt, -35f);
+            Vector3 beforeMove = transform.position;
             CollisionFlags flags = controller.Move((horizontalVelocity + Vector3.up * verticalVelocity) * dt);
+            if (sprintHeld && grounded) SprintDistance += Vector3.ProjectOnPlane(transform.position - beforeMove, Vector3.up).magnitude;
+            if (!grounded && ledge != null) ledge.TryBegin(input, verticalVelocity, timeSinceJump);
             if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
         }
         bool FindGround(out Vector3 normal)
@@ -106,6 +122,7 @@ namespace Aquarius.Prototype
 
         public void ResetPlayer()
         {
+            ledge?.Cancel(); timeSinceJump = 100f; ResetVersion++;
             controller.enabled = false;
             transform.SetPositionAndRotation(spawnPosition, spawnRotation);
             horizontalVelocity = Vector3.zero;

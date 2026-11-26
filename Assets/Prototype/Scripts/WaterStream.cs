@@ -25,7 +25,11 @@ namespace Aquarius.Prototype
         [Min(0.1f)] public float compactTrailLength = 0.25f;
         [Tooltip("Radius of the gathered droplet cloud, not individual particle size.")]
         [Min(0f)] public float restingRadius = 0.22f;
-        [Min(0.1f)] public float pickupRadius = 1.8f;
+        [Min(0.1f)] public float pickupRadius = 1.8f;   
+        [Header("Magnetic gathering")]
+        public bool magneticGathering = true;
+        [Min(0.1f)] public float magnetRadius = 0.5f;
+        [Range(0.05f, 0.5f)] public float magnetScanInterval = 0.1f;
         [Min(0)] public float gravity = 9.81f;
         [Min(1)] public float gentleResponse = 28f;
         [Min(1)] public float fastResponse = 65f;
@@ -38,21 +42,33 @@ namespace Aquarius.Prototype
         [Range(0.25f, 2f)] public float wobbleCycles = 1.1f;
         [Tooltip("Fast-gesture head tracking boost. 1 restores the earlier follow response; the tail keeps its original resistance.")]
         [Range(1f, 4f)] public float fastFollowBoost = 3f;
+        [Tooltip("Leading-section response toward the cursor. Zero restores the earlier head feel; tail forces are unchanged.")]
+        [Range(0f, 30f)] public float headResponsiveness = 0f;
         public Vector3 SmoothedTarget => guidedTarget;
         public LayerMask environmentMask = ~0;
         public Transform ignoredPlayer;
 
+        [Header("Returning water to basins")]
+        [Min(0.05f)] public float basinReturnDuration = 0.35f;
         public struct Droplet
         {
             public Vector3 position, velocity;
             public bool grounded;
             public int shapeId;
+            public float basinReturn;
         }
         readonly List<Droplet> droplets = new List<Droplet>();
         readonly List<int> selected = new List<int>();
         readonly List<Vector3> guide = new List<Vector3>();
         readonly List<float> distances = new List<float>();
         readonly RaycastHit[] hits = new RaycastHit[32];
+        RaycastHit[] gatheringHits = new RaycastHit[8];
+        readonly Vector3[] gatheringAnchors = new Vector3[9];
+        float magnetTimer;
+        int gatherCursor;
+        WaterSource[] returnSources;
+        readonly List<int> returnSelection = new List<int>();
+        float returnScanTimer;
         readonly HashSet<int> selectedSet = new HashSet<int>();
         Vector3 sourcePosition, target, guidedTarget, followVelocity;
         float emission, swipe, elapsed, accumulator, guideLength;
@@ -73,6 +89,7 @@ namespace Aquarius.Prototype
         void Awake() { Initialize(); }
         public void Initialize()
         {
+            returnSources = FindObjectsByType<WaterSource>(FindObjectsSortMode.None);
             display = GetComponent<WaterDropletRenderer>();
             display.Initialize(dropletBudget);
             ice = GetComponent<WaterIceSurface>();
@@ -96,8 +113,8 @@ namespace Aquarius.Prototype
             currentShapeId = nextShapeId++;
             target = droplets[index].position;
             for (int i = 0; i < droplets.Count; i++)
-                if ((droplets[i].position - target).sqrMagnitude <= pickupRadius * pickupRadius)
-                { selected.Add(i); selectedSet.Add(i); var drop = droplets[i]; drop.shapeId = currentShapeId; droplets[i] = drop; }
+                if ((droplets[i].position - target).sqrMagnitude <= pickupRadius * pickupRadius && ClearGatherPath(droplets[i].position, target))
+                { selected.Add(i); selectedSet.Add(i); var drop = droplets[i]; drop.shapeId = currentShapeId; drop.basinReturn = 0; droplets[i] = drop; }
             // Start exactly where the selected water is; no source-position reset.
             sourcePosition = guidedTarget = target; followVelocity = Vector3.zero;
             guide.Add(target); guide.Add(target);
@@ -106,6 +123,7 @@ namespace Aquarius.Prototype
         public void SetTarget(Vector3 position, float speed) { target = position; swipe = Mathf.Clamp01(speed); }
         public void Release()
         {
+            magnetTimer = 0; gatherCursor = 0;
             IsHeld = drawing = false; selected.Clear(); selectedSet.Clear(); guide.Clear(); distances.Clear();
             emission = 0; swipe = 0; followVelocity = Vector3.zero; AtLengthLimit = false;
         }
@@ -141,7 +159,7 @@ namespace Aquarius.Prototype
             int restoredShape = nextShapeId++;
             foreach (var saved in structure.Snapshot)
             {
-                var drop = saved; drop.position += structure.Displacement; drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape;
+                var drop = saved; drop.position += structure.Displacement; drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0;
                 droplets.Add(drop);
             }
             // Puddles that were sleeping on this structure must fall too.
@@ -194,11 +212,18 @@ namespace Aquarius.Prototype
                     emission = Mathf.Min(emission, 1f);
                 }
             }
+            if (IsHeld && magneticGathering)
+            {
+                magnetTimer -= dt;
+                if (magnetTimer <= 0)
+                { GatherNearbyWater(); magnetTimer = Mathf.Max(0.05f, magnetScanInterval); }
+            }
             int slot = 0;
             for (int i = 0; i < droplets.Count; i++)
             {
                 Droplet drop = droplets[i];
                 bool held = IsHeld && selectedSet.Contains(i);
+                if (!held && drop.basinReturn > 0) continue;
                 if (!held && drop.grounded && drop.velocity.sqrMagnitude < 0.0009f) continue; // Static greybox: let settled puddles sleep.
                 Vector3 acceleration = Vector3.down * gravity;
                 float headFollow = 0;
@@ -207,7 +232,8 @@ namespace Aquarius.Prototype
                     // Distributed moving lanes retain a readable stream while particles flow within it.
                     int count = Mathf.Max(1, selected.Count);
                     float phase = count == 1 ? 1f : 1f - slot / (float)(count - 1);
-                    headFollow = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.65f, 1f, phase)) * swipe;
+                    float headWeight = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.65f, 1f, phase));
+                    headFollow = headWeight * swipe;
                     float ripple = Mathf.Sin(elapsed * (3f + swipe * 4f) - phase * 15f) * 0.025f;
                     Vector3 along;
                     Vector3 desired = SampleGuide(Mathf.Clamp01(phase + ripple), out along);
@@ -243,6 +269,17 @@ namespace Aquarius.Prototype
                     // The tail retains its original lag, so improved aiming does not erase the snake.
                     Vector3 leadingVelocity = followVelocity * headFollow * (1f - 1f / Mathf.Max(1f, fastFollowBoost));
                     acceleration = (desired - drop.position) * Mathf.Lerp(gentleResponse, fastResponse, swipe) - (drop.velocity - leadingVelocity) * heldDrag;
+                    if (headResponsiveness > 0 && headWeight > 0)
+                    {
+                        // Bypass the guide's positional lag only at the leading end.
+                        // A damped spring with guide-velocity feed-forward keeps it responsive
+                        // without teleporting; all existing collision sweeps still apply.
+                        Vector3 headDesired = desired + (target - guidedTarget);
+                        float response = headResponsiveness;
+                        Vector3 headAcceleration = (headDesired - drop.position) * (response * response)
+                            - (drop.velocity - followVelocity) * (2f * response);
+                        acceleration = Vector3.Lerp(acceleration, headAcceleration, headWeight);
+                    }
                     slot++;
                 }
                 drop.velocity = Vector3.ClampMagnitude(drop.velocity + acceleration * dt, held ? 12f * Mathf.Lerp(1f, Mathf.Max(1f, fastFollowBoost), headFollow) : 22f);
@@ -250,6 +287,92 @@ namespace Aquarius.Prototype
                 MoveWithCollision(ref drop, dt, held);
                 droplets[i] = drop;
             }
+            UpdateBasinReturns(dt);
+        }
+        void UpdateBasinReturns(float dt)
+        {
+            returnScanTimer -= dt;
+            bool scan = returnScanTimer <= 0;
+            if (scan) returnScanTimer = 0.1f;
+            bool remove = false;
+            for (int i = 0; i < droplets.Count; i++)
+            {
+                var drop = droplets[i];
+                if (IsHeld && selectedSet.Contains(i))
+                { if (drop.basinReturn > 0) { drop.basinReturn = 0; droplets[i] = drop; } continue; }
+                if (scan && drop.grounded && drop.basinReturn == 0 && returnSources != null)
+                    foreach (var source in returnSources)
+                        if (source != null && source.gameObject.scene == gameObject.scene && source.ContainsReturnedWater(drop.position))
+                        { drop.basinReturn = 0.0001f; break; }
+                if (drop.basinReturn <= 0) continue;
+                drop.basinReturn += dt / Mathf.Max(0.05f, basinReturnDuration);
+                droplets[i] = drop; remove |= drop.basinReturn >= 1;
+            }
+            if (!remove) return;
+            // Compact once, preserving order and the held selection even when earlier
+            // loose droplets vanish while the player is bending a different mass.
+            returnSelection.Clear(); int write = 0;
+            for (int read = 0; read < droplets.Count; read++)
+            {
+                if (droplets[read].basinReturn >= 1) continue;
+                droplets[write] = droplets[read];
+                if (selectedSet.Contains(read)) returnSelection.Add(write);
+                write++;
+            }
+            droplets.RemoveRange(write, droplets.Count - write);
+            selected.Clear(); selected.AddRange(returnSelection);
+            selectedSet.Clear(); foreach (int index in selected) selectedSet.Add(index);
+        }
+        void GatherNearbyWater()
+        {
+            if (selected.Count == 0) return;
+            gatheringAnchors[0] = guidedTarget;
+            int samples = Mathf.Min(8, selected.Count);
+            for (int i = 0; i < samples; i++)
+                gatheringAnchors[i + 1] = droplets[selected[samples == 1 ? 0 : i * (selected.Count - 1) / (samples - 1)]].position;
+            float radiusSquared = magnetRadius * magnetRadius;
+            bool changed = false;
+            // Sample the held mass, not every droplet pair; newly recruited water cannot
+            // extend this scan's reach until a later scan, avoiding instant chain pickup.
+            int scanned = 0, checks = 0;
+            const int maxVisibilityChecks = 64;
+            while (scanned < droplets.Count && checks < maxVisibilityChecks)
+            {
+                int i = (gatherCursor + scanned) % droplets.Count; scanned++;
+                if (selectedSet.Contains(i)) continue;
+                var drop = droplets[i];
+                int nearest = -1; float nearestSquared = radiusSquared;
+                for (int anchor = 0; anchor <= samples; anchor++)
+                {
+                    float squared = (drop.position - gatheringAnchors[anchor]).sqrMagnitude;
+                    if (squared <= nearestSquared) { nearestSquared = squared; nearest = anchor; }
+                }
+                if (nearest < 0) continue;
+                checks++;
+                if (!ClearGatherPath(drop.position, gatheringAnchors[nearest])) continue;
+                drop.shapeId = currentShapeId; drop.grounded = false; drop.basinReturn = 0;
+                droplets[i] = drop; selected.Add(i); selectedSet.Add(i); changed = true;
+            }
+            // Bound physics work and rotate the starting index so blocked water cannot
+            // starve other puddles when many droplets are within range.
+            gatherCursor = (gatherCursor + scanned) % droplets.Count;
+            // Freeze removes indices backwards; sculpting also expects stable droplet order.
+            if (changed) selected.Sort();
+        }
+        bool ClearGatherPath(Vector3 position, Vector3 destination)
+        {
+            Vector3 delta = destination - position;
+            float distance = delta.magnitude;
+            if (distance < 0.001f) return true;
+            int count;
+            while (true)
+            {
+                count = Physics.RaycastNonAlloc(position, delta / distance, gatheringHits, distance, environmentMask, QueryTriggerInteraction.Ignore);
+                if (count < gatheringHits.Length) break;
+                System.Array.Resize(ref gatheringHits, gatheringHits.Length * 2);
+            }
+            for (int i = 0; i < count; i++) if (Valid(gatheringHits[i].collider)) return false;
+            return true;
         }
         void UpdateGuide(float dt)
         {

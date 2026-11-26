@@ -8,6 +8,11 @@ namespace Aquarius.Prototype
     {
         public Material material;
         [Range(0, 1)] public int meshDetail = 1;
+        [Header("Liquid surface experiment")]
+        public bool useMetaballSurface = false;
+        WaterMetaballSurface metaballs;
+        ParticleSystemRenderer particleRenderer;
+        bool particlesPopulated;
         ParticleSystem particles;
         ParticleSystem.Particle[] buffer;
         Mesh dropletMesh;
@@ -22,7 +27,7 @@ namespace Aquarius.Prototype
             var emission = particles.emission; emission.enabled = false;
             var shape = particles.shape; shape.enabled = false;
             buffer = new ParticleSystem.Particle[capacity];
-            var renderer = GetComponent<ParticleSystemRenderer>();
+            var renderer = GetComponent<ParticleSystemRenderer>(); particleRenderer = renderer;
             renderer.renderMode = ParticleSystemRenderMode.Mesh;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.sharedMaterial = material;
@@ -32,6 +37,9 @@ namespace Aquarius.Prototype
         public void Show(WaterStream stream)
         {
             if (particles == null) Initialize(stream.dropletBudget);
+            // Recover the new cache after a script reload during Play Mode.
+            if (particleRenderer == null)
+            { particleRenderer = GetComponent<ParticleSystemRenderer>(); particlesPopulated = particles.particleCount > 0; }
             int count = stream.Droplets.Count;
             // Melting always returns the saved water, even above the source-emission budget.
             if (count > buffer.Length)
@@ -40,14 +48,32 @@ namespace Aquarius.Prototype
                 buffer = new ParticleSystem.Particle[capacity];
                 var main = particles.main; main.maxParticles = capacity;
             }
+            if (useMetaballSurface)
+            {
+                if (metaballs == null) metaballs = GetComponent<WaterMetaballSurface>();
+                if (metaballs == null) metaballs = gameObject.AddComponent<WaterMetaballSurface>();
+                if (metaballs.Show(stream, material))
+                {
+                    particleRenderer.enabled = false;
+                    if (particlesPopulated) { particles.Clear(); particlesPopulated = false; }
+                    return;
+                }
+                particleRenderer.enabled = true;
+            }
+            else
+            {
+                if (metaballs != null) metaballs.Hide();
+                particleRenderer.enabled = true;
+            }
             for (int i = 0; i < count; i++)
             {
                 var drop = stream.Droplets[i];
-                float diameter = stream.dropletRadius * 2f;
+                float returning = Mathf.Clamp01(drop.basinReturn);
+                float diameter = stream.dropletRadius * 2f * (1f - returning);
                 float speed = drop.velocity.magnitude;
                 buffer[i] = new ParticleSystem.Particle
                 {
-                    position = drop.position, velocity = Vector3.zero,
+                    position = drop.position - Vector3.up * (returning * stream.dropletRadius), velocity = Vector3.zero,
                     startLifetime = 10000, remainingLifetime = 10000,
                     startColor = Color.white,
                     startSize3D = drop.grounded ? new Vector3(diameter * 1.8f, diameter * 0.35f, diameter * 1.8f) :
@@ -57,6 +83,7 @@ namespace Aquarius.Prototype
                 };
             }
             particles.SetParticles(buffer, count);
+            particlesPopulated = count > 0;
         }
         static Mesh CreateDroplet(int detail)
         {

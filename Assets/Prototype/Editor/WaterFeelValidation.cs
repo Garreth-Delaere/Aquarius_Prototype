@@ -104,7 +104,7 @@ namespace Aquarius.Prototype.Editor
         }
         static float TrackingError(float boost,Vector3 origin,out float span)
         {
-            var w=new GameObject("Tracking water").AddComponent<WaterStream>(); w.Initialize(); w.fastFollowBoost=boost; w.wobbleAmplitude=0;
+            var w=new GameObject("Tracking water").AddComponent<WaterStream>(); w.Initialize(); w.headResponsiveness=0; w.fastFollowBoost=boost; w.wobbleAmplitude=0;
             w.BeginSource(origin); Step(w,180); float error=0; int samples=0;
             for(int i=0;i<180;i++)
             {
@@ -117,7 +117,7 @@ namespace Aquarius.Prototype.Editor
         }
         static float SlowError(float boost,Vector3 origin)
         {
-            var w=new GameObject("Slow tracking water").AddComponent<WaterStream>(); w.Initialize(); w.fastFollowBoost=boost; w.wobbleAmplitude=0;
+            var w=new GameObject("Slow tracking water").AddComponent<WaterStream>(); w.Initialize(); w.headResponsiveness=0; w.fastFollowBoost=boost; w.wobbleAmplitude=0;
             w.BeginSource(origin); Step(w,180); Vector3 target=origin;
             for(int i=0;i<180;i++) { target=origin+Vector3.forward*(i+1)/90f; w.SetTarget(target,0); w.SimulateStep(1f/90); }
             return Vector3.Distance(w.Droplets[0].position,target);

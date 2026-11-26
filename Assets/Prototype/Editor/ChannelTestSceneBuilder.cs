@@ -67,7 +67,7 @@ namespace Aquarius.Prototype.Editor
                 manipulator.water = stream; manipulator.source = source; manipulator.view = player.GetComponentInChildren<Camera>();
                 player.transform.SetPositionAndRotation(new Vector3(-4.5f, 0.05f, -4), Quaternion.Euler(0, -45, 0));
                 var sign = new GameObject("Channel instructions").AddComponent<TextMesh>();
-                sign.text = "DRAW FROM CHANNEL\nHOLD LMB / RELEASE TO DROP"; sign.anchor = TextAnchor.MiddleCenter;
+                sign.text = "DRAW FROM CHANNEL\nHOLD RMB / RELEASE TO DROP"; sign.anchor = TextAnchor.MiddleCenter;
                 sign.characterSize = 0.09f; sign.fontSize = 48;
                 sign.transform.position = new Vector3(-7.5f, 1f, -1.3f);
                 EditorSceneManager.SaveScene(scene, ScenePath);

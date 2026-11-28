@@ -78,3 +78,16 @@ The valley blockout is a separate approval checkpoint. Landmark 1 needs its own 
 - **Still deferred:** portable gourd, landmark challenges, sequential encounters, gradual ice melting, targeting outline, projectile puddles, emergency platforms/cushioning, environmental fire/thermal and secondary-element systems.
 
 Only one approved iteration should be implemented at a time. The user's request prioritizes falling damage/falling feel over treating the report's suggested sequence as fixed.
+
+
+## Latest world identity report - banked; Falling 01 status
+
+Natural cave and original head bob are human approved. **Falling 01 is implemented, awaiting playtest approval:** slightly stronger bob, landing damage, explicit safe pond, falling-speed lines and cave exterior correction. It does not implement the following concepts:
+
+- **Floating valley:** preserve the playable layout, later add a coherent floating landmass, decorative inaccessible world/clouds below and safe rim observation opportunities. Reaching the rim through skilled bending should be rewarded, not automatically treated as an exploit. Keep fall recovery; no island descent or second playable world yet.
+- **Waterfall:** first evaluate inexpensive decorative flow/mist/audio connected to a believable water body/channel, visible from valley/rim. No active-droplet waterfall simulation. Drawing/freezing waterfall water, traversal/descent and concealed locations remain future experiments.
+- **Revised portable container acquisition:** test limited portable water mechanics in the sandbox separately; in Valley01 unlock it through three components, potentially collected in any order. Candidate materials are waterproof leaves/shed hide, vine/fibre strap, silk/thread binding; waterskin versus gourd appearance undecided. Each landmark retrieval must work without the container. One-time collections, clear feedback, correct reset and faerie-assisted assembly; no generic crafting/inventory/quest framework.
+- **Friendly ambient wildlife:** inexpensive authored movement/idle for birds, insects, spiders, amphibians, grazers or harmless elementals; some may simply inhabit the world. No ecosystem/navigation framework or mandatory creature-resource interactions before their landmark is individually designed.
+- **Beyond-island experiments:** water propulsion, ice recovery/cushioning, waterfall descent and travel between islands remain open. Aquarius may remain entirely within this island.
+
+After Falling 01 approval, propose the separate environmental island/waterfall/rim iteration or another explicitly agreed priority. Awakening ambient water, faerie, collapsing tutorial path, gourd prototype, individual landmark components and assembly remain separate approval checkpoints. Generalized ice destruction/combat is still deferred.

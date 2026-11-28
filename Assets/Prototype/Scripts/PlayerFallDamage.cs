@@ -49,13 +49,21 @@ namespace Aquarius.Prototype
         public bool CompleteStep(CollisionFlags flags, CharacterController capsule)
         {
             if (!isActiveAndEnabled) return false;
+            bool previouslyGrounded=lastMoveHadGround;
             lastMoveHadGround=(flags&CollisionFlags.Below)!=0;
             if (!lastMoveHadGround) return false;
-            LandingCount++;LastImpactSpeed=peakDownwardSpeed;peakDownwardSpeed=0;
+            float impact=peakDownwardSpeed;peakDownwardSpeed=0;
+            if(previouslyGrounded && impact<=safeImpactSpeed)return false;
+            LandingCount++;LastImpactSpeed=impact;
             LastLandingProtected=false;
             Vector3 feet=capsule.bounds.center;feet.y=capsule.bounds.min.y;
             // Contact identity prevents ice/rocks above the pond from inheriting its protection.
             // Use central foot X/Z so a small shoreline contact does not protect an outside landing.
+            // Usually supplied by the native movement callback. Only a potentially damaging landing
+            // without a callback needs this one short fallback ray (also supports editor-driven tests).
+            if(contactCollider==null && LastImpactSpeed>safeImpactSpeed && safeWaterLandings!=null && safeWaterLandings.Length>0 &&
+                Physics.Raycast(feet+Vector3.up*.15f,Vector3.down,out var fallback,.5f,~0,QueryTriggerInteraction.Ignore))
+            {contactCollider=fallback.collider;contactPoint=fallback.point;}
             feet.y=contactCollider!=null?contactPoint.y:feet.y;
             if (contactCollider!=null && safeWaterLandings!=null)
                 foreach(var water in safeWaterLandings)

@@ -1,3 +1,7 @@
+## Falling 01 - landing damage and feedback (awaiting playtest approval)
+
+Reopen Valley01 via **Aquarius > Awakening A > Open Natural Cave**. It now has optional landing damage, explicit safe-pond protection, falling-speed lines, brief health/damage feedback, slightly stronger serialized head bob and an exterior rock cover. The approved cave interior, outdoor layout and sandbox are preserved. Tune **Player > Player Fall Damage / Player Fall Presentation / First Person Head Bob**; the landing pond has **Safe Water Landing**. See [FALLING_01.md](FALLING_01.md) for exact defaults, comparison screenshots, tests and prototype-depth/UI limitations. Stop for human approval before further implementation.
+
 ## Awakening A - natural cave and head bob (awaiting human approval)
 
 Reopen **Aquarius > Awakening A > Open Natural Cave**, then Play. Valley01 now has a faceted cave, natural movement shelves, optional nooks and two approaches into the water chamber. The ice-required exit, outdoor valley and sandbox are preserved. **Player > First Person Head Bob** contains the optional amplitude/frequency/blending/held-water tuning. See [AWAKENING_A.md](AWAKENING_A.md) for settings, screenshots, checks and limitations. Stop for playtest approval before further implementation.

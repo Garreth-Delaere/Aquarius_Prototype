@@ -38,6 +38,8 @@ namespace Aquarius.Prototype
         CharacterController capsule;
         Vector3 raisedPosition;
         Collider support;
+        FrozenWaterStructure supportIce;
+        int supportGeometryVersion;
         bool rising;
         readonly RaycastHit[] hits = new RaycastHit[24];
         readonly Collider[] overlaps = new Collider[24];
@@ -47,7 +49,7 @@ namespace Aquarius.Prototype
             End(EndReason.Cancelled); retryTime = elapsed = stalledTime = 0; hasCandidate = false;
         }
         public void TickCooldown(float dt) { retryTime = Mathf.Max(0, retryTime - Mathf.Max(0, dt)); }
-        void End(EndReason reason) { IsClimbing = false; support = null; LastEndReason = reason; }
+        void End(EndReason reason) { IsClimbing = false; support = null; supportIce=null; LastEndReason = reason; }
         bool Abort(EndReason reason)
         {
             End(reason); retryTime = Mathf.Max(0, failedClimbCooldown); return false;
@@ -78,7 +80,9 @@ namespace Aquarius.Prototype
             if (!ClearAt(LandingPosition) || !ClearAt(raisedPosition) ||
                 !ClearPath(feet, raisedPosition) || !ClearPath(raisedPosition, LandingPosition))
             { LastEndReason = EndReason.CandidateObstructed; return false; }
-            support = top.collider; rising = true; IsClimbing = true;
+            support = top.collider;supportIce=support.GetComponentInParent<FrozenWaterStructure>();
+            supportGeometryVersion=supportIce!=null?supportIce.GeometryVersion:0;
+            rising = true; IsClimbing = true;
             elapsed = stalledTime = 0; LastEndReason = EndReason.None;
             allowedTime = (Vector3.Distance(feet, raisedPosition) + Vector3.Distance(raisedPosition, LandingPosition)) /
                 Mathf.Max(.1f, climbSpeed) + Mathf.Max(.1f, climbTimeSlack);
@@ -89,6 +93,18 @@ namespace Aquarius.Prototype
             if (!IsClimbing) return false;
             if (!assistanceEnabled || capsule == null || !capsule.enabled) return Abort(EndReason.Disabled);
             if (support == null || !support.enabled || !support.gameObject.activeInHierarchy) return Abort(EndReason.SupportLost);
+            if(supportIce!=null && supportIce.GeometryVersion!=supportGeometryVersion)
+            {
+                supportGeometryVersion=supportIce.GeometryVersion;
+                var probe=new Vector3(LandingPosition.x,Mathf.Max(LandingPosition.y,attemptStart.y+maximumRise)+.2f,LandingPosition.z);
+                if(!support.Raycast(new Ray(probe,Vector3.down),out var top,maximumRise+.5f) || Vector3.Angle(top.normal,Vector3.up)>capsule.slopeLimit)
+                    return Abort(EndReason.SupportLost);
+                float clearance=capsule.radius*(1f/Mathf.Max(.2f,top.normal.y)-1f);
+                var remaining=new Vector3(LandingPosition.x,top.point.y+surfaceClearance+clearance,LandingPosition.z);
+                if(remaining.y-attemptStart.y>maximumRise+surfaceClearance+clearance || !ClearAt(remaining))return Abort(EndReason.Obstructed);
+                LandingPosition=remaining;
+                if(rising)raisedPosition.y=Mathf.Max(transform.position.y,remaining.y);
+            }
             if (dt <= 0) return true;
             elapsed += dt;
             if (elapsed > allowedTime) return Abort(EndReason.TimedOut);

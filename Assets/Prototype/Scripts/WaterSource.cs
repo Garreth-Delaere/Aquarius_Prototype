@@ -14,6 +14,12 @@ namespace Aquarius.Prototype
         // Keep the existing code-facing API; legacy serialized infiniteSupply fields no longer impose limits.
         public bool infiniteSupply { get => !limitDraws; set => limitDraws = !value; }
         public bool ellipticalSurface = false;
+        [Tooltip("Use actual triangles for a terrain-fitted water surface. Other sources retain the fast plane test.")]
+        public bool useSurfaceMeshPicking = false;
+        Mesh cachedPickMesh;
+        Vector3[] pickVertices;
+        int[] pickTriangles;
+        Vector2[] pickMinimumXZ,pickMaximumXZ;
         [Tooltip("Loose water resting on this surface disappears cosmetically without replenishing draw stock.")]
         public bool acceptReturnedWater = true;
         [Header("Water stock colors")]
@@ -80,6 +86,7 @@ namespace Aquarius.Prototype
             {
                 // Use mesh-local bounds, then transform the ray hit back into that same space.
                 // This follows child edits as well as parent scale, offset, tilt and rotation.
+                if(useSurfaceMeshPicking)return PickSurfaceMesh(ray,reach,filter.transform,filter.sharedMesh,out distance);
                 Bounds bounds = filter.sharedMesh.bounds;
                 surface = filter.transform;
                 centre = new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
@@ -93,6 +100,43 @@ namespace Aquarius.Prototype
             Vector3 local = surface.InverseTransformPoint(ray.GetPoint(distance)) - centre;
             float x = local.x / (size.x * 0.5f), z = local.z / (size.y * 0.5f);
             return Mathf.Abs(x) <= 1 && Mathf.Abs(z) <= 1 && (!ellipticalSurface || x * x + z * z <= 1);
+        }
+        bool PickSurfaceMesh(Ray ray,float reach,Transform surface,Mesh mesh,out float distance)
+        {
+            distance=0;
+            Vector3 origin=surface.InverseTransformPoint(ray.origin),direction=surface.InverseTransformVector(ray.direction);
+            if(!mesh.bounds.IntersectRay(new Ray(origin,direction)))return false;
+            if(cachedPickMesh!=mesh)
+            {
+                cachedPickMesh=mesh;pickVertices=mesh.vertices;pickTriangles=mesh.triangles;
+                int count=pickTriangles.Length/3;pickMinimumXZ=new Vector2[count];pickMaximumXZ=new Vector2[count];
+                for(int i=0;i<count;i++)
+                {
+                    Vector3 a=pickVertices[pickTriangles[i*3]],b=pickVertices[pickTriangles[i*3+1]],c=pickVertices[pickTriangles[i*3+2]];
+                    pickMinimumXZ[i]=new Vector2(Mathf.Min(a.x,Mathf.Min(b.x,c.x)),Mathf.Min(a.z,Mathf.Min(b.z,c.z)));
+                    pickMaximumXZ[i]=new Vector2(Mathf.Max(a.x,Mathf.Max(b.x,c.x)),Mathf.Max(a.z,Mathf.Max(b.z,c.z)));
+                }
+            }
+            // Basin-return checks use a vertical ray for each settled drop. Reject most triangles
+            // with cached footprint bounds before doing full ray/triangle math.
+            bool vertical=Mathf.Abs(direction.x)<.000001f && Mathf.Abs(direction.z)<.000001f;
+            float nearest=float.PositiveInfinity;
+            for(int i=0;i<pickTriangles.Length;i+=3)
+            {
+                if(vertical)
+                {
+                    int index=i/3;Vector2 min=pickMinimumXZ[index],max=pickMaximumXZ[index];
+                    if(origin.x<min.x-.000001f||origin.x>max.x+.000001f||origin.z<min.y-.000001f||origin.z>max.y+.000001f)continue;
+                }
+                Vector3 a=pickVertices[pickTriangles[i]],edge1=pickVertices[pickTriangles[i+1]]-a,edge2=pickVertices[pickTriangles[i+2]]-a;
+                Vector3 cross=Vector3.Cross(direction,edge2);float determinant=Vector3.Dot(edge1,cross);
+                if(Mathf.Abs(determinant)<.00000001f)continue;
+                Vector3 relative=origin-a;float u=Vector3.Dot(relative,cross)/determinant;if(u<0||u>1)continue;
+                Vector3 q=Vector3.Cross(relative,edge1);float v=Vector3.Dot(direction,q)/determinant;if(v<0||u+v>1)continue;
+                float t=Vector3.Dot(edge2,q)/determinant;
+                if(t>=0&&t<=reach&&t<nearest)nearest=t;
+            }
+            if(float.IsPositiveInfinity(nearest))return false;distance=nearest;return true;
         }
     }
 }

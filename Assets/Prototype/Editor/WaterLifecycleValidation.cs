@@ -97,16 +97,16 @@ namespace Aquarius.Prototype.Editor
             water.frozenWaterLifetime=30;water.iceWarningDuration=5;water.expireFrozenWater=true;water.reclaimAutomaticallyExpiredIce=false;
             try{
                 var first=CreateIce(water,new Vector3(1700,5,1700));var mesh=first.Surface.Collision.sharedMesh;var collider=first.Surface.Collision;
-                first.AdvanceLifetime(26);Need(first.IsSolid&&first.WarningFraction>.1f&&collider.sharedMesh==mesh,"Warning changed collision/geometry or did not appear");
+                first.AdvanceLifetime(26);Need(first.IsSolid&&first.WarningFraction>.1f&&collider.sharedMesh==mesh&&first.Surface.AppliedMeltFraction>0&&first.RecoverableWaterCount<160,"Gradual melting did not preserve shared render/collision or reduce volume");
                 var renderer=collider.GetComponent<Renderer>();var block=new MaterialPropertyBlock();renderer.GetPropertyBlock(block);
                 Need(!block.isEmpty&&block.GetColor("_BaseColor").a>.99f,"No opaque material warning");
                 var second=CreateIce(water,new Vector3(1710,5,1700));first.AdvanceLifetime(5);
                 Need(first==null&&mesh==null&&collider==null&&water.FrozenCount==1&&second.Age==0&&water.Droplets.Count==0,"Auto-expiry did not release native resources independently or spawned liquid");
                 Need(water.Melt(second)&&water.Droplets.Count==160&&water.FrozenCount==0,"Manual melt did not reclaim snapshot");
                 water.ResetWater();var persistent=CreateIce(water,new Vector3(1700,5,1700));water.expireFrozenWater=false;persistent.AdvanceLifetime(100);Need(persistent.IsSolid&&persistent.Age==0,"Ice expiration toggle failed");
-                water.expireFrozenWater=true;water.reclaimAutomaticallyExpiredIce=true;persistent.AdvanceLifetime(31);Need(water.Droplets.Count==160&&water.FrozenCount==0,"Automatic reclaim experiment toggle failed");water.reclaimAutomaticallyExpiredIce=false;
+                water.expireFrozenWater=true;water.reclaimAutomaticallyExpiredIce=true;persistent.AdvanceLifetime(31);Need(water.Droplets.Count==0&&water.FrozenCount==0,"Natural melting must not respawn the original snapshot");water.reclaimAutomaticallyExpiredIce=false;
                 water.ResetWater();var clearing=CreateIce(water,new Vector3(1700,5,1700));mesh=clearing.Surface.Collision.sharedMesh;water.ResetWater();Need(water.FrozenCount==0&&water.Droplets.Count==0&&mesh==null&&clearing==null,"Reset leaked ice resources");
-                File.WriteAllText("lifecycle-ice-validation.txt","PASS: independent 30 s clocks; final-5 s opaque color warning; mesh/collision stable until expiration; auto removes snapshot/mesh/collider without liquid; manual reclaim; independent toggles; reset releases resources.");
+                File.WriteAllText("lifecycle-ice-validation.txt","PASS: independent 30 s clocks; opaque cool tint and physical contraction share one mesh/collider; natural expiration removes resources without returning vanished mass; stable manual reclaim, independent toggles and reset cleanup.");
             }catch(Exception e){File.WriteAllText("lifecycle-ice-validation.txt","FAIL: "+e);Debug.LogException(e);}finally{water.ResetWater();}
         }
         static FrozenWaterStructure CreateIce(WaterStream water,Vector3 origin)

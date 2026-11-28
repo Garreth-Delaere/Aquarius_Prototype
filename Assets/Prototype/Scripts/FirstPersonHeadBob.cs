@@ -15,16 +15,21 @@ namespace Aquarius.Prototype
         [Header("Cycles per second")]
         [Min(.1f)] public float walkingFrequency = 1.8f;
         [Min(.1f)] public float sprintingFrequency = 2.6f;
+        [Min(1f)] public float sprintAmplitudeMultiplier = 1.3f;
         [Header("Blending")]
         [Min(.1f)] public float blendSpeed = 12;
         [Min(0)] public float minimumMovementSpeed = .1f;
         [Range(0,1)] public float bendingAmplitudeMultiplier = .25f;
+        [Header("Shared camera translation limit")]
+        [Min(.01f)] public float maximumCameraOffset = .18f;
         public Vector3 CurrentOffset { get; private set; }
+        public Vector3 CombinedOffset { get; private set; }
 
         FirstPersonMotor motor;
         CharacterController capsule;
         PlayerLedgeClimb climb;
         StreamManipulator bending;
+        PlayerFallPresentation fallPresentation;
         Vector3 basePosition, lastPosition;
         float phase;
         int resetVersion;
@@ -36,6 +41,7 @@ namespace Aquarius.Prototype
             if (initialized) return;
             motor = GetComponent<FirstPersonMotor>(); capsule = GetComponent<CharacterController>();
             climb = GetComponent<PlayerLedgeClimb>(); bending = GetComponent<StreamManipulator>();
+            fallPresentation = GetComponent<PlayerFallPresentation>();
             if (cameraTransform == null && bending != null && bending.view != null) cameraTransform = bending.view.transform;
             if (cameraTransform == null || !cameraTransform.IsChildOf(transform)) return;
             basePosition = cameraTransform.localPosition; lastPosition = transform.position;
@@ -60,16 +66,20 @@ namespace Aquarius.Prototype
                 float sprintBlend = Mathf.InverseLerp(motor.walkingSpeed, Mathf.Max(motor.walkingSpeed+.1f,motor.sprintSpeed), speed);
                 phase = Mathf.Repeat(phase + dt * Mathf.Lerp(walkingFrequency,sprintingFrequency,sprintBlend) * Mathf.PI * 2, Mathf.PI * 4);
                 float weight = Mathf.Clamp01(speed / Mathf.Max(.1f,motor.walkingSpeed));
+                weight *= Mathf.Lerp(1f,Mathf.Max(1f,sprintAmplitudeMultiplier),sprintBlend);
                 if (bending != null && bending.water != null && bending.water.IsHeld) weight *= bendingAmplitudeMultiplier;
                 target = new Vector3(Mathf.Sin(phase*.5f)*lateralAmplitude,Mathf.Sin(phase)*verticalAmplitude,0)*weight;
             }
             else if (CurrentOffset.sqrMagnitude < .00000001f) phase = 0;
             CurrentOffset = Vector3.Lerp(CurrentOffset,target,1-Mathf.Exp(-Mathf.Max(.1f,blendSpeed)*dt));
-            cameraTransform.localPosition = basePosition + CurrentOffset;
+            // Sole camera-position writer. Other presentation scripts submit offsets, never move the camera.
+            Vector3 fallOffset=fallPresentation!=null && fallPresentation.isActiveAndEnabled?fallPresentation.CameraOffset:Vector3.zero;
+            CombinedOffset=Vector3.ClampMagnitude(CurrentOffset+fallOffset,Mathf.Max(.01f,maximumCameraOffset));
+            cameraTransform.localPosition = basePosition + CombinedOffset;
         }
         void Restore()
         {
-            phase = 0; CurrentOffset = Vector3.zero;
+            phase = 0; CurrentOffset = CombinedOffset = Vector3.zero;
             if (initialized && cameraTransform != null) cameraTransform.localPosition = basePosition;
         }
         void OnDisable() { Restore(); if (initialized) lastPosition=transform.position; }

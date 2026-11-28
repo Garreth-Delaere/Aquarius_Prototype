@@ -20,6 +20,13 @@ namespace Aquarius.Prototype
         public float Lifetime { get; private set; }
         public float RemainingLifetime => Mathf.Max(0, Lifetime - Age);
         public float WarningFraction { get; private set; }
+        public float StableDuration { get; private set; }
+        public float MeltingDuration { get; private set; }
+        public bool UsesGradualMelting { get; private set; }
+        public float MeltProgress => UsesGradualMelting?Mathf.Clamp01((Age-StableDuration)/Mathf.Max(.001f,MeltingDuration)):0;
+        public int GeometryVersion => Surface!=null?Surface.MeltUpdateCount:0;
+        public int RecoverableWaterCount => Owner!=null && Owner.expireFrozenWater && Age>=Lifetime?0:
+            Mathf.Clamp(Mathf.FloorToInt(snapshot.Count*(Surface!=null?Surface.RemainingVolumeFraction:0)+.00001f),0,snapshot.Count);
         public bool IsAnchored { get; private set; }
         public Vector3 Displacement => transform.position - restPosition;
         public bool IsSolid => Surface != null && Surface.IsSolid;
@@ -31,7 +38,8 @@ namespace Aquarius.Prototype
             if (!Surface.Build(snapshot, owner.dropletRadius, owner.ignoredPlayer, out reason)) return false;
             restPosition = hoverCentre = transform.position; hoverTime = 0;
             Age = 0; Lifetime = owner.GetFrozenLifetime(Surface.Collision.bounds.center);
-            contactVertices = Surface.Collision.sharedMesh.vertices;
+            UsesGradualMelting=owner.gradualIceMelting;MeltingDuration=owner.GetFrozenMeltingDuration(Surface.Collision.bounds.center);StableDuration=Lifetime-MeltingDuration;
+            contactVertices = Surface.ContactVertices;
             CheckAnchoring();
             return true;
         }
@@ -42,13 +50,17 @@ namespace Aquarius.Prototype
         public bool AdvanceLifetime(float dt)
         {
             if (!IsSolid || Owner == null || dt <= 0) return IsSolid;
-            if (!Owner.expireFrozenWater)
-            { WarningFraction = 0; Surface.SetMeltWarning(0, Age); return true; }
+            if (!Owner.expireFrozenWater)return true;
             Age += dt;
             if (Age >= Lifetime) { Owner.Expire(this); return false; }
-            float warning = Mathf.Min(Lifetime, Mathf.Max(0, Owner.iceWarningDuration));
-            WarningFraction = warning > 0 ? Mathf.Clamp01(1f - RemainingLifetime / warning) : 0;
-            Surface.SetMeltWarning(WarningFraction, Age);
+            WarningFraction=MeltProgress;
+            if(UsesGradualMelting)
+            {
+                int stages=Mathf.Clamp(Owner.iceMeltStages,4,32);
+                int stage=Mathf.Min(stages-1,Mathf.FloorToInt(MeltProgress*stages));
+                Surface.ApplyMeltStage(stage/(float)stages,Owner.maximumIceColliderUpdatesPerFrame);
+            }
+            else Surface.SetMeltWarning(0,Age);
             return true;
         }
         public void SimulateHover(float dt)

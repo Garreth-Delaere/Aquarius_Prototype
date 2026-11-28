@@ -1,3 +1,19 @@
+## Landmark Objectives 01 and game feel (awaiting playtest approval)
+
+Ice Lifecycle 02 is human approved. Reopen **Valley01**. Stronger falling shake and walking/sprint bob, faster gathered-water swirl and bounded internal motion are installed. The existing **Broken Mesa** now has an amber summit collectible with a short chime, pulse and one-time completion indicator; R/reset/reload restores it. No terrain edits or other landmark challenges. Tune **Player > First Person Head Bob / Player Fall Presentation**, **Drawn water - persistent droplets > Water Stream**, and **Landmark 01 - Mesa summit reward > Landmark Collectible / Audio Source**. See [LANDMARK_01.md](LANDMARK_01.md) for exact old/new values, route evidence, performance and limitations. Ice deck inclination correction remains unresolved; sidewall taper does not fulfil it. Stop for approval; the next major implementation is immediately testable functional portable water storage.
+
+## Ice Lifecycle 02 - slower melting and environmental readability (awaiting playtest approval)
+
+Ice Lifecycle 01 is human approved. Reopen **Valley01**. Outdoor phases are now **5 s stable + 25 s melting**; tutorial phases **10 + 50 s**, preserving total lifetimes and existing width/collision/reclaim. Shared low-cost surface detail covers the cave and valley; six static cloud cards and the existing procedural sky's sun provide outdoor reference points. No authored terrain/collider changes or new runtime simulation. Tune **Water Stream** duration controls and the shared materials in **Assets/Prototype/Valley/Readability02**. See [ICE_LIFECYCLE_02.md](ICE_LIFECYCLE_02.md) for controls, comparisons and limits. Stop for approval, then return to landmark objectives, immediately testable portable water and progressive freezing.
+
+## Ice Lifecycle 01 - wider ice and physical melting (awaiting playtest approval)
+
+Reopen **Valley01** and freeze fresh water. Ice now starts with about **1.51 m usable top width**, configurable inward/outward side flare, **20 s stable + 10 s melting outdoors**, and **40 + 20 s in the tutorial**. Matching render/collision stages contract the cross-section with a bounded cooking budget; manual melt returns only remaining water. Falling feedback activates earlier/stronger; health/death stays off. Tune **Drawn water - persistent droplets > Water Ice Surface / Water Stream**, and **Player > Player Fall Presentation**. See [ICE_LIFECYCLE_01.md](ICE_LIFECYCLE_01.md) for exact controls, previews, tests, measured costs and limitations. Stop for approval before the next priority.
+
+## Falling 02 - impact without punishment (awaiting playtest approval)
+
+Reopen **Valley01** via **Aquarius > Exploration 01 > Open Valley**. Stronger bob, coherent falling shake, a brief landing-compression tick and denser varied speed lines now communicate impact without health loss/death. The left outdoor puddle is fitted to terrain with matching selection. Tune **Player > First Person Head Bob / Player Fall Presentation**; damage is explicitly off. See [FALLING_02.md](FALLING_02.md) for values, controls, before/after images, tests and limits. Stop for human approval before ice melting, landmark objectives or portable water.
+
 ## Falling 01 - landing damage and feedback (awaiting playtest approval)
 
 Reopen Valley01 via **Aquarius > Awakening A > Open Natural Cave**. It now has optional landing damage, explicit safe-pond protection, falling-speed lines, brief health/damage feedback, slightly stronger serialized head bob and an exterior rock cover. The approved cave interior, outdoor layout and sandbox are preserved. Tune **Player > Player Fall Damage / Player Fall Presentation / First Person Head Bob**; the landing pond has **Safe Water Landing**. See [FALLING_01.md](FALLING_01.md) for exact defaults, comparison screenshots, tests and prototype-depth/UI limitations. Stop for human approval before further implementation.

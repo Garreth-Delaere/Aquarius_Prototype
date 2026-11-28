@@ -42,13 +42,14 @@ namespace Aquarius.Prototype.Editor
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode || (!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()))return;
             var previous=EditorSceneManager.GetSceneManagerSetup();var report=new StringBuilder();InputActionAsset actions=null;var temporary=new List<GameObject>();
-            SafeWaterLanding safe=null;float initialDepth=0;
+            SafeWaterLanding safe=null;float initialDepth=0;bool originalDamageSetting=false;
             Directory.CreateDirectory(FallingIterationBuilder.Output);
             try
             {
                 EditorSceneManager.OpenScene(ValleySceneBuilder.ScenePath);
                 player=UnityEngine.Object.FindFirstObjectByType<FirstPersonMotor>();body=player.GetComponent<CharacterController>();damage=player.GetComponent<PlayerFallDamage>();display=player.GetComponent<PlayerFallPresentation>();
                 Need(damage!=null&&display!=null,"Landing components missing");
+                originalDamageSetting=damage.enableFallDamage;damage.enableFallDamage=true; // Explicit banked damage tests only.
                 typeof(FirstPersonMotor).GetMethod("Awake",Private).Invoke(player,null);actions=(InputActionAsset)typeof(FirstPersonMotor).GetField("actions",Private).GetValue(player);damage.Initialize();display.Initialize();
                 var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.name="Temporary landing validation floor";floor.transform.position=fixture+Vector3.down*.1f;floor.transform.localScale=new Vector3(80,.2f,80);temporary.Add(floor);Physics.SyncTransforms();
                 foreach(float dt in new[]{1f/30,1f/60,1f/144})
@@ -123,7 +124,7 @@ namespace Aquarius.Prototype.Editor
             catch(Exception error){report.AppendLine("FAIL: "+error);Debug.LogException(error);}
             finally
             {
-                if(safe!=null){safe.effectiveDepth=initialDepth;safe.enabled=true;}if(damage!=null)damage.enableFallDamage=true;
+                if(safe!=null){safe.effectiveDepth=initialDepth;safe.enabled=true;}if(damage!=null)damage.enableFallDamage=originalDamageSetting;
                 foreach(var go in temporary)if(go!=null)UnityEngine.Object.DestroyImmediate(go);
                 if(actions!=null)UnityEngine.Object.DestroyImmediate(actions);
                 File.WriteAllText(FallingIterationBuilder.Output+"/validation.txt",report.ToString());Debug.Log(report.ToString());

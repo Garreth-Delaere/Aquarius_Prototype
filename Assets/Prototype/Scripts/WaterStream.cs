@@ -40,6 +40,11 @@ namespace Aquarius.Prototype
         [Min(0f)] public float wobbleAmplitude = 0.22f;
         [Min(0f)] public float wobbleSpeed = 0.6f;
         [Range(0.25f, 2f)] public float wobbleCycles = 1.1f;
+        [Tooltip("Bounded internal particle motion in metres; fades during fast gestures. Zero disables it.")]
+        [Min(0f)] public float internalMotionAmplitude = .055f;
+        [Min(0f)] public float internalMotionSpeed = 1.3f;
+        [Tooltip("Angular speed of the existing gathered-water swirl, in radians/second.")]
+        [Min(0f)] public float restingSwirlSpeed = 1.25f;
         [Tooltip("Fast-gesture head tracking boost. 1 restores the earlier follow response; the tail keeps its original resistance.")]
         [Range(1f, 4f)] public float fastFollowBoost = 3f;
         [Tooltip("Leading-section response toward the cursor. Zero restores the earlier head feel; tail forces are unchanged.")]
@@ -55,8 +60,14 @@ namespace Aquarius.Prototype
         [Header("Frozen water lifetime")]
         public bool expireFrozenWater = true;
         [Min(0.1f)] public float frozenWaterLifetime = 30f;
-        [Min(0f)] public float iceWarningDuration = 5f;
-        [Tooltip("Experimental alternative. Off removes expired ice without spawning its liquid snapshot.")]
+        [HideInInspector] public float iceWarningDuration = 5f; // Legacy compatibility; physical melting replaces red warning.
+        [Header("Gradual ice melting")]
+        public bool gradualIceMelting = true;
+        [Min(.1f)] public float iceMeltingDuration = 25f;
+        [Min(.1f)] public float tutorialIceMeltingDuration = 50f;
+        [Range(4,32)] public int iceMeltStages = 16;
+        [Range(1,8)] public int maximumIceColliderUpdatesPerFrame = 2;
+        [Tooltip("Legacy early-expiration reclaim opt-in. Fully melted ice has zero remaining units; natural melting creates no persistent water.")]
         public bool reclaimAutomaticallyExpiredIce = false;
         [Header("Forgiving tutorial lifetimes (optional region)")]
         public bool useTutorialLifetimes = true;
@@ -215,11 +226,14 @@ namespace Aquarius.Prototype
         bool RemoveStructure(FrozenWaterStructure structure, bool reclaimWater)
         {
             if (structure == null || structure.Owner != this || !frozen.Remove(structure)) return false;
-            structure.DisableCollision(); // Remove support immediately, before the next liquid step.
+            // Reclaimed positions are read before releasing the deformation cache below.
             int restoredShape = nextShapeId++;
-            if (reclaimWater) foreach (var saved in structure.Snapshot)
+            int remaining=reclaimWater?structure.RecoverableWaterCount:0;
+            for(int k=0;k<remaining;k++)
             {
-                var drop = saved; drop.position += structure.Displacement; drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0; drop.looseAge = 0; drop.looseLifetime = GetLooseLifetime(drop.position);
+                // Spread remaining units across the original mass instead of returning only its head.
+                int index=Mathf.Min(structure.Snapshot.Count-1,Mathf.FloorToInt((k+.5f)*structure.Snapshot.Count/remaining));
+                var drop = structure.Snapshot[index]; drop.position = structure.Surface.MapMeltedPoint(drop.position+structure.Displacement); drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0; drop.looseAge = 0; drop.looseLifetime = GetLooseLifetime(drop.position);
                 droplets.Add(drop);
             }
             // Puddles that were sleeping on this structure must fall too.
@@ -320,10 +334,18 @@ namespace Aquarius.Prototype
                         Vector3 normal = Vector3.Cross(axis, across).normalized;
                         float u = phase * 2f - 1f;
                         float ring = Mathf.Sqrt(Mathf.Max(0, 1f - u * u)) * restingRadius;
-                        float angle = slot * 2.399963f + elapsed * 0.5f;
+                        float angle = slot * 2.399963f + elapsed * restingSwirlSpeed;
                         Vector3 sphere = centre + axis * (u * restingRadius) +
                             (across * Mathf.Cos(angle) + normal * Mathf.Sin(angle)) * ring;
                         desired = Vector3.Lerp(desired, sphere, roundness);
+                    }
+                    // Per-particle phases keep the cloud lively without moving its guide or growing its trail.
+                    // Each offset is bounded; active swipes reduce it so precision remains the priority.
+                    if(internalMotionAmplitude>0)
+                    {
+                        float internalPhase=slot*2.399963f+elapsed*Mathf.Max(0,internalMotionSpeed)*Mathf.PI*2;
+                        float internalAmplitude=internalMotionAmplitude*Mathf.Lerp(1f,.2f,swipe)*.57735f;
+                        desired+=new Vector3(Mathf.Sin(internalPhase),Mathf.Sin(internalPhase*1.37f),Mathf.Cos(internalPhase*.83f))*internalAmplitude;
                     }
                     // A coherent travelling wave moves the centreline, not just individual lanes.
                     // Its wavelength spans many freeze sections, so averaging does not erase it.
@@ -358,6 +380,7 @@ namespace Aquarius.Prototype
         }
         bool InTutorialLifetimeRegion(Vector3 position) => useTutorialLifetimes && tutorialLifetimeSpace != null &&
             tutorialLifetimeRegion.Contains(tutorialLifetimeSpace.InverseTransformPoint(position));
+        public float GetFrozenMeltingDuration(Vector3 position) => Mathf.Min(GetFrozenLifetime(position),Mathf.Max(.1f,InTutorialLifetimeRegion(position)?tutorialIceMeltingDuration:iceMeltingDuration));
         public float GetFrozenLifetime(Vector3 position) => Mathf.Max(0.1f, InTutorialLifetimeRegion(position) ? tutorialFrozenWaterLifetime : frozenWaterLifetime);
         float GetLooseLifetime(Vector3 position) => Mathf.Max(0.1f, InTutorialLifetimeRegion(position) ? tutorialLooseWaterLifetime : looseWaterLifetime);
         public float DropletVisibility(Droplet drop)

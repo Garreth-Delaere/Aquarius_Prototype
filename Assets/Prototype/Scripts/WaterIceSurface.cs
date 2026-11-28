@@ -4,8 +4,8 @@ using UnityEngine.Rendering;
 
 namespace Aquarius.Prototype
 {
-    // Rebuilt only on freeze. A single static, non-convex collider matches the rendered
-    // closed ribbons. Distant runs remain separate: no hull across unrelated puddles.
+    // Topology is built on freeze; bounded melting steps update the same rendered/collision mesh.
+    // Closed ribbons keep distant runs separate: no hull across unrelated puddles.
     public sealed class WaterIceSurface : MonoBehaviour
     {
         public Material iceMaterial;
@@ -15,6 +15,11 @@ namespace Aquarius.Prototype
         [Min(0.1f)] public float maximumConnectionGap = 0.8f;
         [Range(0, 2)] public int smoothingPasses = 2;
         [Range(0.01f, 0.25f)] public float edgeBevel = 0.15f;
+        [Header("Forgiving walkable cross-section")]
+        [Min(.3f)] public float minimumPlatformWidth = 1.6f;
+        [Min(.3f)] public float maximumPlatformWidth = 2.4f;
+        [Tooltip("Positive flares the bottom outward; negative narrows it. Top remains broadly walkable.")]
+        [Range(-.35f,.35f)] public float sideFlare = .18f;
         [Header("Safe freezing beneath player")]
         public bool allowUnderfootFreezing = true;
         [Range(0f, 0.5f)] public float maximumUnderfootLift = .35f;
@@ -32,6 +37,15 @@ namespace Aquarius.Prototype
         MaterialPropertyBlock warningProperties;
         Color originalColor;
         bool wasWarning;
+        Vector3[] originalVertices,currentVertices;
+        Vector3[] sectionCentres,sectionBases;
+        readonly List<Vector3> buildCentres=new List<Vector3>(),buildBases=new List<Vector3>();
+        public Vector3[] ContactVertices => currentVertices;
+        public float AppliedMeltFraction { get; private set; }
+        public float RemainingVolumeFraction => (1-AppliedMeltFraction)*(1-AppliedMeltFraction);
+        public int MeltUpdateCount { get; private set; }
+        static int budgetFrame=-1,budgetUsed;
+        public static int ColliderUpdatesThisFrame => budgetFrame==Time.frameCount?budgetUsed:0;
         static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         static readonly int ColorId = Shader.PropertyToID("_Color");
         public MeshCollider Collision => collision;
@@ -44,6 +58,7 @@ namespace Aquarius.Prototype
         {
             allowUnderfootFreezing = template.allowUnderfootFreezing; maximumUnderfootLift = template.maximumUnderfootLift; underfootClearance = template.underfootClearance;
             hoverAmplitude = template.hoverAmplitude; hoverFrequency = template.hoverFrequency; anchorContactTolerance = template.anchorContactTolerance;
+            minimumPlatformWidth=template.minimumPlatformWidth;maximumPlatformWidth=template.maximumPlatformWidth;sideFlare=template.sideFlare;
             iceMaterial = template.iceMaterial; dropletsPerSection = template.dropletsPerSection;
             surfacePadding = template.surfacePadding; thickness = template.thickness;
             maximumConnectionGap = template.maximumConnectionGap; smoothingPasses = template.smoothingPasses; edgeBevel = template.edgeBevel;
@@ -59,6 +74,7 @@ namespace Aquarius.Prototype
                 if (!groups.TryGetValue(drop.shapeId, out var group)) { group = new List<Vector3>(); groups.Add(drop.shapeId, group); }
                 group.Add(drop.position);
             }
+            buildCentres.Clear();buildBases.Clear();
             var vertices = new List<Vector3>(); var triangles = new List<int>();
             foreach (var group in groups.Values)
             {
@@ -74,7 +90,7 @@ namespace Aquarius.Prototype
                     centre /= count;
                     float spread = 0;
                     for (int j = 0; j < count; j++) spread = Mathf.Max(spread, Vector3.ProjectOnPlane(group[start + j] - centre, Vector3.up).magnitude);
-                    var section = new Section { centre = centre, width = Mathf.Clamp(spread + radius + surfacePadding, 0.14f, 0.5f) };
+                    var section = new Section { centre = centre, width = Mathf.Clamp(spread + radius + surfacePadding, Mathf.Max(.15f,minimumPlatformWidth*.5f), Mathf.Max(minimumPlatformWidth,maximumPlatformWidth)*.5f) };
                     if (run.Count > 0)
                     {
                         float distance = Vector3.Distance(run[run.Count - 1].centre, centre);
@@ -97,7 +113,10 @@ namespace Aquarius.Prototype
                 collision = iceObject.AddComponent<MeshCollider>();
             }
             mesh = new Mesh { name = "Frozen water surface", indexFormat = IndexFormat.UInt32 };
-            mesh.SetVertices(vertices); mesh.SetTriangles(triangles, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            mesh.MarkDynamic();mesh.SetVertices(vertices); mesh.SetTriangles(triangles, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            originalVertices=vertices.ToArray();currentVertices=(Vector3[])originalVertices.Clone();
+            sectionCentres=buildCentres.ToArray();sectionBases=buildBases.ToArray();AppliedMeltFraction=0;MeltUpdateCount=0;
+            buildCentres.Clear();buildBases.Clear();
             iceObject.GetComponent<MeshFilter>().sharedMesh = mesh;
             if (iceMaterial == null && fallbackMaterial == null)
             {
@@ -153,16 +172,21 @@ namespace Aquarius.Prototype
                 previousSide = side;
                 float width = run[i].width;
                 float top = thickness * 0.3f, bottom = -thickness * 0.7f;
+                float bottomWidth=width*(1+sideFlare);
                 float bevel = Mathf.Max(0.001f, Mathf.Min(width * edgeBevel, thickness * 0.25f));
                 // Keep a flat walking surface, with small bevels along the sides.
                 Vector2[] ring = {
-                    new Vector2(-width + bevel, bottom), new Vector2(width - bevel, bottom),
-                    new Vector2(width, bottom + bevel), new Vector2(width, top - bevel),
+                    new Vector2(-bottomWidth + bevel, bottom), new Vector2(bottomWidth - bevel, bottom),
+                    new Vector2(bottomWidth, bottom + bevel), new Vector2(width, top - bevel),
                     new Vector2(width - bevel, top), new Vector2(-width + bevel, top),
-                    new Vector2(-width, top - bevel), new Vector2(-width, bottom + bevel)
+                    new Vector2(-width, top - bevel), new Vector2(-bottomWidth, bottom + bevel)
                 };
+                Vector3 anchor=transform.InverseTransformPoint(run[i].centre+Vector3.up*bottom);
+                buildCentres.Add(transform.InverseTransformPoint(run[i].centre));buildBases.Add(anchor);
                 foreach (var point in ring)
+                {
                     vertices.Add(transform.InverseTransformPoint(run[i].centre + side * point.x + Vector3.up * point.y));
+                }
                 if (i == 0) continue;
                 int a = first + (i - 1) * sides, b = a + sides;
                 for (int j = 0; j < sides; j++)
@@ -181,23 +205,51 @@ namespace Aquarius.Prototype
         static Section Blend(Section a, Section b, float t) => new Section
         { centre = Vector3.Lerp(a.centre, b.centre, t), width = Mathf.Lerp(a.width, b.width, t) };
         static void Triangle(List<int> triangles, int a, int b, int c) { triangles.Add(a); triangles.Add(b); triangles.Add(c); }
-        // Color-only warning: geometry, opacity, and supporting collision stay unchanged until expiration.
-        public void SetMeltWarning(float fraction, float age)
+        // Shared vertices keep rendering and collision identical. No rebuild of runs/topology/materials.
+        public bool ApplyMeltStage(float fraction,int maximumUpdates)
         {
-            if (iceRenderer == null || (!wasWarning && fraction <= 0)) return;
-            if (fraction <= 0) { iceRenderer.SetPropertyBlock(null); wasWarning = false; return; }
-            if (warningProperties == null) warningProperties = new MaterialPropertyBlock();
-            float pulse = .72f + .28f * Mathf.Sin(age * Mathf.PI * 4f);
-            Color color = Color.Lerp(originalColor, new Color(1f, .38f, .08f, originalColor.a), (.35f + .65f * fraction) * pulse);
-            color.a = originalColor.a;
-            warningProperties.SetColor(BaseColorId, color); warningProperties.SetColor(ColorId, color);
-            iceRenderer.SetPropertyBlock(warningProperties); wasWarning = true;
+            if(!IsSolid || originalVertices==null)return false;
+            fraction=Mathf.Clamp(fraction,0,.999f);
+            if(fraction<=AppliedMeltFraction+.000001f)return true;
+            if(Application.isPlaying)
+            {
+                if(budgetFrame!=Time.frameCount){budgetFrame=Time.frameCount;budgetUsed=0;}
+                if(budgetUsed>=Mathf.Clamp(maximumUpdates,1,8))return false;
+                budgetUsed++;
+            }
+            float scale=1-fraction;
+            for(int i=0;i<currentVertices.Length;i++){Vector3 anchor=sectionBases[i/8];currentVertices[i]=anchor+(originalVertices[i]-anchor)*scale;}
+            collision.sharedMesh=null;
+            mesh.vertices=currentVertices;mesh.RecalculateNormals();mesh.RecalculateBounds();collision.sharedMesh=mesh;
+            AppliedMeltFraction=fraction;MeltUpdateCount++;SetMeltWarning(fraction,0);return true;
+        }
+        public Vector3 MapMeltedPoint(Vector3 originalWorldPoint)
+        {
+            if(AppliedMeltFraction<=0 || sectionCentres==null || sectionCentres.Length==0)return originalWorldPoint;
+            Vector3 point=transform.InverseTransformPoint(originalWorldPoint);int nearest=0;float distance=float.PositiveInfinity;
+            for(int i=0;i<sectionCentres.Length;i++){float d=(point-sectionCentres[i]).sqrMagnitude;if(d<distance){distance=d;nearest=i;}}
+            // Displacement about each local cross-section, never about the level or object origin.
+            Vector3 result=transform.TransformPoint(sectionBases[nearest]+(point-sectionBases[nearest])*(1-AppliedMeltFraction));
+            // Preserve a valid liquid-centre height when a thin anchored sheet melts into its floor.
+            // The small thawed droplets then settle normally rather than spawning buried in terrain.
+            result.y=Mathf.Max(result.y,originalWorldPoint.y);return result;
+        }
+        // Cool opaque tint supports physical volume loss; no red/orange countdown or invisible support.
+        public void SetMeltWarning(float fraction,float age)
+        {
+            if(iceRenderer==null || (!wasWarning && fraction<=0))return;
+            if(fraction<=0){iceRenderer.SetPropertyBlock(null);wasWarning=false;return;}
+            if(warningProperties==null)warningProperties=new MaterialPropertyBlock();
+            Color color=Color.Lerp(originalColor,new Color(.3f,.67f,.8f,originalColor.a),Mathf.Clamp01(fraction)*.65f);color.a=originalColor.a;
+            warningProperties.SetColor(BaseColorId,color);warningProperties.SetColor(ColorId,color);iceRenderer.SetPropertyBlock(warningProperties);wasWarning=true;
         }
         public void Clear()
         {
             if (collision != null) { collision.enabled = false; collision.sharedMesh = null; }
             if (iceObject != null) { iceObject.GetComponent<MeshRenderer>().enabled = false; iceObject.GetComponent<MeshFilter>().sharedMesh = null; }
             Dispose(mesh); mesh = null;
+            originalVertices=currentVertices=sectionCentres=sectionBases=null;
+            buildCentres.Clear();buildBases.Clear();
         }
         static void Dispose(Object obj) { if (obj == null) return; if (Application.isPlaying) Destroy(obj); else DestroyImmediate(obj); }
         void OnDestroy() { Clear(); Dispose(fallbackMaterial); }

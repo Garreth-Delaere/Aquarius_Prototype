@@ -91,3 +91,41 @@ Natural cave and original head bob are human approved. **Falling 01 is implement
 - **Beyond-island experiments:** water propulsion, ice recovery/cushioning, waterfall descent and travel between islands remain open. Aquarius may remain entirely within this island.
 
 After Falling 01 approval, propose the separate environmental island/waterfall/rim iteration or another explicitly agreed priority. Awakening ambient water, faerie, collapsing tutorial path, gourd prototype, individual landmark components and assembly remain separate approval checkpoints. Generalized ice destruction/combat is still deferred.
+
+
+## Current priority update - Falling 02
+
+Falling 01 is human approved. Falling 02 is implemented and awaits playtest approval: stronger bob, bounded falling shake/landing body compression, denser varied speed lines, fitted left puddle; health/death consequences and their HUD are disabled. Severity and safe pond detection remain for feedback. No stun or movement penalty.
+
+After approval, propose and validate these separately in this order:
+
+1. **Non-permanent ice:** replace abrupt expiration with gradual, readable visual and physical melting; preserve reliable traversal, collision updates, water accounting and cleanup.
+2. **Landmark objectives:** simple meaningful summit objectives/placeholder collectibles, clear one-time feedback and reset, to evaluate exploration motivation.
+3. **Portable water:** limited storage, refilling and drawing at any time, available for early playtesting without requiring the final narrative component-acquisition quest.
+
+These take precedence over further environmental decoration, awakening/narrative work and secondary loops. The floating island/waterfall, faerie and three-component container quest remain banked longer-term ideas, not dependencies for early gourd testing. Do not start these priorities until Falling 02 receives human approval.
+
+
+## Current checkpoint - Ice Lifecycle 01
+
+Falling 02 is human approved. Ice Lifecycle 01 is implemented, awaiting playtest approval: broader flat walking tops, configurable inward/outward side taper, stable/melting phases with staged matching collision, remaining-water reclaim and earlier/stronger falling feedback. No automatic banking, drips or persistent meltwater pools.
+
+After approval, scope **Landmark 1 objectives/reward** first and evaluate motivation/traversal before subsequent landmarks. Then evaluate **portable water storage/refill/draw** for early playtesting without requiring the narrative acquisition quest. **Progressive/partial freezing while guiding remaining liquid** is newly banked from spontaneous external playtester feedback and has high primary-loop relevance; give it a separate design/validation checkpoint.
+
+Do not implement these during the current lifecycle iteration. Further environmental decoration, awakening/faerie narrative, secondary elements, heat, breakable ice, emergency platforms and momentum cushioning remain lower-priority banked experiments.
+
+
+## Current checkpoint - Ice Lifecycle 02 and Environmental Readability
+
+Ice Lifecycle 01 is human approved. Ice Lifecycle 02 is implemented pending playtest approval: 5+25 s outdoor / 10+50 s tutorial melting, retained wide walking tops and bounded collision updates, shared cave/valley surface detail, static cloud cards and a sun aligned with the existing light. No level redesign, water-system redesign, new punishment or runtime environmental simulation.
+
+After approval return directly to **landmark objectives and collectibles**, **portable water storage immediately available for mechanical playtesting**, then **progressive freezing while continuing to guide remaining water**. Further environmental polish must not delay these. Narrative gourd acquisition, magical awakening, faerie, waterfall and floating island remain banked.
+
+
+## Current checkpoint - Game Feel and Landmark Objectives 01
+
+Ice Lifecycle 02 is human approved. Stronger positional falling shake and walk/sprint bob, bounded held-water internal motion, and one reusable summit reward on the existing Broken Mesa are implemented pending playtest approval. Other landmark challenges and terrain remain untouched. R/player reset/reload restore the reward; supplies remain endless and falling health/death remain off.
+
+**Explicit unresolved backlog:** ice **walking-deck/path inclination correction** has not been implemented. Sidewall taper is not that correction. Scope and validate deck inclination independently; do not silently count it as complete.
+
+After human approval, the **next major implementation must be functional portable water storage immediately available for mechanical testing**, independent of narrative acquisition. Progressive freezing remains subsequent. No more environmental polish, additional landmark challenges, faerie, crafting, waterfall or floating-island presentation during this checkpoint.

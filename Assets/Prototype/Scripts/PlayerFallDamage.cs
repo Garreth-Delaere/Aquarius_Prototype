@@ -5,7 +5,8 @@ namespace Aquarius.Prototype
     [RequireComponent(typeof(FirstPersonMotor), typeof(CharacterController))]
     public sealed class PlayerFallDamage : MonoBehaviour
     {
-        public bool enableFallDamage = true;
+        [Header("Banked damage functionality - disabled in current prototype")]
+        public bool enableFallDamage = false;
         [Min(1)] public float maximumHealth = 100;
         [Min(0)] public float safeImpactSpeed = 11;
         [Min(.1f)] public float lethalImpactSpeed = 23;
@@ -15,6 +16,7 @@ namespace Aquarius.Prototype
         public float Health { get; private set; }
         public float LastImpactSpeed { get; private set; }
         public float LastDamage { get; private set; }
+        public float LastLandingSeverity { get; private set; }
         public bool LastLandingProtected { get; private set; }
         public bool LastWasFatal { get; private set; }
         public int DamageCount { get; private set; }
@@ -55,6 +57,7 @@ namespace Aquarius.Prototype
             float impact=peakDownwardSpeed;peakDownwardSpeed=0;
             if(previouslyGrounded && impact<=safeImpactSpeed)return false;
             LandingCount++;LastImpactSpeed=impact;
+            LastLandingSeverity=Mathf.Pow(Mathf.InverseLerp(safeImpactSpeed,Mathf.Max(safeImpactSpeed+.1f,lethalImpactSpeed),impact),severityExponent);
             LastLandingProtected=false;
             Vector3 feet=capsule.bounds.center;feet.y=capsule.bounds.min.y;
             // Contact identity prevents ice/rocks above the pond from inheriting its protection.
@@ -69,8 +72,7 @@ namespace Aquarius.Prototype
                 foreach(var water in safeWaterLandings)
                     if(water!=null && water.Protects(contactCollider,feet,minimumSafeWaterDepth)){LastLandingProtected=true;break;}
             if (!enableFallDamage || LastLandingProtected || LastImpactSpeed<=Mathf.Max(0,safeImpactSpeed)) return false;
-            float severity=Mathf.InverseLerp(safeImpactSpeed,Mathf.Max(safeImpactSpeed+.1f,lethalImpactSpeed),LastImpactSpeed);
-            LastDamage=Mathf.Min(Health,Mathf.Max(1,Mathf.Round(maximumHealth*Mathf.Pow(severity,severityExponent))));
+            LastDamage=Mathf.Min(Health,Mathf.Max(1,Mathf.Round(maximumHealth*LastLandingSeverity)));
             Health=Mathf.Max(0,Health-LastDamage);DamageCount++;LastWasFatal=Health<=0;
             if(LastWasFatal)FatalCount++;
             return LastWasFatal;

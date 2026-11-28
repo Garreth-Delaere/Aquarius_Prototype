@@ -48,3 +48,33 @@ Playtest observation log: situation; player intention; actual outcome; felt resp
 ## Banked experiments
 
 Slippery ice; encapsulating objects; pulling/pushing objects with liquid; pushing things onto/off committed ice; ledge climbing onto constructed ledges. These are seeds to examine, not an approved implementation queue or proof of originality. Independent ice and liquid masses are already implemented.
+
+
+## Banked after Valley Stage A - not implemented
+
+The valley blockout is a separate approval checkpoint. Landmark 1 needs its own approved iteration; Landmarks 2/3 remain placeholders. These ideas are not an authorization to expand Stage A:
+
+- **Portable water gourd:** limited independent supply, refill at ponds, draw during jumping/falling/ice traversal using the existing bending system. Deduct every draw to conserve quantity. Capacity, refill rate, bindings and water return remain open; dedicated iteration after blockout approval.
+- **Projectile puddles:** limited collectible impact water; conserve quantity, reuse loose-water lifetime, bound accumulation and simulation cost.
+- **Falling damage:** severity thresholds, health and consequences undecided; deep-water landings and deliberate waterbending could mitigate it. Not part of the shallow landing-pond blockout.
+- **Emergency downward platform:** explore natural downward sculpting while falling, with deliberate manual freezing; do not override ordinary bending.
+- **Momentum-dependent ice cushioning:** experimental downward ice displacement on catching a falling player; separate collision, feel and performance testing.
+- **Falling feedback:** configurable speed lines and independently optional speed-dependent motion blur, smooth fades and clear visibility.
+- **Ice targeting feedback:** marine-blue outline/glow only on structures actually selected by existing melt targeting; no per-frame material allocation or mesh duplication.
+- **Optional head bob:** configurable walking/sprint frequency and amplitude; preserve aiming, water control and camera comfort.
+- **Pending refinements:** gradual physical/visual ice melting, extinguishable fires, thermal evaporation/melting, water sense, further bending responsiveness. Secondary elemental gameplay remains deferred.
+
+
+## Awakening report and development addendum - current ordering
+
+- **Implemented, awaiting playtest approval:** natural cave Stage A plus optional walking/sprinting head bob in Valley01. No companion, ambient awakening or collapsing path yet. See AWAKENING_A.md.
+- **High-priority next proposal (not authorized yet):** falling damage with pre-impact downward-speed severity, safe ordinary jumps, one damage event per landing, reset/climb exclusions, minimal readable health/damage feedback and safe cave-to-pond landing. Pair planning with configurable falling-speed feedback; speed lines and optional motion blur need comfort/performance checks.
+- **Grounded water appearance:** rendering-level settling/flattening, support alignment using existing contact information, overlapping puddle-like visuals; preserve airborne/held appearance, quantity/ownership/collection and expiration. No extra per-droplet raycasts or physical radius changes merely for visuals.
+- **Awakening B/C:** lightweight magical ambient water and brief awakening presentation, then authored water-faerie movement/contextual dialogue. Evaluate separately; avoid lengthy camera control or companion AI frameworks. Future spirit water sense, creature guidance, fire warnings and dynamic companionship remain banked.
+- **Breaking tutorial path:** separate scripted natural ice bridge (or branch) collapse, clear crack/break visual/audio feedback, survivable controlled fall, collision removal, replenishing lower pool and multiple ice escape solutions. Support jumping/alternate solutions, restore on reset and coordinate with future spirit guidance. Requires damage/safe landings first; no lower chamber or collapse installed now.
+- **Generalized breakable ice:** separate future experiment with predictable thresholds, reliable ordinary traversal, correct collision/resource cleanup and no water duplication; prefer cheap visual fragments over many rigidbodies.
+- **Ice impact combat:** deferred until ice motion/destruction and fire creatures exist; impact severity, damage, water accounting and collision cost undecided.
+- **Landmark 1 reward:** simple one-time completion collectible/trigger, cheap feedback, reusable completion event and proper reset; no inventory/quest framework. Subsequent encounter activation should remain exploration-friendly and handle early visits without duplicate spawns.
+- **Still deferred:** portable gourd, landmark challenges, sequential encounters, gradual ice melting, targeting outline, projectile puddles, emergency platforms/cushioning, environmental fire/thermal and secondary-element systems.
+
+Only one approved iteration should be implemented at a time. The user's request prioritizes falling damage/falling feel over treating the report's suggested sequence as fixed.

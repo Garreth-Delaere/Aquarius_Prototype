@@ -1,4 +1,84 @@
-## Iteration 04 - Water ball projectiles (current)
+## Awakening A - natural cave and head bob (awaiting human approval)
+
+Reopen **Aquarius > Awakening A > Open Natural Cave**, then Play. Valley01 now has a faceted cave, natural movement shelves, optional nooks and two approaches into the water chamber. The ice-required exit, outdoor valley and sandbox are preserved. **Player > First Person Head Bob** contains the optional amplitude/frequency/blending/held-water tuning. See [AWAKENING_A.md](AWAKENING_A.md) for settings, screenshots, checks and limitations. Stop for playtest approval before further implementation.
+
+## Exploration Level 01 - Valley Stage A (awaiting human approval)
+
+Open **Aquarius > Exploration 01 > Open Valley**. The sandbox remains **Aquarius > Open Pillar Course**. A separate low-cost enclosed valley reuses the approved tutorial, elevated cave reveal, landing pond, ten outdoor water sources and three landmark placeholders. No gameplay scripts or existing sandbox scene changed. See [VALLEY_01.md](VALLEY_01.md) for layout, exact Inspector editing paths, validation, performance limits and playtest steps. Stop for approval before Landmark 1 or the portable gourd.
+
+## Movement softlock investigation and recovery (current)
+
+A reproducible lock was found on Terrain extension - Rock 15 in the saved PillarCourse scene. At 30/60/144 Hz the native capsule stopped grounded about 3.5 cm above its requested landing. The old climb code tolerated up to 6 cm movement error but required arrival within 2 cm, leaving the player indefinitely in the climbing state with movement and gravity suppressed. A matching capsule penetration probe measured no overlap in this reproduction. Full-route and per-step capsule checks already existed; missing trajectory checking was not the confirmed cause. The referenced screenshot was not available, so its exact rock/location remains unconfirmed.
+
+PlayerLedgeClimb now accepts a clear, grounded near-target landing at the capsule's actual position (8 cm vertical contact tolerance, 4 cm horizontal tolerance), cancels attempts with no meaningful progress for 0.18 s, and enforces a route-length/speed time budget plus 0.5 s slack. Failed attempts have a 0.25 s retry cooldown. FirstPersonMotor resumes ordinary movement and downward velocity in the cancellation frame. There is no corrective teleport and no new penetration recovery system. Forgiving reach/rise/slope settings, ice climbing and water controls remain unchanged. No scene or asset geometry was edited for this fix.
+
+Inspector safety parameters are on Player > Player Ledge Climb: Landing Contact Tolerance, No Progress Timeout, Climb Time Slack and Failed Climb Cooldown. Optional Draw Climb Debug shows the selected player's capsule, candidate/path, cached ground normal and state in Scene view; this visualization adds no physics queries. Runtime guards use timers and existing movement/path results rather than extra continuous collision scans.
+
+Validation in the isolated Unity 6000.3.26f1 project passed: exact Rock 15 replay at 30/60/144 Hz with retreat/falling restored; forced sub-tolerance native movement stall; whole-attempt timeout; mid-route overhang; newly appearing obstruction; concave corner; 50-degree slope; narrow ledge; intersecting generated ice; support ice expiring mid-climb. A broader real-rock scan tested 13,098 candidates, accepted 481 climbs and found zero persistent climbing states. Existing jump-buffer/held-key Play Mode, water positioning/rendering, lifecycle, projectiles and tutorial traversal regressions passed. Run Aquarius > Movement Safety > Validate Climb Recovery for the reusable editor checks. Reports and before/after reproduction evidence remain in .checkpoints/SourceLimitValidationProject; the pre-fix checkpoint is before-climb-softlock-fix-20261126-131025.zip.
+
+Remaining limits: automated fixtures cannot cover every rock/ice intersection or captured human input; this is not a live FPS measurement. Human playtesting must approve irregular rock catches, retreat after failure, steep/narrow catches and disappearing/intersecting ice before the next implementation. Existing detailed nonconvex rock colliders remain unchanged. No commit or push.
+
+## Primary gameplay refinement - jump buffer and held-water position (current)
+
+The recent ledge tuning is approved and unchanged. This refinement changes only FirstPersonMotor, StreamManipulator, their two existing scene-setting records in PillarCourse, documentation, and a new editor validator. No new environment/model/material/camera system, water solver, projectile implementation, input asset, ledge settings or dependencies. No commit/push.
+
+### Jump buffering
+
+**Player > First Person Motor > Jump Buffer Duration = 0.15 s.** Set to zero to disable buffering for A/B playtesting. Input still comes from the existing Player/Jump action's WasPressedThisFrame edge, so holding Space does not queue repeated jumps.
+
+A delta-time countdown preserves an airborne press. When existing grounding/support eligibility is satisfied, StartJump consumes the request once and uses the original jump impulse/height. CollisionFlags.Below can also consume on the landing frame, with upward movement starting on the next movement step. Immediate grounded jumping remains available even with duration zero. There was no explicit coyote-time timer; the original ground probe/contact tolerance is preserved. No extra ground queries or new air-control ability were added.
+
+Requests expire normally and are cleared by reset/respawn, component disable, loss of cursor capture, and successful ledge catching/climbing. Space during a climb is deliberately discarded to avoid an unexpected bounce off its top; press again after climbing to jump. An existing underfoot-support adjustment can still make a pending request eligible naturally. Headroom, CharacterController collision and approved ledge clearance remain intact.
+
+### Held water positioning and Inspector settings
+
+**Player > Stream Manipulator > World-space Neutral Water Position:**
+
+| Parameter | Initial scene value | Meaning |
+| --- | --- | --- |
+| Use Held Water Offset | on | Toggle off for the original centered guide. Off by default for newly added components in older test scenes. |
+| Held Water Horizontal Offset | +0.9 m | Along camera right. |
+| Held Water Vertical Offset | -0.55 m | Along camera up; negative is down. |
+| Held Offset Blend Speed | 10 per second | Exponential blend of the requested bias on acquisition/tuning. |
+| Offset Obstacle Radius | 0.3 m | Conservative resting-cloud clearance probe. |
+| Offset Down Fade Start / End | 35 / 65 degrees down | Smoothly suppress bias when deliberately aiming down for terrain/underfoot placement. |
+
+The world-space guide is the original camera-forward depth point plus this camera-relative bias. Acquisition starts its bias at zero and blends it in. It changes the actual WaterStream.SetTarget input, not the rendered transform or a viewmodel. All droplets still move through the original spring, damping, momentum, wobble and collision simulation. No particle positions are assigned by the offset controller.
+
+The bias remains the same neutral reference throughout gestures. It does not fade based on swipe speed, start an idle recentering timer, or impose a fixed anchor. Mouse/body motion still moves the entire guide freely; the existing tail behavior makes rapid gestures expressive. While looking steeply down, the bias smoothly becomes zero and the original centered guide is available for ground and underfoot placement. Existing unsafe-shape/body/headroom rejection remains; the offset does not make an unsafe compact knot solid around the player.
+
+Nonalloc sphere/overlap checks limit the extra bias when adjacent geometry does not leave room. If the center itself is obstructed or query buffers fill, the additional bias is suppressed. The actual liquid still uses its original per-droplet collision. Clamping a guide bias never teleports particles; WaterStream's existing smoothing handles the target change. In tight spaces the water may return toward the centered placement because clear space takes priority. This is not a guarantee that large, actively stretched trails never cross the view.
+
+Scroll still changes **forward depth along camera eyesight**; in clear space its displacement is unchanged. Existing 1.65 m close-depth safety and maximum depth are preserved, as are arbitrary freezing, world-space collision and release/recollection. A fixed offset in metres appears smaller on screen at long range. Reset/release/recapture clears the bias's blend state for a fresh acquisition. Auto-respawn retains the previous water rules; the guide remains camera-relative rather than storing a stale world-space rest point.
+
+### Projectile aiming
+
+WaterProjectileSystem was not changed. Balls still originate at the centroid of the 40 controlled droplets being spent and travel toward the camera ray's world-space aiming point. The offset only changes where the real controlled water is, so the existing parallax correction handles it. Cost remains 40, remaining water stays controlled, and blocked-spawn/swept-collision safeguards remain. No secondary gameplay system or persistent controls panel was added.
+
+### Validation and evidence
+
+Use **Aquarius > Primary Gameplay > Validate Jump And Water** for deterministic checks plus the prior lifecycle/projectile/tutorial regressions. Save your edits first; test operations are not saved, and the previous saved scene is restored. Reports are written to the project directory. The isolated project under .checkpoints/SourceLimitValidationProject retains the detailed run logs and an actual Play Mode held-key probe.
+
+Jump checks passed independently before water work: immediate jumps, pre-landing buffering at 30/60/144 Hz, expired requests, single consumption, no double jump, duration-zero A/B, repeated generated-ice landings, slopes, requests before/during climbing, and reset/respawn. A real-frame Play Mode probe with a synthetic Space key held for 1.6 s sampled the actual InputAction.WasPressedThisFrame and produced exactly one buffered jump, with no repeat. Headless-only input routing was adjusted in the isolated probe; project input settings were not changed.
+
+Water checks passed: tutorial/outdoor source acquisition; actual droplets settling at approximately viewport **(0.60, 0.40)** at 3 m with the center clear; acquisition blending with no particle teleport; forward-only scroll, close and far distances, A/B off restoring the original guide, WASD and rapid direction changes, elongated/curved freezing, melting and reclaiming; actual offset-origin 40-unit shots at **8 m and 40 m**; bias removal while aiming down, a safely settled/recollected flat-patch underfoot freeze; adjacent-wall suppression. The underfoot fixture temporarily disables compact-cloud roundness/wobble to isolate the new guide bias from existing unsafe-knot rejection; those fluid settings are not changed in the saved scene. The unchanged standing/moving/falling underfoot suite also passed.
+
+Combined regression checks passed for both tutorial rooms, the movement-only exit rejection and ice-built escape/descent, approved static/thin-ice/ceiling climbing, water/ice lifetimes, manual melting, projectiles and reset. The ledge script and tuning were not modified. GPU URP A/B captures use matching camera pose, 75-degree FOV and fluid timing, with the actual particle render buffer populated and visible-water pixels checked. Inspection confirms centered water blocks the target while the offset clears it; an offset shot hits and leaves 120 held droplets. No shader-error pixels.
+
+Offset CPU microbenchmark in a clear-space fixture: approximately **0.00001 ms/call off and 0.0011 ms/call on**, with up to three extra nonalloc spatial queries per held frame. The jump buffer adds no new physics query. No mesh/particle/render resources were added by either feature. These are component measurements, not live FPS or whole-frame performance; dense ice anchoring costs remain unchanged.
+
+Reports: primary-jump-validation.txt, primary-jump-playmode.txt, primary-water-validation.txt, primary-render-validation.txt, plus existing lifecycle/onboarding/projectile reports. A/B previews are under Builds/PrimaryGameplayPreview. Checkpoint: .checkpoints/before-jump-water-refinement-*.zip.
+
+### Focused human playtest
+
+1. Reload saved PillarCourse, Play, and press Space just before landing on ordinary ground and ice. Hold Space through a landing; it should jump once. Press too early; it should expire. Check steep edges and climbing, then R while a request is queued.
+2. Draw water, raise your view and inspect visibility of the water, target and terrain. Compare Use Held Water Offset on/off. Change the signed horizontal/vertical values in the **scene Inspector** for persistent tuning; Play Mode changes are temporary.
+3. Scroll near/far, move while bending, make rapid curved gestures, and freeze. Aim down for a safe underfoot patch. Try walls/corners/terrain and release/recollect water. Check that the existing safety still rejects unsafe body intersections rather than embedding the player.
+4. Fire at close/far targets and freeze the remainder; replay the complete tutorial and outdoor route. Assess 0.15 s timing, offset comfort at different depths/FOVs, near-wall transitions and same-machine live FPS.
+
+Human tactile/comfort assessment and live FPS remain outstanding. No further development begins before playtest feedback/approval. Elementals, combat, objectives and environmental redesign remain outside this refinement.
+
+## Previous iteration 04 - Water ball projectiles
 
 ### Playtest adjustment - more forgiving ledge assistance
 

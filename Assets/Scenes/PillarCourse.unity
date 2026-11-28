@@ -13140,6 +13140,7 @@ MonoBehaviour:
   walkingSpeed: 3
   sprintSpeed: 5.5
   jumpHeight: 1
+  jumpBufferDuration: 0.15
   gravity: 18
   slopeLimit: 55
   stepHeight: 0.2
@@ -13245,6 +13246,13 @@ MonoBehaviour:
   showLegacyFeedback: 0
   useCloseDepthSafety: 1
   closeDepthSafetyDistance: 1.65
+  useHeldWaterOffset: 1
+  heldWaterHorizontalOffset: 0.9
+  heldWaterVerticalOffset: -0.55
+  heldOffsetBlendSpeed: 10
+  offsetObstacleRadius: 0.3
+  offsetDownFadeStart: 35
+  offsetDownFadeEnd: 65
 --- !u!114 &955310000
 MonoBehaviour:
   m_ObjectHideFlags: 0

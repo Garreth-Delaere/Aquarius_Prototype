@@ -17,7 +17,21 @@ namespace Aquarius.Prototype
         [Min(0.25f)] public float minimumManipulationDistance = 1f;
         [Min(0.25f)] public float maximumManipulationDistance = 10f;
         public float CurrentHoldDistance => holdDistance;
-        public Vector3 ManipulationTarget => view.transform.position + view.transform.forward * holdDistance;
+        public Vector3 CenteredManipulationTarget => view.transform.position + view.transform.forward * holdDistance;
+        public Vector3 ManipulationTarget => CenteredManipulationTarget + (useHeldWaterOffset ?
+            view.transform.right * safeHeldOffset.x + view.transform.up * safeHeldOffset.y : Vector3.zero);
+        [Header("World-space neutral water position")]
+        public bool useHeldWaterOffset = false;
+        public float heldWaterHorizontalOffset = .9f;
+        public float heldWaterVerticalOffset = -.55f;
+        [Min(.1f)] public float heldOffsetBlendSpeed = 10f;
+        [Min(.05f)] public float offsetObstacleRadius = .3f;
+        [Range(0f, 89f)] public float offsetDownFadeStart = 35f;
+        [Range(0f, 89f)] public float offsetDownFadeEnd = 65f;
+        public Vector2 AppliedHeldOffset => useHeldWaterOffset ? safeHeldOffset : Vector2.zero;
+        Vector2 blendedHeldOffset, safeHeldOffset;
+        readonly Collider[] offsetOverlaps = new Collider[24];
+        readonly RaycastHit[] offsetHits = new RaycastHit[24];
         [Header("Contextual onboarding")]
         public bool showLegacyFeedback = true;
         [Header("Close depth safety (independent of water resistance)")]
@@ -37,10 +51,10 @@ namespace Aquarius.Prototype
         {
             if (water == null || view == null || Mouse.current == null) return;
             bool captured = Application.isFocused && Cursor.lockState == CursorLockMode.Locked;
-            if (!captured) { water.Release(); wasCaptured = false; return; }
+            if (!captured) { water.Release(); ResetHeldWaterOffset(); wasCaptured = false; return; }
             if (!wasCaptured) { wasCaptured = true; return; }
-            if (Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame) { water.ResetWater(); ResetSourceDraws(); return; }
-            if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) { water.Release(); return; }
+            if (Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame) { water.ResetWater(); ResetSourceDraws(); ResetHeldWaterOffset(); return; }
+            if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) { water.Release(); ResetHeldWaterOffset(); return; }
             ProcessBendingInput(Mouse.current.rightButton.isPressed, Mouse.current.rightButton.wasPressedThisFrame,
                 Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame,
                 Mouse.current.delta.ReadValue(), Mouse.current.scroll.ReadValue().y, Time.unscaledDeltaTime, Mouse.current.leftButton.wasPressedThisFrame);
@@ -52,7 +66,7 @@ namespace Aquarius.Prototype
             Ray ray = new Ray(view.transform.position, view.transform.forward);
             FrozenWaterStructure aimedIce = FindIce(ray);
             AimedIce = aimedIce; AimedWater = false;
-            if (!bendHeld) water.Release();
+            if (!bendHeld) { water.Release(); ResetHeldWaterOffset(); }
             if (freezePressed)
             {
                 if (water.IsHeld) { if (water.FreezeHeld()) FreezeCount++; }
@@ -73,7 +87,7 @@ namespace Aquarius.Prototype
                     swipe = 0;
                     if (pickup) { SetHoldDistance(waterDistance); water.BeginPickup(index); }
                     else if (foundSource) { SetHoldDistance(sourceDistance); aimedSource.TryBeginDraw(water, ray.GetPoint(sourceDistance)); }
-                    if (water.IsHeld) AcquisitionCount++;
+                    if (water.IsHeld) { AcquisitionCount++; ResetHeldWaterOffset(); }
                 }
             }
             if (water.IsHeld)
@@ -84,12 +98,49 @@ namespace Aquarius.Prototype
                 if (InputSystem.settings.scrollDeltaBehavior == InputSettings.ScrollDeltaBehavior.KeepPlatformSpecificInputRange &&
                     (Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.WindowsPlayer)) wheel /= 120f;
                 ApplyScrollDepth(wheel);
+                UpdateHeldWaterOffset(dt);
                 water.SetTarget(ManipulationTarget, swipe);
                 hint = "BENDING - F commits this mass; earlier ice stays solid";
                 // F has priority above; acquisition and shooting never consume the same press.
                 if (shootPressed && bendHeld && heldAtStart && !bendPressed && water.Projectiles != null)
                     water.Projectiles.TryShoot(new Ray(view.transform.position, view.transform.forward));
             }
+        }
+        public void ResetHeldWaterOffset() { blendedHeldOffset = safeHeldOffset = Vector2.zero; }
+        public void UpdateHeldWaterOffset(float dt)
+        {
+            if (!useHeldWaterOffset || water == null || view == null) { ResetHeldWaterOffset(); return; }
+            float downAngle = -Mathf.Asin(Mathf.Clamp(view.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float weight = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(offsetDownFadeStart,
+                Mathf.Max(offsetDownFadeStart + .1f, offsetDownFadeEnd), downAngle));
+            Vector2 wanted = new Vector2(heldWaterHorizontalOffset, heldWaterVerticalOffset) * weight;
+            blendedHeldOffset = Vector2.Lerp(blendedHeldOffset, wanted, 1f - Mathf.Exp(-Mathf.Max(.1f, heldOffsetBlendSpeed) * Mathf.Max(0, dt)));
+            safeHeldOffset = blendedHeldOffset;
+            Vector3 offset = view.transform.right * safeHeldOffset.x + view.transform.up * safeHeldOffset.y;
+            float length = offset.magnitude;
+            if (length < .001f) return;
+            Vector3 centre = CenteredManipulationTarget; float radius = Mathf.Max(.05f, offsetObstacleRadius);
+            // The core solver still resolves every droplet against geometry. This only stops the new bias
+            // from requesting a resting position through nearby walls/floors. Never move a particle here.
+            if (OffsetBlockedAt(centre, radius)) { safeHeldOffset = Vector2.zero; return; }
+            int count = Physics.SphereCastNonAlloc(centre, radius, offset / length, offsetHits, length,
+                water.environmentMask, QueryTriggerInteraction.Ignore);
+            if (count == offsetHits.Length) { safeHeldOffset = Vector2.zero; return; }
+            float available = length;
+            for (int i = 0; i < count; i++) if (OffsetObstacle(offsetHits[i].collider))
+                available = Mathf.Min(available, Mathf.Max(0, offsetHits[i].distance - .02f));
+            safeHeldOffset *= available / length;
+            Vector3 candidate = centre + offset * (available / length);
+            if (OffsetBlockedAt(candidate, radius * .98f)) safeHeldOffset = Vector2.zero;
+        }
+        bool OffsetObstacle(Collider hit) => hit != null && !hit.transform.IsChildOf(transform) &&
+            !hit.transform.IsChildOf(water.transform) && (water.ignoredPlayer == null || !hit.transform.IsChildOf(water.ignoredPlayer));
+        bool OffsetBlockedAt(Vector3 point, float radius)
+        {
+            int count = Physics.OverlapSphereNonAlloc(point, radius, offsetOverlaps, water.environmentMask, QueryTriggerInteraction.Ignore);
+            if (count == offsetOverlaps.Length) return true;
+            for (int i = 0; i < count; i++) if (OffsetObstacle(offsetOverlaps[i])) return true;
+            return false;
         }
         public void ResetSourceDraws()
         {
@@ -146,7 +197,7 @@ namespace Aquarius.Prototype
             for (int i = 0; i < count; i++) if (!hits[i].transform.IsChildOf(transform)) return true;
             return false;
         }
-        void OnDisable() { if (water != null) water.Release(); }
+        void OnDisable() { if (water != null) water.Release(); ResetHeldWaterOffset(); }
         GUIStyle feedbackStyle;
         void OnGUI()
         {

@@ -181,6 +181,31 @@ namespace Aquarius.Prototype
             return true;
         }
         public void SetTarget(Vector3 position, float speed) { target = position; swipe = Mathf.Clamp01(speed); }
+        // Storage transfers committed units only; this path never authorizes environmental emission.
+        public int AddControlledWater(int requested,Vector3 origin)
+        {
+            int quantity=Mathf.Min(Mathf.Max(0,requested),Mathf.Max(0,dropletBudget-droplets.Count));
+            if(quantity==0)return 0;
+            if(!IsHeld)
+            {
+                Release();currentShapeId=nextShapeId++;IsHeld=true;
+                sourcePosition=target=guidedTarget=origin;followVelocity=Vector3.zero;
+                guide.Add(origin);guide.Add(origin);FreezeMessage=null;
+            }
+            // Appended selection entries are the tail. Join there without resetting an existing guide/head.
+            Vector3 position=selected.Count>0?droplets[selected[selected.Count-1]].position:origin;
+            Vector3 velocity=selected.Count>0?droplets[selected[selected.Count-1]].velocity:Vector3.zero;
+            for(int i=0;i<quantity;i++)
+            {
+                float angle=(droplets.Count+i)*2.399963f;
+                Vector3 offset=new Vector3(Mathf.Cos(angle),Mathf.Sin(angle*.73f),Mathf.Sin(angle))*dropletRadius*.35f;
+                droplets.Add(new Droplet{position=position+offset,velocity=velocity,shapeId=currentShapeId});
+                selected.Add(droplets.Count-1);selectedSet.Add(droplets.Count-1);
+            }
+            if(display!=null)display.Show(this);
+            return quantity;
+        }
+        public void StopSourceEmission() { drawing=false;emission=0; }
         public void Release()
         {
             // Only the held selection gets a new clock. Repeated idle Release calls do not prolong loose water.

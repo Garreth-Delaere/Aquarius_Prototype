@@ -5248,11 +5248,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 81808475}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &81808474 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 81808473}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &81808475
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -11226,11 +11221,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 534590955}
   m_SourcePrefab: {fileID: 100100000, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
---- !u!1 &534590954 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
-  m_PrefabInstance: {fileID: 534590953}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &534590955
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -12868,11 +12858,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 851238664}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &851238663 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 851238662}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &851238664
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -13117,6 +13102,7 @@ GameObject:
   - component: {fileID: 955309995}
   - component: {fileID: 955309999}
   - component: {fileID: 955310000}
+  - component: {fileID: 955310001}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -13253,6 +13239,7 @@ MonoBehaviour:
   offsetObstacleRadius: 0.3
   offsetDownFadeStart: 35
   offsetDownFadeEnd: 65
+  portableWater: {fileID: 955310001}
 --- !u!114 &955310000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -14900,11 +14887,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1306619251}
   m_SourcePrefab: {fileID: 100100000, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
---- !u!1 &1306619250 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
-  m_PrefabInstance: {fileID: 1306619249}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &1306619251
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -16974,11 +16956,6 @@ Transform:
   - {fileID: 2012429980}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1995413310 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 613646281}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &1995413311
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19080,11 +19057,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000003}
   m_SourcePrefab: {fileID: 100100000, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
---- !u!1 &890000000002 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
-  m_PrefabInstance: {fileID: 890000000001}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000003
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19187,11 +19159,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000006}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000005 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000004}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000006
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19294,11 +19261,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000009}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000008 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000007}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000009
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19401,11 +19363,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000012}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000011 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000010}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000012
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19508,11 +19465,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000015}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000014 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000013}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000015
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19615,11 +19567,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000018}
   m_SourcePrefab: {fileID: 100100000, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
---- !u!1 &890000000017 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
-  m_PrefabInstance: {fileID: 890000000016}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000018
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19722,11 +19669,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000021}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000020 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000019}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000021
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19829,11 +19771,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000024}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000023 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000022}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000024
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -19936,11 +19873,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000027}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000026 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000025}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000027
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20043,11 +19975,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000030}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000029 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000028}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000030
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20150,11 +20077,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000033}
   m_SourcePrefab: {fileID: 100100000, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
---- !u!1 &890000000032 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
-  m_PrefabInstance: {fileID: 890000000031}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000033
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20257,11 +20179,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000036}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000035 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000034}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000036
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20364,11 +20281,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000039}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000038 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000037}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000039
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20471,11 +20383,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000042}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000041 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000040}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000042
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20578,11 +20485,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000045}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000044 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000043}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000045
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20685,11 +20587,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000048}
   m_SourcePrefab: {fileID: 100100000, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
---- !u!1 &890000000047 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
-  m_PrefabInstance: {fileID: 890000000046}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000048
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20792,11 +20689,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000051}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000050 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000049}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000051
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -20899,11 +20791,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000054}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000053 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000052}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000054
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -21006,11 +20893,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000057}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000056 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000055}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000057
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -21113,11 +20995,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000060}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000059 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000058}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000060
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -21220,11 +21097,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000063}
   m_SourcePrefab: {fileID: 100100000, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
---- !u!1 &890000000062 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ae200e004023fdd4da9e3f19a1eb15e9, type: 3}
-  m_PrefabInstance: {fileID: 890000000061}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000063
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -21327,11 +21199,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000066}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000065 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000064}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000066
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -21434,11 +21301,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000069}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000068 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000067}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000069
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -21541,11 +21403,6 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 890000000072}
   m_SourcePrefab: {fileID: 100100000, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
---- !u!1 &890000000071 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 4830ac2197c3c7c48a3469efc2880d6b, type: 3}
-  m_PrefabInstance: {fileID: 890000000070}
-  m_PrefabAsset: {fileID: 0}
 --- !u!64 &890000000072
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -23896,3 +23753,31 @@ SceneRoots:
   - {fileID: 1609040809}
   - {fileID: 850473037}
   - {fileID: 1433368917}
+--- !u!114 &955310001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955309994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 822fae262c9745718326e2a36cd7b6f9, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.PortableWaterStorage
+  player: {fileID: 955309995}
+  manipulator: {fileID: 955309999}
+  tutorial: {fileID: 850473036}
+  maximumCapacity: 160
+  startingQuantity: 160
+  initialDrawQuantity: 24
+  drawingRate: 320
+  refillingRate: 160
+  returningRate: 320
+  drawingDistance: 2.5
+  drawKey: 31
+  refillKey: 19
+  gateWithTutorial: 1
+  allowReturningControlledWater: 1
+  showIndicator: 1
+  indicatorFontSize: 18

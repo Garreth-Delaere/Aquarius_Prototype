@@ -10,6 +10,7 @@ namespace Aquarius.Prototype
         public WaterSource[] additionalSources = new WaterSource[0];
         public WaterStream water;
         public Camera view;
+        public PortableWaterStorage portableWater;
         [Min(1)] public float reach = 6f;
         [Min(100)] public float fastSwipePixelsPerSecond = 1500f;
         [Header("Sculpting depth")]
@@ -51,28 +52,42 @@ namespace Aquarius.Prototype
         {
             if (water == null || view == null || Mouse.current == null) return;
             bool captured = Application.isFocused && Cursor.lockState == CursorLockMode.Locked;
-            if (!captured) { water.Release(); ResetHeldWaterOffset(); wasCaptured = false; return; }
+            if (!captured) { water.Release(); portableWater?.CancelInput(); ResetHeldWaterOffset(); wasCaptured = false; return; }
             if (!wasCaptured) { wasCaptured = true; return; }
             if (Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame) { water.ResetWater(); ResetSourceDraws(); ResetHeldWaterOffset(); return; }
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) { water.Release(); ResetHeldWaterOffset(); return; }
             ProcessBendingInput(Mouse.current.rightButton.isPressed, Mouse.current.rightButton.wasPressedThisFrame,
                 Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame,
-                Mouse.current.delta.ReadValue(), Mouse.current.scroll.ReadValue().y, Time.unscaledDeltaTime, Mouse.current.leftButton.wasPressedThisFrame);
+                Mouse.current.delta.ReadValue(), Mouse.current.scroll.ReadValue().y, Time.unscaledDeltaTime, Mouse.current.leftButton.wasPressedThisFrame,
+                portableWater!=null&&portableWater.DrawKeyHeld,portableWater!=null&&portableWater.RefillKeyHeld);
         }
         // Keep input sampling separate so the real acquisition/freeze path can be validated deterministically.
-        public void ProcessBendingInput(bool bendHeld, bool bendPressed, bool freezePressed, Vector2 pointerDelta, float wheel, float dt, bool shootPressed = false)
+        public void ProcessBendingInput(bool bendHeld, bool bendPressed, bool freezePressed, Vector2 pointerDelta, float wheel, float dt, bool shootPressed = false,
+            bool portableDrawHeld=false,bool portableRefillHeld=false)
         {
+            portableWater?.SynchronizeReset();
+            bool portableEnabled=portableWater!=null&&portableWater.Available;
+            bool guideHeld=bendHeld||(portableEnabled&&(portableDrawHeld||(portableRefillHeld&&water.IsHeld)));
             bool heldAtStart = water.IsHeld;
             Ray ray = new Ray(view.transform.position, view.transform.forward);
             FrozenWaterStructure aimedIce = FindIce(ray);
             AimedIce = aimedIce; AimedWater = false;
-            if (!bendHeld) { water.Release(); ResetHeldWaterOffset(); }
+            if (!guideHeld) { water.Release(); ResetHeldWaterOffset(); }
             if (freezePressed)
             {
                 if (water.IsHeld) { if (water.FreezeHeld()) FreezeCount++; }
                 else if (aimedIce != null) { if (water.Melt(aimedIce)) MeltCount++; }
                 else water.FreezeHeld(); // Explain the required target; never melt an arbitrary structure.
                 return;
+            }
+            if(portableWater!=null)
+            {
+                portableWater.ProcessStorageInput(portableDrawHeld,portableRefillHeld,dt);
+                if(portableRefillHeld&&portableEnabled)
+                {
+                    if(water.IsHeld){UpdateHeldWaterOffset(dt);water.SetTarget(ManipulationTarget,0);}
+                    return; // Returning/refilling never also draws or shoots on this frame.
+                }
             }
             if (!water.IsHeld)
             {
@@ -102,9 +117,21 @@ namespace Aquarius.Prototype
                 water.SetTarget(ManipulationTarget, swipe);
                 hint = "BENDING - F commits this mass; earlier ice stays solid";
                 // F has priority above; acquisition and shooting never consume the same press.
-                if (shootPressed && bendHeld && heldAtStart && !bendPressed && water.Projectiles != null)
+                if (shootPressed && guideHeld && heldAtStart && !bendPressed && water.Projectiles != null)
                     water.Projectiles.TryShoot(new Ray(view.transform.position, view.transform.forward));
             }
+        }
+        public bool PreparePortableDraw(float distance,out Vector3 origin)
+        {
+            if(!water.IsHeld)
+            {
+                SetHoldDistance(distance);ResetHeldWaterOffset();UpdateHeldWaterOffset(1f/60);
+                origin=ManipulationTarget;
+                Vector3 delta=origin-view.transform.position;
+                return !OffsetBlockedAt(origin,Mathf.Max(.1f,water.dropletRadius*1.6f))&&
+                    !Obstructed(new Ray(view.transform.position,delta.normalized),delta.magnitude);
+            }
+            origin=ManipulationTarget;return true;
         }
         public void ResetHeldWaterOffset() { blendedHeldOffset = safeHeldOffset = Vector2.zero; }
         public void UpdateHeldWaterOffset(float dt)
@@ -197,7 +224,7 @@ namespace Aquarius.Prototype
             for (int i = 0; i < count; i++) if (!hits[i].transform.IsChildOf(transform)) return true;
             return false;
         }
-        void OnDisable() { if (water != null) water.Release(); ResetHeldWaterOffset(); }
+        void OnDisable() { if (water != null) water.Release(); portableWater?.CancelInput(); ResetHeldWaterOffset(); }
         GUIStyle feedbackStyle;
         void OnGUI()
         {

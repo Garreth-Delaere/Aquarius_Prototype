@@ -9443,6 +9443,7 @@ GameObject:
   - component: {fileID: 955310001}
   - component: {fileID: 955310003}
   - component: {fileID: 955310002}
+  - component: {fileID: 955310004}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -9557,6 +9558,7 @@ MonoBehaviour:
   - {fileID: 355554166}
   water: {fileID: 19624481}
   view: {fileID: 1287747888}
+  portableWater: {fileID: 955310004}
   reach: 6
   fastSwipePixelsPerSecond: 1500
   scrollSensitivity: 0.6
@@ -9616,8 +9618,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.FirstPersonHeadBob
   cameraTransform: {fileID: 1287747886}
   enableHeadBob: 1
-  verticalAmplitude: 0.085
-  lateralAmplitude: 0.035
+  verticalAmplitude: 0.07
+  lateralAmplitude: 0.04
   walkingFrequency: 2.2
   sprintingFrequency: 3.4
   sprintAmplitudeMultiplier: 1.3
@@ -9650,10 +9652,11 @@ MonoBehaviour:
   fadeSpeed: 8
   lineColor: {r: 0.7, g: 0.88, b: 1, a: 1}
   enableFallingShake: 1
-  shakeStartSpeed: 7.5
-  shakeFullSpeed: 22
-  shakeAmplitude: 0.12
-  shakeFrequency: 8.5
+  keepOrdinaryJumpsCalm: 1
+  shakeStartSpeed: 3.5
+  shakeFullSpeed: 14
+  shakeAmplitude: 0.2
+  shakeFrequency: 9.5
   enableLandingImpact: 1
   minimumImpactOffset: 0.04
   maximumImpactOffset: 0.16
@@ -14167,3 +14170,31 @@ SceneRoots:
   - {fileID: 415797570}
   - {fileID: 1388165154}
   - {fileID: 934632253}
+--- !u!114 &955310004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955309994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 822fae262c9745718326e2a36cd7b6f9, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.PortableWaterStorage
+  player: {fileID: 955309995}
+  manipulator: {fileID: 955309999}
+  tutorial: {fileID: 850473036}
+  maximumCapacity: 160
+  startingQuantity: 160
+  initialDrawQuantity: 24
+  drawingRate: 320
+  refillingRate: 160
+  returningRate: 320
+  drawingDistance: 2.5
+  drawKey: 31
+  refillKey: 19
+  gateWithTutorial: 1
+  allowReturningControlledWater: 1
+  showIndicator: 1
+  indicatorFontSize: 18

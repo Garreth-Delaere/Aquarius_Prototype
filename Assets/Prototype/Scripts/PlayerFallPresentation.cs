@@ -22,6 +22,8 @@ namespace Aquarius.Prototype
         public Color lineColor = new Color(.7f,.88f,1,1);
         [Header("Falling camera translation - no aiming rotation")]
         public bool enableFallingShake = true;
+        [Tooltip("Keep an ordinary jump calm; shake may begin once the player falls below its takeoff height.")]
+        public bool keepOrdinaryJumpsCalm = true;
         [Min(0)] public float shakeStartSpeed = 10;
         [Min(.1f)] public float shakeFullSpeed = 25;
         [Min(0)] public float shakeAmplitude = .026f;
@@ -40,6 +42,9 @@ namespace Aquarius.Prototype
         public float ImpactOffset { get; private set; }
         FirstPersonMotor motor;PlayerFallDamage landing;CharacterController capsule;StreamManipulator bending;
         int lastLanding,lastReset;
+        int lastJump;
+        float previousHeight,jumpLaunchHeight;
+        bool ordinaryJump;
         float clock,impactAge=float.PositiveInfinity,impactAmplitude;
         void Awake() { Initialize(); }
         public void Initialize()
@@ -47,6 +52,7 @@ namespace Aquarius.Prototype
             if(motor!=null)return;
             motor=GetComponent<FirstPersonMotor>();landing=GetComponent<PlayerFallDamage>();capsule=GetComponent<CharacterController>();bending=GetComponent<StreamManipulator>();
             lastLanding=landing.LandingCount;lastReset=motor.ResetVersion;
+            lastJump=motor.JumpCount;previousHeight=transform.position.y;
         }
         void Update() { Simulate(Time.unscaledDeltaTime,Cursor.lockState==CursorLockMode.Locked && Application.isFocused); }
         public void Simulate(float dt,bool captured)
@@ -54,9 +60,15 @@ namespace Aquarius.Prototype
             Initialize();if(dt<=0)return;
             if(lastReset!=motor.ResetVersion){ResetEffects();return;}
             clock+=dt;
+            bool newJump=lastJump!=motor.JumpCount;
+            if(newJump)
+            {lastJump=motor.JumpCount;jumpLaunchHeight=capsule.isGrounded?transform.position.y:previousHeight;ordinaryJump=true;}
+            // A buffered jump can be accepted on a grounded contact before its upward move next frame.
+            if((capsule.isGrounded&&!newJump)||motor.IsClimbing||transform.position.y<jumpLaunchHeight-.1f)ordinaryJump=false;
+            previousHeight=transform.position.y;
             bool freeFall=captured && !capsule.isGrounded && !motor.IsClimbing;
             float lineTarget=showSpeedLines && freeFall?Mathf.InverseLerp(speedLinesStartSpeed,Mathf.Max(speedLinesStartSpeed+.1f,speedLinesFullSpeed),motor.DownwardSpeed):0;
-            float shakeTarget=enableFallingShake && freeFall?Mathf.InverseLerp(shakeStartSpeed,Mathf.Max(shakeStartSpeed+.1f,shakeFullSpeed),motor.DownwardSpeed):0;
+            float shakeTarget=enableFallingShake && freeFall && !(keepOrdinaryJumpsCalm&&ordinaryJump)?Mathf.InverseLerp(shakeStartSpeed,Mathf.Max(shakeStartSpeed+.1f,shakeFullSpeed),motor.DownwardSpeed):0;
             float blend=1-Mathf.Exp(-Mathf.Max(.1f,fadeSpeed)*dt);
             SpeedLineStrength=Mathf.Lerp(SpeedLineStrength,lineTarget,blend);ShakeStrength=Mathf.Lerp(ShakeStrength,shakeTarget,blend);
             if(lastLanding!=landing.LandingCount)
@@ -89,6 +101,7 @@ namespace Aquarius.Prototype
         {
             SpeedLineStrength=ShakeStrength=ImpactOffset=0;CameraOffset=Vector3.zero;clock=impactAmplitude=0;impactAge=float.PositiveInfinity;
             if(motor!=null){lastReset=motor.ResetVersion;lastLanding=landing.LandingCount;}
+            if(motor!=null){lastJump=motor.JumpCount;previousHeight=transform.position.y;ordinaryJump=false;}
         }
         void OnGUI()
         {

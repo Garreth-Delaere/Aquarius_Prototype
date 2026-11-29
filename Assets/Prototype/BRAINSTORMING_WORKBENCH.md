@@ -129,3 +129,10 @@ Ice Lifecycle 02 is human approved. Stronger positional falling shake and walk/s
 **Explicit unresolved backlog:** ice **walking-deck/path inclination correction** has not been implemented. Sidewall taper is not that correction. Scope and validate deck inclination independently; do not silently count it as complete.
 
 After human approval, the **next major implementation must be functional portable water storage immediately available for mechanical testing**, independent of narrative acquisition. Progressive freezing remains subsequent. No more environmental polish, additional landmark challenges, faerie, crafting, waterfall or floating-island presentation during this checkpoint.
+
+
+## Current checkpoint - Portable Water Storage 01
+
+Landmark Objectives 01 is human approved. Portable Water Storage 01 is implemented pending playtest approval: finite 160-unit reserve in Valley01 and sandbox, Q draw/guide, E source refill/controlled return, 30/60/144 Hz accounting/airborne checks, tutorial-exit availability, unchanged ice/projectile economy and no refill on player-only resets. Scene restart restores configured starting reserve. Earlier/stronger shake now distinguishes ordinary/buffered jumps from falling below takeoff; head bob has less vertical and slightly more horizontal movement.
+
+Stop for human evaluation of controls, reaction-time footholds, HUD, resource balance, camera comfort and live FPS. **No further phase is authorized by completion of this implementation.** Progressive/partial freezing remains an upcoming separate gameplay experiment. Ice deck/path inclination correction remains explicitly unresolved; sidewall taper does not fulfil it. Narrative gourd acquisition, faerie, crafting, additional landmark challenges, automatic emergency platforms and environmental polish remain out of scope.

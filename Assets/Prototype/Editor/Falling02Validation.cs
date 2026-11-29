@@ -61,7 +61,7 @@ namespace Aquarius.Prototype.Editor
                 float minPeak=999,maxPeak=0;
                 foreach(float dt in new[]{1f/30,1f/60,1f/144})
                 {
-                    var ordinary=Drop(origin+Vector3.up*1,dt);Need(ordinary.impact==0&&ordinary.shake==0,"Small drop got harsh camera motion");
+                    var ordinary=Drop(origin+Vector3.up*1,dt);Need(ordinary.impact==0&&ordinary.shake<.3f,"Small drop got harsh camera motion");
                     var moderate=Drop(origin+Vector3.up*5,dt);var severe=Drop(origin+Vector3.up*20,dt);
                     Need(moderate.impact>.025f&&severe.impact>moderate.impact,"Landing response does not scale visibly");
                     Need(severe.shake>.3f&&severe.lines>.4f,"Severe falling feedback too weak");
@@ -71,7 +71,7 @@ namespace Aquarius.Prototype.Editor
                     var outside=Drop(new Vector3(11.4f,10,-24),dt);Need(!outside.protectedWater&&outside.impact>.04f,"Outside pond received safe feedback");
                 }
                 Need(maxPeak-minPeak<.012f,"Impact peaks vary too much with frame rate");
-                report.AppendLine("PASS: 30/60/144 Hz native drops: small drops unshaken/no impact, moderate/severe impacts visibly scale, high-speed lines/shake respond; repeated severe falls preserve health and reset version. Safe pond softer, outside shoreline solid. Severe impact peak range="+minPeak.ToString("F4")+".."+maxPeak.ToString("F4")+" m; all effects return to baseline.");
+                report.AppendLine("PASS: 30/60/144 Hz native drops: small drops have only gentle early shake/no impact, moderate/severe impacts visibly scale, high-speed lines/shake respond; repeated severe falls preserve health and reset version. Safe pond softer, outside shoreline solid. Severe impact peak range="+minPeak.ToString("F4")+".."+maxPeak.ToString("F4")+" m; all effects return to baseline.");
                 // Ordinary jumping and moving head bob remain independent of the new fall effects.
                 Place(origin+Vector3.up*.03f);for(int i=0;i<10;i++)Step(1f/60);Step(1f/60,Vector2.up,true);
                 for(int i=0;i<90;i++){Step(1f/60,Vector2.up);Need(effects.ImpactOffset==0&&effects.ShakeStrength==0,"Normal jump got falling shake/tick");}

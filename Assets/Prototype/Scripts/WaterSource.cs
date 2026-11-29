@@ -64,6 +64,13 @@ namespace Aquarius.Prototype
             RefreshStockColor();
             return true;
         }
+        // One finite-source allowance authorizes at most one standard draw's units for direct storage.
+        public bool TryAuthorizeStorageRefill()
+        {
+            if(!isActiveAndEnabled||DrawsRemaining==0)return false;
+            if(!infiniteSupply)drawsUsed++;
+            RefreshStockColor();return true;
+        }
         // Full sandbox reset only; player respawns and component toggles do not refill sources.
         public void ResetDraws() { drawsUsed = 0; RefreshStockColor(); }
         public bool ContainsReturnedWater(Vector3 position)

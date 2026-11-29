@@ -29,6 +29,7 @@ namespace Aquarius.Prototype
         [Min(1)] public float projectilePromptRadius = 10f;
         int initialShots;
         public bool Finished { get; private set; }
+        public int ProgressResetVersion => resetVersion;
         public string CurrentPrompt { get; private set; }
         bool moved, looked, sprinted, jumped, climbed, drawn, scrolled, frozen, melted;
         Vector3 lastPosition;

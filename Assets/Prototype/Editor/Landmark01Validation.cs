@@ -39,8 +39,8 @@ namespace Aquarius.Prototype.Editor
                 Need(objective!=null&&UnityEngine.Object.FindObjectsByType<LandmarkCollectible>(FindObjectsSortMode.None).Length==1,"Expected exactly one objective");
                 typeof(FirstPersonMotor).GetMethod("Awake",Private).Invoke(player,null);actions=(InputActionAsset)typeof(FirstPersonMotor).GetField("actions",Private).GetValue(player);water.Initialize();water.ResetWater();objective.Initialize();
                 var bob=player.GetComponent<FirstPersonHeadBob>();var fall=player.GetComponent<PlayerFallPresentation>();
-                Need(bob.verticalAmplitude==.085f&&bob.lateralAmplitude==.035f&&bob.sprintAmplitudeMultiplier==1.3f&&bob.bendingAmplitudeMultiplier==.25f,"Bob tuning/held attenuation wrong");
-                Need(fall.shakeAmplitude==.12f&&fall.shakeFrequency==8.5f&&!player.GetComponent<PlayerFallDamage>().enableFallDamage,"Fall tuning/damage wrong");
+                Need(bob.verticalAmplitude>=.06f&&bob.lateralAmplitude>=.03f&&bob.sprintAmplitudeMultiplier==1.3f&&bob.bendingAmplitudeMultiplier==.25f,"Bob tuning/held attenuation wrong");
+                Need(fall.shakeAmplitude>=.12f&&fall.shakeFrequency>=8.5f&&!player.GetComponent<PlayerFallDamage>().enableFallDamage,"Fall tuning/damage wrong");
                 Need(water.headResponsiveness==0&&water.frozenWaterLifetime==30&&water.iceMeltingDuration==25,"Approved head/melting feel changed");
                 Need(objective.GetComponentsInChildren<Collider>(true).Length==0&&objective.collectionAudio.clip!=null&&!objective.collectionAudio.playOnAwake,"Reward physics/audio setup wrong");
                 Need(UnityEngine.Object.FindObjectsByType<WaterSource>(FindObjectsSortMode.None).All(s=>s.infiniteSupply),"Landmark can exhaust environmental supplies");

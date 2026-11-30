@@ -24,6 +24,10 @@ namespace Aquarius.Prototype
         readonly RaycastHit[] hits=new RaycastHit[16];
         readonly Collider[] overlaps=new Collider[16];
         Vector3 basePosition,safeTarget;
+        Transform attentionPoint;
+        public Transform FacingTarget {get;set;}
+        public void FocusOn(Transform point){if(attentionPoint==point)return;attentionPoint=point;queryClock=0;}
+        public void ClearFocus(){attentionPoint=null;}
         float clock,queryClock,blockedClock;
 
         public void BeginGuidance()
@@ -35,7 +39,7 @@ namespace Aquarius.Prototype
         public void FollowPlayer(){IsGuiding=false;queryClock=0;}
         public void ResetCompanion()
         {
-            IsActive=IsGuiding=false;GuideIndex=RecoveryCount=CollisionQueries=0;
+            attentionPoint=null;FacingTarget=null;IsActive=IsGuiding=false;GuideIndex=RecoveryCount=CollisionQueries=0;
             clock=queryClock=blockedClock=0;
         }
         public void Advance(float dt,bool holdPosition)
@@ -46,7 +50,7 @@ namespace Aquarius.Prototype
             {
                 Vector3 follow=view.transform.TransformPoint(followOffset);
                 follow.y=Mathf.Max(follow.y,player.transform.position.y+1.1f);
-                Vector3 desired=follow;
+                Vector3 desired=attentionPoint!=null&&Vector3.Distance(player.transform.position,attentionPoint.position)<recoveryDistance?attentionPoint.position:follow;
                 if(IsGuiding&&guidePoints!=null&&guidePoints.Length>0)
                 {
                     while(GuideIndex<guidePoints.Length-1&&guidePoints[GuideIndex]!=null&&
@@ -68,7 +72,7 @@ namespace Aquarius.Prototype
                 basePosition=Vector3.MoveTowards(basePosition,safeTarget,Mathf.Max(.2f,travelSpeed)*dt);
             }
             spirit.position=basePosition+Vector3.up*(Mathf.Sin(clock*hoverSpeed)*hoverAmplitude);
-            Vector3 toward=player.transform.position-spirit.position;toward.y=0;
+            Vector3 toward=(FacingTarget!=null?FacingTarget.position:player.transform.position)-spirit.position;toward.y=0;
             if(toward.sqrMagnitude>.01f)spirit.rotation=Quaternion.Slerp(spirit.rotation,Quaternion.LookRotation(-toward),1-Mathf.Exp(-5*dt));
         }
         bool Own(Collider collider)=>collider!=null&&collider.transform.IsChildOf(player.transform);

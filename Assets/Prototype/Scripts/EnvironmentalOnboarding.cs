@@ -10,6 +10,8 @@ namespace Aquarius.Prototype
         public FirstPersonMotor player;
         public StreamManipulator bending;
         public Transform tutorialSpace;
+        public WaterbendingTraversal traversal;
+        public WindingParkourGuidance windingParkour;
         public WaterSource puddle;
         [Header("Room boundaries (local to tutorial space)")]
         public Bounds movementRoom = new Bounds(new Vector3(0, 2, -19.5f), new Vector3(9, 7, 27));
@@ -66,7 +68,7 @@ namespace Aquarius.Prototype
             if (player == null || bending == null || tutorialSpace == null) return;
             if (resetVersion != player.ResetVersion) ResetLessons();
             Vector3 at = tutorialSpace.InverseTransformPoint(player.transform.position);
-            if (at.z > outsideStartZ && at.y >= outsideMinimumY) Finished = true;
+            if(traversal!=null){if(traversal.ExitReached)Finished=true;}else if (at.z > outsideStartZ && at.y >= outsideMinimumY) Finished = true;
             slid|=player.IsSliding&&player.HorizontalSpeed>.5f;
             if (Finished)
             {
@@ -82,6 +84,7 @@ namespace Aquarius.Prototype
             climbed |= ledge != null && ledge.ClimbCount > initialClimb && at.z > ledgeClearedZ;
             drawn |= bending.AcquisitionCount > initialDraw; scrolled |= bending.ScrollCount > initialScroll;
             frozen |= bending.FreezeCount > initialFreeze; melted |= bending.MeltCount > initialMelt;
+            if(windingParkour!=null&&windingParkour.ContainsPlayer){CurrentPrompt=windingParkour.CurrentPrompt;return;}
             if (movementRoom.Contains(at))
             {
                 if(expandedParkour&&at.z< -30)

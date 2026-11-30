@@ -16,12 +16,13 @@ namespace Aquarius.Prototype.Editor
     void Place(Vector3 point,Vector3 target){body.enabled=false;motor.transform.SetPositionAndRotation(point,Quaternion.identity);body.enabled=true;story.bending.view.transform.LookAt(target);Physics.SyncTransforms();for(int i=0;i<8;i++)motor.SimulateMovement(Vector2.zero,false,dt);}
     void Rescue(){Place(story.spiritHome.position+new Vector3(.2f,-.2f,-.5f),story.spirit.position);story.Advance(dt);Need(story.TryInteract(),"G pickup");Place(story.pondRestPoint.position+new Vector3(.8f,-.27f,.4f),story.pondRestPoint.position);story.Advance(dt);Need(story.TryInteract(),"G placement");for(int i=0;i<Mathf.CeilToInt((story.rejuvenationDuration+.1f)/dt);i++)story.Advance(dt);}
     Rescue();Need(story.SpiritPartiallyRejuvenated&&story.CurrentConversation==CavernRescueOnboarding.Conversation.SharedPurpose&&story.ControlsLocked&&!story.SharedPurposeEstablished&&!story.companion.IsActive,"Post-rescue conversation did not wait");
-    for(int line=0;line<13;line++)
+    int purposeBeats=story.ConversationLineCount;for(int line=0;line<purposeBeats;line++)
     {
-     Need(story.ConversationLineIndex==line,"Conversation beat mismatch");story.Advance(3);Need(story.ConversationLineIndex==line,"Important dialogue timed out");
+     Need(story.ConversationLineIndex==line,"Conversation beat mismatch");if(story.powerSharing!=null&&line==2)Need(story.AwaitingAcceptance&&!story.PlayerOfferedHelp,"Silent acceptance was not explicit");if(story.powerSharing!=null&&line==3)Need(story.PlayerOfferedHelp&&!story.PowersShared,"Acceptance/power timing wrong");story.Advance(3);Need(story.ConversationLineIndex==line,"Important dialogue timed out");
      story.ProcessDialogueInput(false);story.ProcessDialogueInput(true);for(int i=0;i<10;i++)story.ProcessDialogueInput(true);
-     if(line<12)Need(story.ConversationLineIndex==line+1,"Held Space skipped conversation beats");
+     if(line<purposeBeats-1)Need(story.ConversationLineIndex==line+1,"Held Space skipped conversation beats");
     }
+    for(int power=0;power<Mathf.CeilToInt(.9f/dt);power++)story.Advance(dt);
     Need(story.PlayerOfferedHelp&&story.SharedPurposeEstablished&&story.ObjectiveText.Contains("Spirit Fountain")&&story.companion.IsActive&&!story.ControlsLocked,"Shared purpose completion events");Need(!story.look.ExternalInputBlocked,"Conversation left look locked");
     int queries=story.companion.CollisionQueries;for(int i=0;i<Mathf.CeilToInt(1/dt);i++)story.Advance(dt);Need(story.companion.CollisionQueries-queries<20,"Companion query budget exceeded");
     Place(new Vector3(3600,0,3600),new Vector3(3600,1,3601));for(int i=0;i<Mathf.CeilToInt(.5f/dt);i++)story.Advance(dt);Need(story.companion.RecoveryCount>0&&Vector3.Distance(story.spirit.position,motor.transform.position)<4,"Separated companion not recovered");
@@ -31,9 +32,9 @@ namespace Aquarius.Prototype.Editor
     Need(story.spirit.GetComponentsInChildren<Collider>().Length==0&&story.spirit.GetComponentsInChildren<Rigidbody>().Length==0,"Companion blocks movement or targeting");
     Need(story.fountainGoal!=null&&story.fountainGoal.position.y>22,"Fountain not assigned to inspected highest crown");
     Need(story.bending.portableWater.StoredQuantity==reserve,"Narrative modified portable reserve");motor.ResetPlayer();story.Advance(dt);Need(!story.SharedPurposeEstablished&&!story.OrdinaryWaterIntroduced&&!story.companion.IsActive&&!story.ControlsLocked,"R failed to reset Stage B");
-    Rescue();Need(story.SkipCurrentConversation()&&story.SharedPurposeEstablished&&story.companion.IsActive,"Post-rescue Enter skip missing completion events");
+    Rescue();Need(story.SkipCurrentConversation()&&story.SharedPurposeEstablished,"Post-rescue Enter skip missing completion events");for(int power=0;power<Mathf.CeilToInt(.9f/dt);power++)story.Advance(dt);Need(story.PowersShared&&story.companion.IsActive,"Skipped transfer did not complete");
     motor.ResetPlayer();story.Advance(dt);Need(story.bending.portableWater.StoredQuantity==reserve,"Reset refilled or spent reserve");
-    report.AppendLine($"PASS {1/dt:F0}Hz: real G rescue triggers13 manual beats; held Space guards, shared objective/help/guide events, separation recovery/query cap; ordinary-water arrival/Enter skip/follow, no repeats, reset and reserve/source compatibility. Poses arranged; human readability remains unverified.");
+    report.AppendLine($"PASS {1/dt:F0}Hz: real G rescue triggers authored silent-protagonist beats; held Space guards, shared objective/help/guide events, separation recovery/query cap; ordinary-water arrival/Enter skip/follow, no repeats, reset and reserve/source compatibility. Poses arranged; human readability remains unverified.");
    }
    File.WriteAllText(StageBCorrectionsValidation.Output+"/stage-b-validation.txt",report.ToString());
    }catch(Exception e){File.WriteAllText(StageBCorrectionsValidation.Output+"/stage-b-validation.txt",report+"FAIL: "+e);throw;}

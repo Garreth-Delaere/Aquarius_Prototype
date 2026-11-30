@@ -1,3 +1,11 @@
+## Narrative Stage D — Creating Your Own Path (awaiting playtest)
+
+Stages A–C approved. Valley01 now combines elevated winding parkour, a shorter silent-acceptance/power-sharing moment, the existing practical lessons, two mandatory water crossings and a flat-foothold ascent into the preserved valley reveal. **Space continues; Enter skips; RMB bends; LMB progressively freezes; F melts.** Movement and ice traction remain unchanged. Reload the saved scene. Tune **Player > Spirit Power Sharing / Waterbending Traversal / Waterbending Education**. [Full report, settings, validation and limitations](NARRATIVE_STAGE_D.md). No further phase, commit or push. Older sections are historical.
+
+## Narrative Stage C — Learning Waterbending (awaiting playtest)
+
+Stage B approved. Silent protagonist after awakening; refined translucent dialogue with right-side **Space/Enter** controls. Valley01 unlocks bending after ordinary-water introduction, then teaches actual draw/sculpt/depth/freeze/support/melt/reclaim outcomes through non-blocking hints. Tune **Player > Waterbending Education**. [Full report, settings and screenshots](NARRATIVE_STAGE_C.md). Normal ice traction/sandbox preserved; Stage D not implemented. Older sections are historical.
+
 ## Narrative Stage B — A Shared Purpose (awaiting playtest)
 
 Stage A approved; corrections applied. **Normal ice traction restored; sliding banked off. Space continues / Enter skips conversations.** Opening stays black until getting up. In Valley01, rescue the spirit, complete/skip its conversation, follow it into the ordinary-water chamber and meet the Spirit Fountain objective. [Report/settings](NARRATIVE_STAGE_B.md). Stage C/D remain pending. Older sections below document historical iterations.

@@ -172,3 +172,12 @@ Stage A not approved. Corrected floor-channel coverage and decorative rear-cap w
 ## Narrative Stage B — approval pending
 Stage A approved with corrections: no ordinary ice sliding; opening remains black while reading; Space continues, Enter skips through required completion events. Stage B adds shared-purpose dialogue/objective, lightweight guide/follow companion and ordinary-water introduction. Stage C education and Stage D mandatory traversal are pending human approval.
 Banked dedicated surfing iteration: recover smooth coherent ice paths; tune permissible section connection distance and fragmentation while retaining tail-to-tip freezing; distinguish intentional gaps; actual deck inclination/banking; seam-free collision; enjoyable momentum and separate ordinary/surf movement. Never join unrelated structures automatically or duplicate water. No surfing redesign in Stage B.
+
+
+## Narrative Stage C — awaiting human approval
+Stage B approved. Added silent post-opening protagonist presentation and clean dialogue/side controls. Contextual lessons observe real water/ice outcomes, preserve early discoveries and never block gestures. Main test intent: discovery rather than an input checklist. Stage D mandatory traversal remains pending; continuous ice geometry/inclination/surfing remain banked for a dedicated iteration. See NARRATIVE_STAGE_C.md.
+
+
+## Narrative Stage D — awaiting human playtest approval
+Stages A–C approved. Added a four-beat post-rescue conversation with silent acceptance, brief power sharing, elevated winding parkour with forgiving recovery, two horizontal water crossings and an ice-foothold ascent to the existing valley reveal. No movement/ice-physics redesign. Human test: freehand feasibility, meaningful sprint catch, route/retry readability, quiet hints and reveal motivation. Scripted constructed ice fixtures are not evidence of novice mastery. See NARRATIVE_STAGE_D.md.
+Next high-priority banked technical work remains continuous ice geometry: reduce unwanted fragmentation; appropriate connection distance; actual deck inclination and banked surfaces; continuous collision; later deliberate surfing. Do not begin until Stage D playtesting is approved. Ordinary ice traction stays. Fountain artwork/final site, full healing, gourd quest and ending remain separate.

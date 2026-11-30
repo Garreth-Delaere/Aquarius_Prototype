@@ -37,6 +37,7 @@ namespace Aquarius.Prototype.Editor
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode ||
                 (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())) return;
+            if(File.ReadAllText(ValleySceneBuilder.ScenePath).Contains(StageDSceneBuilder.Root)){var setup=EditorSceneManager.GetSceneManagerSetup();try{NarrativeStageDValidation.Parkour();StageDApplicationValidation.Run();StageDWorldValidation.Run();}finally{if(!Application.isBatchMode)EditorSceneManager.RestoreSceneManagerSetup(setup);}return;}
             var previous = EditorSceneManager.GetSceneManagerSetup();
             var report = new StringBuilder(); InputActionAsset actions = null;
             Directory.CreateDirectory(Output);

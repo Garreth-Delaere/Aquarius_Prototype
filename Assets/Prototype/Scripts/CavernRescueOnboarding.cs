@@ -12,6 +12,7 @@ namespace Aquarius.Prototype
         [Header("Stage B - Valley only")]
         public bool stageBEnabled;
         public WaterSpiritCompanion companion;
+        public WaterbendingEducation education;
         public WaterSource ordinaryWaterSource;
         public Transform fountainGoal;
         public Bounds ordinaryWaterArea=new Bounds(new Vector3(0,1,0),new Vector3(14,7,10));
@@ -24,28 +25,19 @@ namespace Aquarius.Prototype
         public bool CompanionActivated=>companion!=null&&companion.IsActive;
         public string ObjectiveText=>SharedPurposeEstablished?"Help the water spirit reach the Spirit Fountain.":null;
         public int ConversationLineCount=>CurrentConversation==Conversation.SharedPurpose?PurposeLines.Length:CurrentConversation==Conversation.OrdinaryWater?WaterLines.Length:0;
+        public SpiritPowerSharing powerSharing;
+        public bool PowersShared {get;private set;}
+        public bool AwaitingAcceptance=>CurrentConversation==Conversation.SharedPurpose&&ConversationLineIndex==2;
+        bool sharingPending;float sharingClock;
         static readonly string[] PurposeLines={
-            "Water Spirit: You... you helped me.",
-            "Player: Are you alright? What happened to you?",
-            "Water Spirit: I was trying to reach the water. I didn't have enough strength left.",
-            "Player: What were you running from?",
-            "Water Spirit: I... I can't talk about it.",
-            "Player: Is there anything else I can do to help you?",
-            "Water Spirit: This water has restored some of my strength. But to recover completely, I need to reach the Spirit Fountain.",
-            "Player: Where is it?",
-            "Water Spirit: Outside this cavern, atop the highest mesa in the valley.",
-            "Player: Then I'll help you get there.",
-            "Water Spirit: You would do that for me?",
-            "Player: Of course!",
-            "Water Spirit: Then there's something I should teach you. Come with me."
+            "Water Spirit: Thank you... You've saved me.",
+            "Water Spirit: I need the Spirit Fountain to recover completely. Will you help me?",
+            "Your response: Yes, I'll help.",
+            "Water Spirit: Then let me share some of my powers. They'll help us reach the fountain."
         };
         static readonly string[] WaterLines={
-            "Water Spirit: Do you remember the water that helped me?",
-            "Player: The water from that little pond?",
-            "Water Spirit: Yes. It came from the Spirit Fountain. That water carries life energy.",
-            "Water Spirit: But not all water is like that. This water cannot restore my strength.",
-            "Player: Then what can we do with it?",
-            "Water Spirit: Let me show you."
+            "Water Spirit: Spirit water restored me. Ordinary water can't heal, but we can shape it.",
+            "Water Spirit: Try drawing this water towards you."
         };
         public FirstPersonMotor player;
         public StreamManipulator bending;
@@ -83,7 +75,7 @@ namespace Aquarius.Prototype
         public bool SpiritPartiallyRejuvenated=>Phase==RescuePhase.Rescued;
         public bool ControlsLocked=>initialized&&isActiveAndEnabled&&(Phase==RescuePhase.Awakening||CurrentConversation!=Conversation.None);
         public int OpeningLineIndex { get; private set; }
-        public bool AwaitingOpeningAcknowledgement=>ControlsLocked&&OpeningLineIndex<5;
+        public bool AwaitingOpeningAcknowledgement=>ControlsLocked&&Phase==RescuePhase.Awakening&&OpeningLineIndex<5;
         public int ScheduledCryCount { get; private set; }
         public int RescueCount { get; private set; }
         public string CurrentSubtitle { get; private set; }
@@ -98,6 +90,7 @@ namespace Aquarius.Prototype
         public float GetUpDuration=>Mathf.Max(.1f,Mathf.Max(gettingUpDuration,openingFadeDuration));
         Vector3 placeStart,baseScale;Quaternion homeRotation;
         GUIStyle subtitleStyle,promptStyle;
+        readonly AdventureDialoguePresentation dialoguePresentation=new AdventureDialoguePresentation();
 
         void Awake(){Initialize();}
         public bool Initialize()
@@ -178,8 +171,13 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
                 }
             }
             if(focused&&stageBEnabled&&Phase==RescuePhase.Rescued&&SharedPurposeEstablished&&!OrdinaryWaterIntroduced&&CurrentConversation==Conversation.None&&
-               ordinaryWaterArea.Contains(local)&&body.isGrounded&&!player.IsClimbing)
+               ordinaryWaterArea.Contains(local)&&!bending.water.IsHeld&&!bending.IsFreezingInputHeld&&body.isGrounded&&!player.IsClimbing)
             {OrdinaryWaterArrived=true;BeginConversation(Conversation.OrdinaryWater);}
+            if(sharingPending&&focused)
+            {
+                sharingClock+=dt;if(powerSharing!=null)powerSharing.Advance(dt,spirit.position,bending.view.transform.TransformPoint(new Vector3(.15f,-.15f,.35f)));
+                if(sharingClock>=(powerSharing!=null?powerSharing.duration:.7f)){sharingPending=false;PowersShared=true;if(companion!=null)companion.BeginGuidance();}
+            }
             AnimateSpirit(dt);
             if(companion!=null&&companion.IsActive)companion.Advance(dt,!focused||CurrentConversation!=Conversation.None);
             ApplyPresentation();UpdatePrompt();
@@ -212,6 +210,7 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
         public bool TryContinueDialogue()
         {
             if(CurrentConversation==Conversation.None)return TryContinueOpening();
+            if(AwaitingAcceptance)PlayerOfferedHelp=true;
             ConversationLineIndex++;
             if(ConversationLineIndex>=ConversationLineCount)FinishConversation();
             else CurrentSubtitle=ConversationText();
@@ -236,7 +235,8 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
             if(completed==Conversation.SharedPurpose)
             {
                 PlayerOfferedHelp=SharedPurposeEstablished=true;
-                if(companion!=null)companion.BeginGuidance();
+                sharingPending=true;sharingClock=0;if(powerSharing!=null)powerSharing.Begin();
+                voice.transform.position=spirit.position;if(recoverySound!=null)voice.PlayOneShot(recoverySound,.25f);
             }
             else if(completed==Conversation.OrdinaryWater)
             {
@@ -272,7 +272,8 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
         void ApplyPresentation()
         {
             bool blocked=ControlsLocked;
-            player.ExternalInputBlocked=bending.ExternalInputBlocked=blocked;
+            player.ExternalInputBlocked=blocked;
+            bending.ExternalInputBlocked=blocked||(education!=null&&!education.WaterbendingAvailable);
             look.ExternalInputBlocked=Phase==RescuePhase.Awakening&&isActiveAndEnabled;
             if(Phase==RescuePhase.Awakening&&isActiveAndEnabled)
             {
@@ -282,7 +283,7 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
             }
             else{BlackOpacity=0;cameraOwner.NarrativeCameraOffset=Vector3.zero;}
             if(tutorial!=null)tutorial.ExternalPresentationSuppressed=blocked||Phase==RescuePhase.CarryingSpirit||Phase==RescuePhase.Rejuvenating||
-                (Phase==RescuePhase.SeekingSpirit&&SpiritDiscovered)||(Phase==RescuePhase.Rescued&&(successClock>0||(stageBEnabled&&!OrdinaryWaterIntroduced)));
+                (Phase==RescuePhase.SeekingSpirit&&SpiritDiscovered)||(Phase==RescuePhase.Rescued&&(successClock>0||(stageBEnabled&&!OrdinaryWaterIntroduced)))||(education!=null&&education.OwnsPresentation);
         }
         public void SkipOpening()
         {
@@ -293,7 +294,7 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
         {
             if(!initialized)return;
             CurrentConversation=Conversation.None;ConversationLineIndex=0;
-            PlayerOfferedHelp=SharedPurposeEstablished=OrdinaryWaterArrived=OrdinaryWaterIntroduced=false;
+            PlayerOfferedHelp=SharedPurposeEstablished=OrdinaryWaterArrived=OrdinaryWaterIntroduced=PowersShared=false;sharingPending=false;sharingClock=0;if(powerSharing!=null)powerSharing.ResetEffect();
             if(companion!=null)companion.ResetCompanion();
             openingClock=openingFadeClock=recoveryClock=subtitleClock=successClock=0;OpeningLineIndex=0;continuationHeld=skipHeld=true;firstCry=secondCry=successSound=false;SpiritDiscovered=false;RescueCount=0;
             Phase=includeOpening?RescuePhase.Awakening:RescuePhase.SeekingSpirit;AwakeningCompleted=!includeOpening;cryClock=Mathf.Max(6,cryInterval);
@@ -383,19 +384,15 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
             if(BlackOpacity>0){GUI.color=new Color(0,0,0,BlackOpacity);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);GUI.color=old;}
             if(subtitleStyle==null)subtitleStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true,normal={textColor=Color.white}};
             if(promptStyle==null)promptStyle=new GUIStyle(subtitleStyle){fontSize=20};subtitleStyle.fontSize=subtitleFontSize;
-            if(showSubtitles&&!string.IsNullOrEmpty(CurrentSubtitle))Panel(CurrentSubtitle,.86f,subtitleStyle);
-            if(CurrentConversation!=Conversation.None)
+            bool awaiting=CurrentConversation!=Conversation.None||(Phase==RescuePhase.Awakening&&AwaitingOpeningAcknowledgement);
+            if(showSubtitles&&!string.IsNullOrEmpty(CurrentSubtitle))dialoguePresentation.Draw(CurrentSubtitle,awaiting,subtitleFontSize,AwaitingAcceptance?"[SPACE] Yes, I\u2019ll help.":null);
+            else if(awaiting)dialoguePresentation.DrawControls(subtitleFontSize,AwaitingAcceptance?"[SPACE] Yes, I\u2019ll help.":null);
+            if(Phase!=RescuePhase.Awakening&&CurrentConversation==Conversation.None)
             {
-                Panel("Space - continue  |  Enter - skip conversation",.70f,promptStyle);
+                if(Cursor.lockState!=CursorLockMode.Locked&&(tutorial==null||tutorial.ExternalPresentationSuppressed))Panel("Click to resume",.64f,promptStyle);
+                else if(!string.IsNullOrEmpty(InteractionPrompt))Panel(InteractionPrompt,.64f,promptStyle);
+                else if(showObjective&&Phase==RescuePhase.SeekingSpirit&&!SpiritDiscovered)Panel("Find whoever is calling for help",.08f,promptStyle);
             }
-            else if(Phase==RescuePhase.Awakening)
-            {
-                if(AwaitingOpeningAcknowledgement)Panel("Space - continue",.70f,promptStyle);
-if(AwaitingOpeningAcknowledgement)Panel("Enter - skip conversation",.08f,promptStyle);
-            }
-            else if(Cursor.lockState!=CursorLockMode.Locked&&(tutorial==null||tutorial.ExternalPresentationSuppressed))Panel("Click to resume",.72f,promptStyle);
-            else if(!string.IsNullOrEmpty(InteractionPrompt))Panel(InteractionPrompt,.72f,promptStyle);
-            else if(showObjective&&Phase==RescuePhase.SeekingSpirit&&!SpiritDiscovered)Panel("Find whoever is calling for help",.08f,promptStyle);
             if(showObjective&&SharedPurposeEstablished&&!ControlsLocked)Panel(ObjectiveText,.10f,promptStyle);
             GUI.color=old;GUI.depth=previousDepth;
         }

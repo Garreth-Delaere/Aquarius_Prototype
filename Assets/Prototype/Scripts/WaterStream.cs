@@ -102,6 +102,7 @@ namespace Aquarius.Prototype
             public Vector3 position, velocity;
             internal uint partialSeparationMask;
             public bool grounded;
+            internal bool manuallyRecovered; // Lesson provenance only; never used by simulation forces.
             public int shapeId;
             public float basinReturn;
             public float looseAge, looseLifetime;
@@ -137,6 +138,8 @@ namespace Aquarius.Prototype
         public WaterProjectileSystem Projectiles { get; private set; }
         public bool IsHeld { get; private set; }
         public int SelectedCount => selected.Count;
+        public int ReclaimedAcquisitionCount {get;private set;}
+        public int ManualMeltRecoveredTotal {get;private set;}
         public bool BudgetFull => droplets.Count >= dropletBudget;
         public bool AtLengthLimit { get; private set; }
 
@@ -175,7 +178,9 @@ namespace Aquarius.Prototype
             // Start exactly where the selected water is; no source-position reset.
             sourcePosition = guidedTarget = target; followVelocity = Vector3.zero;
             guide.Add(target); guide.Add(target);
-            IsHeld = selected.Count > 0; return IsHeld;
+            IsHeld = selected.Count > 0;
+            if(IsHeld)foreach(int picked in selected)if(droplets[picked].manuallyRecovered){ReclaimedAcquisitionCount++;break;}
+            return IsHeld;
         }
         internal IReadOnlyList<WaterSource> ReturnSources => returnSources;
         internal bool TryGetControlledWaterOrigin(int quantity, out Vector3 origin)
@@ -435,9 +440,9 @@ namespace Aquarius.Prototype
         }
         bool ValidForDrop(Collider collider,uint mask)=>Valid(collider)&&
             (mask==0||!separationBits.TryGetValue(collider,out uint bit)||(mask&bit)==0);
-        public bool Melt(FrozenWaterStructure structure) => RemoveStructure(structure, true);
+        public bool Melt(FrozenWaterStructure structure) => RemoveStructure(structure, true, true);
         public bool Expire(FrozenWaterStructure structure) => RemoveStructure(structure, reclaimAutomaticallyExpiredIce);
-        bool RemoveStructure(FrozenWaterStructure structure, bool reclaimWater)
+        bool RemoveStructure(FrozenWaterStructure structure, bool reclaimWater, bool manual=false)
         {
             if (structure == null || structure.Owner != this || !frozen.Contains(structure)) return false;
             int remaining=reclaimWater?structure.RecoverableWaterCount:0;
@@ -448,11 +453,12 @@ namespace Aquarius.Prototype
             if(structure.IsProgressive)PartialStructureCount=Mathf.Max(0,PartialStructureCount-1);
             // Reclaimed positions are read before releasing the deformation cache below.
             int restoredShape = nextShapeId++;
+            if(manual)ManualMeltRecoveredTotal+=remaining;
             for(int k=0;k<remaining;k++)
             {
                 // Spread remaining units across the original mass instead of returning only its head.
                 int index=Mathf.Min(structure.Snapshot.Count-1,Mathf.FloorToInt((k+.5f)*structure.Snapshot.Count/remaining));
-                var drop = structure.Snapshot[index]; drop.partialSeparationMask=0;drop.position = structure.Surface.MapMeltedPoint(drop.position+structure.Displacement); drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0; drop.looseAge = 0; drop.looseLifetime = GetLooseLifetime(drop.position);
+                var drop = structure.Snapshot[index]; if(manual)drop.manuallyRecovered=true; drop.partialSeparationMask=0;drop.position = structure.Surface.MapMeltedPoint(drop.position+structure.Displacement); drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0; drop.looseAge = 0; drop.looseLifetime = GetLooseLifetime(drop.position);
                 droplets.Add(drop);
             }
             // Puddles that were sleeping on this structure must fall too.
@@ -662,7 +668,7 @@ namespace Aquarius.Prototype
             for (int i = 0; i < samples; i++)
                 gatheringAnchors[i + 1] = droplets[selected[samples == 1 ? 0 : i * (selected.Count - 1) / (samples - 1)]].position;
             float radiusSquared = magnetRadius * magnetRadius;
-            bool changed = false;
+            bool changed = false,recovered=false;
             // Sample the held mass, not every droplet pair; newly recruited water cannot
             // extend this scan's reach until a later scan, avoiding instant chain pickup.
             int scanned = 0, checks = 0;
@@ -682,13 +688,14 @@ namespace Aquarius.Prototype
                 checks++;
                 if (!ClearGatherPath(drop.position, gatheringAnchors[nearest])) continue;
                 drop.shapeId = currentShapeId; drop.grounded = false; drop.basinReturn = 0; drop.looseAge = drop.looseLifetime = 0;
-                droplets[i] = drop; selected.Add(i); selectedSet.Add(i); changed = true;
+                recovered|=drop.manuallyRecovered;droplets[i] = drop; selected.Add(i); selectedSet.Add(i); changed = true;
             }
             // Bound physics work and rotate the starting index so blocked water cannot
             // starve other puddles when many droplets are within range.
             gatherCursor = (gatherCursor + scanned) % droplets.Count;
             // Freeze removes indices backwards; sculpting also expects stable droplet order.
             if (changed) selected.Sort();
+            if(recovered)ReclaimedAcquisitionCount++;
         }
         bool ClearGatherPath(Vector3 position, Vector3 destination)
         {

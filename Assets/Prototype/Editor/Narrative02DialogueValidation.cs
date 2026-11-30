@@ -63,7 +63,7 @@ namespace Aquarius.Prototype.Editor
                     }
                     Need(story.ControlsLocked, "Final acknowledgement restored input before get-up");
                     for (int i = 0; i < Mathf.CeilToInt((story.GetUpDuration + .1f) / dt); i++) story.Advance(dt);
-                    Need(story.AwakeningCompleted && !motor.ExternalInputBlocked && !story.look.ExternalInputBlocked && !story.bending.ExternalInputBlocked && story.BlackOpacity == 0 && story.cameraOwner.NarrativeCameraOffset == Vector3.zero, "Get-up did not restore controls");
+                    Need(story.AwakeningCompleted && !motor.ExternalInputBlocked && !story.look.ExternalInputBlocked && (story.bending.ExternalInputBlocked==(story.education!=null&&!story.education.WaterbendingAvailable)) && story.BlackOpacity == 0 && story.cameraOwner.NarrativeCameraOffset == Vector3.zero, "Get-up did not restore controls");
                     Need(!story.TryContinueOpening() && story.ScheduledCryCount == 2, "Dialogue repeats after completion");
                     int beforeJump=motor.JumpCount;
                     for(int i=0;i<5;i++)motor.SimulateMovement(Vector2.zero,true,dt,false,false,true);

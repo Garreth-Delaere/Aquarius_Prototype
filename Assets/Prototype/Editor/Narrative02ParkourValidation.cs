@@ -35,6 +35,7 @@ namespace Aquarius.Prototype.Editor
   public static void Menu(){if(EditorApplication.isPlayingOrWillChangePlaymode||!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;var setup=EditorSceneManager.GetSceneManagerSetup();try{Run();}finally{EditorSceneManager.RestoreSceneManagerSetup(setup);}}
   public static void Run()
   {
+   if(File.ReadAllText(ValleySceneBuilder.ScenePath).Contains(StageDSceneBuilder.Root)){NarrativeStageDValidation.Parkour();return;}
    Directory.CreateDirectory(Narrative02ParkourBuilder.Output);var report=new StringBuilder();
    try
    {
@@ -62,7 +63,7 @@ namespace Aquarius.Prototype.Editor
       Need(motor.ResetVersion==version&&at.y> -1.25f&&at.y< -.9f&&!motor.IsClimbing,"Failed jump did not settle safely "+at);
      }
      motor.ResetPlayer();story.Advance(dt);Need(Vector3.Distance(frame.InverseTransformPoint(motor.transform.position),new Vector3(0,.08f,-65.5f))<.02f&&!story.ControlsLocked,"Reset did not use new safe spawn");
-     Need(UnityEngine.Object.FindObjectsByType<WaterSource>(FindObjectsSortMode.None).Length==(story.stageBEnabled?12:11),"Sources changed");
+     Need(UnityEngine.Object.FindObjectsByType<WaterSource>(FindObjectsSortMode.None).Length==(story.tutorial.traversal!=null?15:story.stageBEnabled?12:11),"Sources changed");
      report.AppendLine($"PASS {1/dt:F0}Hz: walking timing jump; sprint-only gap compared with walking; jump/forward high ledge; both no-jump return ramps and deliberate catch-floor falls without reset; safe new spawn/reset; source count. Scene controller fixtures, not freehand human play.");
     }
     File.WriteAllText(Narrative02ParkourBuilder.Output+"/validation.txt",report.ToString());

@@ -1,3 +1,5 @@
+> Stage B is approved. Stage C now revises post-opening dialogue for a silent protagonist and adds practical teaching. See [current report](NARRATIVE_STAGE_C.md).
+
 # Narrative Onboarding 02 — Stage B: A Shared Purpose
 
 Implementation complete; awaiting human playtest approval. Stage A is approved with the requested corrections below. Stage C/D have not been implemented. No commit or push.

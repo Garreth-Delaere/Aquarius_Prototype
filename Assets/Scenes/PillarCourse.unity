@@ -310,6 +310,15 @@ MonoBehaviour:
   tutorialLooseWaterLifetime: 30
   tutorialFrozenWaterLifetime: 60
   basinReturnDuration: 0.35
+  enableProgressiveFreezing: 1
+  partialFreezeQuantity: 40
+  minimumPartialFreezeQuantity: 20
+  minimumLiquidRemainder: 20
+  partialFreezeInterval: 0.25
+  maximumPartialStructures: 8
+  progressiveFreezeRate: 200
+  progressiveGeometryInterval: 0.067
+  maximumGrowingIceQuantity: 320
 --- !u!114 &19624482
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13103,6 +13112,10 @@ GameObject:
   - component: {fileID: 955309999}
   - component: {fileID: 955310000}
   - component: {fileID: 955310001}
+  - component: {fileID: 955310020}
+  - component: {fileID: 955310021}
+  - component: {fileID: 955310022}
+  - component: {fileID: 955310023}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -13133,6 +13146,17 @@ MonoBehaviour:
   airAcceleration: 18
   slideSpeed: 3
   resetBelowY: -8
+  crouchingHeight: 1.05
+  crouchingSpeed: 1.5
+  crouchTransitionSpeed: 5
+  iceSlideDeceleration: 1.8
+  slideEntryRetention: 0.95
+  slideSteering: 1.2
+  minimumSlideEntrySpeed: 2
+  maximumSlideSpeed: 12
+  slideSlopeInfluence: 1
+  slideExitDeceleration: 18
+  slideAirSteering: 2
 --- !u!114 &955309996
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13240,6 +13264,9 @@ MonoBehaviour:
   offsetDownFadeStart: 35
   offsetDownFadeEnd: 65
   portableWater: {fileID: 955310001}
+  partialFreezeKey: 17
+  showProgressiveFreezeHint: 1
+  iceTargetOutlineMaterial: {fileID: 2100000, guid: 10ed32a7841f4f5f966c9ab746f9d8b1, type: 2}
 --- !u!114 &955310000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23781,3 +23808,84 @@ MonoBehaviour:
   allowReturningControlledWater: 1
   showIndicator: 1
   indicatorFontSize: 18
+--- !u!114 &955310020
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955309994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0275f44bc98e4e439c3a90bbe7e73f64, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  enableWind: 1
+  enableFootsteps: 1
+  enableLandingParticles: 1
+  maximumWindVolume: 0.5
+  footstepVolume: 0.12
+  landingParticleMaterial: {fileID: 2100000, guid: c84713d4a42b47b3af680d30c97a442e, type: 2}
+  enableFreezingAudio: 1
+  freezingVolume: 0.2
+  freezingFade: 0.06
+--- !u!114 &955310021
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955309994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60dd706786aa44d48f4bbdc2e7425550, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  enableFallDamage: 0
+--- !u!114 &955310022
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955309994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 60ab67bdd4524efd986757cfd3493d4b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  enableHeadBob: 0
+  maximumCameraOffset: 1
+  enableSprintFov: 1
+  enableFallingFov: 1
+  sprintFovIncrease: 7
+  fallingFovIncrease: 16
+  maximumFovIncrease: 20
+  fallingFovStartSpeed: 8
+  fallingFovFullSpeed: 25
+  fovBlendSpeed: 7
+  landingFovReturnSpeed: 26
+  landingFovPriorityDuration: 0.16
+  crouchCameraBlendSpeed: 12
+  minimumCameraHeight: 0.22
+--- !u!114 &955310023
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955309994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc8bb598de3a429b95abcd94472c1f7f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  maximumImpactOffset: 0.9
+  minimumImpactOffset: 0.24
+  impactDuration: 0.25
+  impactRecoveryDamping: 5.5
+  shakeStartSpeed: 3.5
+  shakeFullSpeed: 14
+  shakeAmplitude: 0.45
+  shakeFrequency: 11.5
+  bendingImpactMultiplier: 0.7

@@ -1,3 +1,35 @@
+## Narrative Stage B — A Shared Purpose (awaiting playtest)
+
+Stage A approved; corrections applied. **Normal ice traction restored; sliding banked off. Space continues / Enter skips conversations.** Opening stays black until getting up. In Valley01, rescue the spirit, complete/skip its conversation, follow it into the ordinary-water chamber and meet the Spirit Fountain objective. [Report/settings](NARRATIVE_STAGE_B.md). Stage C/D remain pending. Older sections below document historical iterations.
+
+## Stage A corrections and ice traction (awaiting human approval)
+
+**Space** advances dialogue; final press cannot jump/buffer. Standing on ice glides; **Ctrl crouching brakes and restores traction**. Continuous visible bedrock supports the recovery channels; a real stone passage replaces the old visual-only wall. Tune **Player > First Person Motor**. [Full report, parameters and playtest](STAGE_A_CORRECTIONS_AND_ICE_TRACTION.md). Stage A is not yet approved; Stage B remains pending. Older sections below describe historical controls.
+
+## Narrative Onboarding 02 — Stage A parkour (awaiting playtest)
+
+Valley01 now begins in an extended rear cavern: gentle rise, timing jump, sprint gap, higher ledge and existing combined ascent to the approved spirit rescue. Catch floors/right-side return ramps provide retries. **Movement tuning and Enter dialogue unchanged.** Use **Aquarius > Narrative 02 > Open Extended Cavern**. Tune approach prompts on **Player > Environmental Onboarding**. [Full report/settings/screenshots](NARRATIVE_ONBOARDING_02_STAGE_A.md). Stage B remains pending.
+
+## Narrative Onboarding 02 — manual dialogue slice (approved)
+
+**Enter** advances one opening line per press. **F10** skips in Editor/development builds. Tune **Player > Cavern Rescue Onboarding > openingFadeDuration / gettingUpDuration**. [Report and scope](NARRATIVE_ONBOARDING_02.md). Stage A cavern/parkour expansion and later companion/water education remain pending.
+
+## Narrative Onboarding 01 — Stage 1 (approved)
+
+Play **Valley01** for awakening and spirit rescue. **Enter** skips the opening; **G** picks up/places the spirit at its pond; **R** resets the rescue without refilling portable water. Tune **Player > Cavern Rescue Onboarding**. [Full report and settings](NARRATIVE_ONBOARDING_01.md). Companion, narrative water unlock and new escape challenges await approval. Gradual LMB freezing retained; flash freezing remains unbound.
+
+## Core Waterbending 03 and movement feel (approved)
+
+Progressive Freezing 02 is approved. **Hold RMB/Q to guide; hold LMB to freeze tail-to-tip; release LMB to pause; aim at outlined ice + F to melt.** C, flash freezing and projectile shooting have no ordinary gameplay binding. Added Ctrl crouching with safe stand-up clearance, momentum sliding only while crouching on ice, +7 sprint / up-to-16 falling FOV, fast landing FOV return, stronger .90m landing compression, .50 wind and one travelling crackle loop. Tune **Player > First Person Motor / First Person Head Bob / Player Sensory Feedback**, **Water Stream**, and **Stream Manipulator > Ice Target Outline Material**. See [CORE_WATERBENDING_03.md](CORE_WATERBENDING_03.md) for exact values, controls, validation, performance and limitations. Saved Valley01/PillarCourse are the playtest entry points. Deck inclination remains banked. Stop for human playtest approval.
+
+## Progressive Freezing 02 and Sensory Game Feel (awaiting human approval)
+
+Corrects the unapproved discrete interaction: **hold C** to freeze from leading tip to tail, release to pause, hold again to resume. One growing structure normally handles all 160 units in about **0.8 seconds**, with bounded geometry/collider updates and fixed old geometry. **F** retains whole freezing. Valley hard landing compression is now **0.65 m maximum**, with pooled impact particles and generated placeholder falling wind / rock, grass, dirt and water footsteps. Tune **Water Stream > Continuous tip-to-tail freezing**, **Player > Stream Manipulator / Player Sensory Feedback**, and Valley's **Player Fall Presentation / First Person Head Bob**. See [PROGRESSIVE_FREEZE_02.md](PROGRESSIVE_FREEZE_02.md) for all settings, accounting, performance, evidence and limits. Stop for human playtest approval; no further objectives or mechanics.
+
+## Progressive Freezing 01 and Impact Feedback (awaiting playtest approval)
+
+Portable Water Storage 01 is human approved. In **Valley01 / PillarCourse**, hold RMB or Q and tap **C** to freeze a trailing section while continuing to guide the remaining liquid; **F** retains full freezing. Defaults: 40 units per press, minimum 20, leave 20 liquid, 0.25 s interval, eight partial structures. Valley falling shake and landing contact feedback are stronger; health/death stays off. Tune **Drawn water - persistent droplets > Water Stream**, **Player > Stream Manipulator / Player Fall Presentation / First Person Head Bob**. See [PROGRESSIVE_FREEZE_01.md](PROGRESSIVE_FREEZE_01.md) for accounting, exact settings, performance, tests and limitations. Ice deck inclination correction remains banked. Stop for human approval.
+
 ## Portable Water Storage 01 and camera refinements (awaiting playtest approval)
 
 Landmark Objectives 01 is human approved. Reopen **Valley01** or **PillarCourse**. A finite **160-unit gourd** is installed on Player: **hold Q to draw/guide**, **hold E to refill an aimed source or return held water**. It unlocks after the tutorial exit; disable **Gate With Tutorial** for immediate spawn testing. Drawing, shooting/freezing/melting and returns conserve existing water units. R/out-of-bounds retain remaining reserve to avoid duplicating surviving water/ice; scene reload restores the configured start. Falling shake starts earlier and builds more strongly, normal/buffered jumps remain calm, and vertical bob is slightly reduced with more horizontal sway. Tune **Player > Portable Water Storage / Player Fall Presentation / First Person Head Bob**. See [PORTABLE_WATER_01.md](PORTABLE_WATER_01.md) for exact values, accounting, controls and validation. No quest, inventory, progressive freezing, automatic rescue or environmental changes. Stop for human playtest approval.

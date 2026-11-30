@@ -24,14 +24,21 @@ namespace Aquarius.Prototype
         public float outsideMinimumY = 3.3f;
         [Range(18, 36)] public int fontSize = 24;
         public float feedbackDuration = 4f;
+        [Header("Optional extended cavern approach")]
+        public bool expandedParkour;
+        public float timingJumpPromptZ=-59;
+        public float sprintJumpPromptZ=-51;
+        public float ascentPromptZ=-42;
         [Header("Optional outdoor projectile practice")]
         public WaterPracticeTarget projectilePracticeTarget;
         [Min(1)] public float projectilePromptRadius = 10f;
+        public bool showIceSlideHint=true;
+        public bool ExternalPresentationSuppressed { get; set; }
         int initialShots;
         public bool Finished { get; private set; }
         public int ProgressResetVersion => resetVersion;
         public string CurrentPrompt { get; private set; }
-        bool moved, looked, sprinted, jumped, climbed, drawn, scrolled, frozen, melted;
+        bool moved, looked, sprinted, jumped, climbed, drawn, scrolled, frozen, melted, slid;
         Vector3 lastPosition;
         Quaternion firstRotation;
         float moveDistance, initialSprint, messageUntil;
@@ -49,7 +56,7 @@ namespace Aquarius.Prototype
             initialDraw = bending.AcquisitionCount; initialScroll = bending.ScrollCount; initialFreeze = bending.FreezeCount; initialMelt = bending.MeltCount;
             resetVersion = player.ResetVersion; Finished = false;
             initialShots = bending.water.Projectiles != null ? bending.water.Projectiles.ShotsFired : 0;
-            moved = looked = sprinted = jumped = climbed = drawn = scrolled = frozen = melted = false;
+            moved = looked = sprinted = jumped = climbed = drawn = scrolled = frozen = melted = slid = false;
             lastFeedback = null; messageUntil = 0;
         }
         void LateUpdate() { Evaluate(); }
@@ -60,13 +67,11 @@ namespace Aquarius.Prototype
             if (resetVersion != player.ResetVersion) ResetLessons();
             Vector3 at = tutorialSpace.InverseTransformPoint(player.transform.position);
             if (at.z > outsideStartZ && at.y >= outsideMinimumY) Finished = true;
+            slid|=player.IsSliding&&player.HorizontalSpeed>.5f;
             if (Finished)
             {
                 if (ShowWaterFeedback()) return;
-                if (projectilePracticeTarget != null && projectilePracticeTarget.isActiveAndEnabled && bending.water.IsHeld &&
-                    bending.water.Projectiles != null && bending.water.Projectiles.ShotsFired == initialShots &&
-                    Vector3.Distance(player.transform.position, projectilePracticeTarget.transform.position) <= projectilePromptRadius)
-                    CurrentPrompt = "While bending, click LMB to shoot water.";
+                if(player.enableIceSliding&&showIceSlideHint&&!slid&&player.GroundIce!=null)CurrentPrompt="Hold Left Ctrl for steady footing and braking on ice";
                 return;
             }
             moveDistance += Vector3.ProjectOnPlane(player.transform.position - lastPosition, Vector3.up).magnitude;
@@ -79,6 +84,16 @@ namespace Aquarius.Prototype
             frozen |= bending.FreezeCount > initialFreeze; melted |= bending.MeltCount > initialMelt;
             if (movementRoom.Contains(at))
             {
+                if(expandedParkour&&at.z< -30)
+                {
+                    if(at.y< -.35f)CurrentPrompt="Follow the low side ramp back to the takeoff rock";
+                    else if(at.z>=ascentPromptZ)CurrentPrompt="Jump toward the higher rock; keep moving forward to climb";
+                    else if(at.z>=sprintJumpPromptZ)CurrentPrompt="Build speed with Left Shift, then Space near the edge";
+                    else if(at.z>=timingJumpPromptZ)CurrentPrompt="Keep moving and press Space near the edge to jump across";
+                    else if(!moved)CurrentPrompt="WASD - follow the distant cries";
+                    else if(!looked)CurrentPrompt="Mouse - look around";
+                    return;
+                }
                 if (at.z >= ledgePromptStartZ) { if (!climbed) CurrentPrompt = "Jump toward the ledge and keep moving forward to climb"; }
                 else if (at.z >= jumpPromptStartZ) { if (!jumped) CurrentPrompt = "Space - jump over the low barrier"; }
                 else if (at.z >= sprintPromptStartZ) { if (!sprinted) CurrentPrompt = "Hold Left Shift - sprint along the open stretch"; }
@@ -93,7 +108,7 @@ namespace Aquarius.Prototype
             if (!bending.water.IsHeld && bending.AimedIce != null && !melted) { CurrentPrompt = "F - melt the ice you are aiming at"; return; }
             if (bending.water.IsHeld)
             {
-                if (at.z >= freezePromptStartZ && !frozen) CurrentPrompt = "Shape a way up, then press F to freeze the water";
+                if (at.z >= freezePromptStartZ && !frozen) CurrentPrompt = "Shape a way up, then hold LMB to freeze from the tail";
                 else if (!scrolled) CurrentPrompt = "Scroll - push / pull water along your view";
             }
             else if ((!drawn && Vector3.Distance(player.transform.position, puddle.transform.position) < 6f) || bending.AimedWater)
@@ -101,13 +116,14 @@ namespace Aquarius.Prototype
         }
         bool ShowWaterFeedback()
         {
-            string feedback = bending.water.Projectiles != null && !string.IsNullOrEmpty(bending.water.Projectiles.Feedback) ? bending.water.Projectiles.Feedback : bending.water.FreezeMessage;
+            string feedback = bending.water.FreezeMessage;
             if (feedback != lastFeedback) { lastFeedback = feedback; messageUntil = Time.unscaledTime + feedbackDuration; }
             if (string.IsNullOrEmpty(feedback) || Time.unscaledTime >= messageUntil) return false;
             CurrentPrompt = feedback; return true;
         }
         void OnGUI()
         {
+            if(ExternalPresentationSuppressed)return;
             if (style == null) style = new GUIStyle(GUI.skin.label) { wordWrap = true, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
             style.fontSize = fontSize;
             bool help = Keyboard.current != null && Keyboard.current.hKey.isPressed;

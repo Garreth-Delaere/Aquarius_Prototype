@@ -8,6 +8,7 @@ namespace Aquarius.Prototype
     {
         readonly List<WaterStream.Droplet> snapshot = new List<WaterStream.Droplet>();
         public WaterStream Owner { get; private set; }
+        public bool IsProgressive { get; internal set; }
         public WaterIceSurface Surface { get; private set; }
         public IReadOnlyList<WaterStream.Droplet> Snapshot => snapshot;
         Vector3 restPosition, hoverCentre;
@@ -42,6 +43,30 @@ namespace Aquarius.Prototype
             contactVertices = Surface.ContactVertices;
             CheckAnchoring();
             return true;
+        }
+        internal bool AppendFrozen(List<WaterStream.Droplet> drops,bool connected,out string reason)
+        {
+            reason=null;
+            if(!IsSolid||Surface.AppliedMeltFraction>0){reason="This ice has started melting";return false;}
+            var joined=new List<WaterStream.Droplet>();
+            // An overlapping fixed boundary closes each new segment without moving the old one.
+            int boundary=connected?Mathf.Min(Surface.dropletsPerSection,snapshot.Count):0;
+            for(int i=snapshot.Count-boundary;i<snapshot.Count;i++)
+            {var d=snapshot[i];d.position+=Displacement;joined.Add(d);}
+            joined.AddRange(drops);
+            for(int i=0;i<joined.Count;i++){var d=joined[i];d.shapeId=snapshot[0].shapeId;joined[i]=d;}
+            var obj=new GameObject("Ice growth candidate");obj.transform.SetPositionAndRotation(transform.position,transform.rotation);
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj,gameObject.scene);
+            var candidate=obj.AddComponent<WaterIceSurface>();candidate.CopySettingsFrom(Surface);
+            try
+            {
+                if(!candidate.Build(joined,Owner.dropletRadius,null,out reason))return false;
+                if(!Surface.AppendValidated(candidate,Owner.ignoredPlayer,connected,out reason))return false;
+                foreach(var value in drops){var d=value;d.position-=Displacement;snapshot.Add(d);}
+                contactVertices=Surface.ContactVertices;contactTimer=0;
+                return true;
+            }
+            finally{candidate.Clear();if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj);}
         }
         void Update() { AdvanceLifetime(Time.deltaTime); }
         void FixedUpdate() { SimulateHover(Time.fixedDeltaTime); }

@@ -1,0 +1,419 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Aquarius.Prototype
+{
+    // Valley-only, deliberately specific opening/rescue. No quest engine, inventory or companion AI.
+    [DefaultExecutionOrder(-1000)]
+    public sealed class CavernRescueOnboarding : MonoBehaviour
+    {
+        public enum RescuePhase { Awakening, SeekingSpirit, CarryingSpirit, Rejuvenating, Rescued }
+        public enum Conversation { None, SharedPurpose, OrdinaryWater }
+        [Header("Stage B - Valley only")]
+        public bool stageBEnabled;
+        public WaterSpiritCompanion companion;
+        public WaterSource ordinaryWaterSource;
+        public Transform fountainGoal;
+        public Bounds ordinaryWaterArea=new Bounds(new Vector3(0,1,0),new Vector3(14,7,10));
+        public Conversation CurrentConversation { get; private set; }
+        public int ConversationLineIndex { get; private set; }
+        public bool PlayerOfferedHelp { get; private set; }
+        public bool SharedPurposeEstablished { get; private set; }
+        public bool OrdinaryWaterArrived { get; private set; }
+        public bool OrdinaryWaterIntroduced { get; private set; }
+        public bool CompanionActivated=>companion!=null&&companion.IsActive;
+        public string ObjectiveText=>SharedPurposeEstablished?"Help the water spirit reach the Spirit Fountain.":null;
+        public int ConversationLineCount=>CurrentConversation==Conversation.SharedPurpose?PurposeLines.Length:CurrentConversation==Conversation.OrdinaryWater?WaterLines.Length:0;
+        static readonly string[] PurposeLines={
+            "Water Spirit: You... you helped me.",
+            "Player: Are you alright? What happened to you?",
+            "Water Spirit: I was trying to reach the water. I didn't have enough strength left.",
+            "Player: What were you running from?",
+            "Water Spirit: I... I can't talk about it.",
+            "Player: Is there anything else I can do to help you?",
+            "Water Spirit: This water has restored some of my strength. But to recover completely, I need to reach the Spirit Fountain.",
+            "Player: Where is it?",
+            "Water Spirit: Outside this cavern, atop the highest mesa in the valley.",
+            "Player: Then I'll help you get there.",
+            "Water Spirit: You would do that for me?",
+            "Player: Of course!",
+            "Water Spirit: Then there's something I should teach you. Come with me."
+        };
+        static readonly string[] WaterLines={
+            "Water Spirit: Do you remember the water that helped me?",
+            "Player: The water from that little pond?",
+            "Water Spirit: Yes. It came from the Spirit Fountain. That water carries life energy.",
+            "Water Spirit: But not all water is like that. This water cannot restore my strength.",
+            "Player: Then what can we do with it?",
+            "Water Spirit: Let me show you."
+        };
+        public FirstPersonMotor player;
+        public StreamManipulator bending;
+        public FirstPersonLook look;
+        public FirstPersonHeadBob cameraOwner;
+        public EnvironmentalOnboarding tutorial;
+        public Transform spirit,spiritHome,pondRestPoint;
+        public Renderer[] spiritSurfaces;
+        public Transform[] eyes;
+        public AudioClip shortCry,longCry,recoverySound,cavernAmbience;
+        [Header("Opening")]
+        public bool playOpening=true,replayOpeningOnReset=false;
+        [Tooltip("Legacy timed-opening value retained for serialized compatibility; dialogue now waits for Space.")]
+        [HideInInspector] public float openingDuration=10.5f;
+        [Min(.1f)] public float openingFadeDuration=1.2f;
+        [Min(.1f)] public float gettingUpDuration=.85f;
+        [Range(0,1)] public float awakeningCameraDrop=.75f;
+        [Header("Rescue interaction")]
+        public Key interactionKey=Key.G;
+        [Min(.5f)] public float pickupDistance=1.65f;
+        [Min(1)] public float discoveryDistance=3.5f;
+        [Min(.3f)] public float pondPlacementDistance=1.4f;
+        [Min(.1f)] public float carryResponse=14;
+        public Vector3 carryOffset=new Vector3(.42f,-.42f,.85f);
+        [Min(.2f)] public float placementDuration=.45f,rejuvenationDuration=2;
+        [Header("Placeholder presentation")]
+        public Color weakenedColor=new Color(.12f,.29f,.34f),revivedColor=new Color(.12f,.65f,.78f);
+        [Range(0,1)] public float cryVolume=.6f,ambienceVolume=.035f;
+        [Min(6)] public float cryInterval=14;
+        public bool showSubtitles=true,showObjective=true;
+        [Range(18,32)] public int subtitleFontSize=24;
+        public RescuePhase Phase { get; private set; }
+        public bool AwakeningCompleted { get; private set; }
+        public bool SpiritDiscovered { get; private set; }
+        public bool SpiritPartiallyRejuvenated=>Phase==RescuePhase.Rescued;
+        public bool ControlsLocked=>initialized&&isActiveAndEnabled&&(Phase==RescuePhase.Awakening||CurrentConversation!=Conversation.None);
+        public int OpeningLineIndex { get; private set; }
+        public bool AwaitingOpeningAcknowledgement=>ControlsLocked&&OpeningLineIndex<5;
+        public int ScheduledCryCount { get; private set; }
+        public int RescueCount { get; private set; }
+        public string CurrentSubtitle { get; private set; }
+        public string InteractionPrompt { get; private set; }
+        public float BlackOpacity { get; private set; }
+        CharacterController body;
+        AudioSource voice,ambience;MaterialPropertyBlock colors;
+        readonly RaycastHit[] hits=new RaycastHit[16];
+        float openingClock,recoveryClock,worldClock,cryClock,subtitleClock,successClock;
+        int resetVersion;bool initialized,firstCry,secondCry,successSound;
+        bool continuationHeld=true,skipHeld=true;float openingFadeClock;
+        public float GetUpDuration=>Mathf.Max(.1f,Mathf.Max(gettingUpDuration,openingFadeDuration));
+        Vector3 placeStart,baseScale;Quaternion homeRotation;
+        GUIStyle subtitleStyle,promptStyle;
+
+        void Awake(){Initialize();}
+        public bool Initialize()
+        {
+            if(initialized)return true;
+            if(player==null)player=GetComponent<FirstPersonMotor>();
+            if(bending==null)bending=GetComponent<StreamManipulator>();
+            if(look==null)look=GetComponent<FirstPersonLook>();
+            if(cameraOwner==null)cameraOwner=GetComponent<FirstPersonHeadBob>();
+            if(player==null||bending==null||bending.view==null||cameraOwner==null||look==null||spirit==null||spiritHome==null||pondRestPoint==null)
+            {Debug.LogError("Narrative rescue references are incomplete; approved player controls remain available.",this);enabled=false;return false;}
+            body=player.GetComponent<CharacterController>();colors=new MaterialPropertyBlock();baseScale=spirit.localScale;homeRotation=spiritHome.rotation;
+            voice=NewSource("Spirit - distant cries and recovery",true);voice.minDistance=5;voice.maxDistance=90;voice.rolloffMode=AudioRolloffMode.Linear;
+            voice.transform.SetParent(spiritHome,false);voice.transform.position=spiritHome.position;
+            ambience=NewSource("Cavern - quiet placeholder ambience",false);ambience.loop=true;ambience.clip=cavernAmbience;ambience.volume=0;
+            initialized=true;resetVersion=player.ResetVersion;
+            RestartRescue(playOpening);StartAmbience();return true;
+        }
+        AudioSource NewSource(string name,bool spatial)
+        {
+            var obj=new GameObject(name);obj.transform.SetParent(transform,false);
+            var source=obj.AddComponent<AudioSource>();source.playOnAwake=false;source.spatialBlend=spatial?1:0;source.dopplerLevel=0;return source;
+        }
+        void StartAmbience(){if(ambience!=null&&ambience.clip!=null&&!ambience.isPlaying)ambience.Play();}
+        void OnEnable(){if(initialized){StartAmbience();ApplyPresentation();}}
+        void Update()
+        {
+            if(!Initialize())return;
+            bool focused=Application.isFocused;
+            ProcessDialogueInput(Keyboard.current!=null&&Keyboard.current.spaceKey.isPressed,focused);
+ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,focused);
+            Advance(Time.unscaledDeltaTime,focused);
+            if(focused&&Cursor.lockState==CursorLockMode.Locked&&Keyboard.current!=null&&interactionKey!=Key.None&&Keyboard.current[interactionKey].wasPressedThisFrame)TryInteract();
+        }
+        // Same state path as Update; editor/native verification can supply deterministic time.
+        public void Advance(float dt,bool focused=true)
+        {
+            if(!Initialize()||dt<=0)return;
+            if(resetVersion!=player.ResetVersion){resetVersion=player.ResetVersion;RestartRescue(replayOpeningOnReset);}
+            worldClock+=dt;
+            bool hasCaveFrame=tutorial!=null&&tutorial.tutorialSpace!=null;
+            Vector3 local=hasCaveFrame?tutorial.tutorialSpace.InverseTransformPoint(player.transform.position):Vector3.zero;
+            bool insideCave=!hasCaveFrame||(Mathf.Abs(local.x)<8&&local.z>-72&&local.z<tutorial.outsideStartZ&&local.y>-1&&local.y<8);
+            ambience.volume=Mathf.Lerp(ambience.volume,focused&&insideCave?ambienceVolume:0,1-Mathf.Exp(-dt*6));
+            if(focused)
+            {
+                if(Phase==RescuePhase.Awakening)
+                {
+                    if(!firstCry){firstCry=true;PlayCry(false);}
+                    if(OpeningLineIndex>=5)openingFadeClock+=dt;
+                    if(OpeningLineIndex==3&&!secondCry){secondCry=true;PlayCry(true);}
+                    CurrentSubtitle=OpeningLine(Mathf.Min(4,OpeningLineIndex));
+                    if(OpeningLineIndex>=5)
+                    {
+                        openingClock+=dt;
+                        if(openingClock>=GetUpDuration)SkipOpening();
+                    }
+                }
+                else
+                {
+                    if(CurrentConversation==Conversation.None){subtitleClock=Mathf.Max(0,subtitleClock-dt);if(subtitleClock==0)CurrentSubtitle=null;}
+                    else CurrentSubtitle=ConversationText();
+                    if(Phase==RescuePhase.SeekingSpirit)
+                    {
+                        if(!SpiritDiscovered&&CanSee(spirit.position,discoveryDistance,.15f))
+                        {SpiritDiscovered=true;voice.Stop();CurrentSubtitle="A small creature lies barely moving.";subtitleClock=3;}
+                        cryClock-=dt;
+                        if(!SpiritDiscovered&&cryClock<=0){PlayCry(false);CurrentSubtitle="Water Spirit: Heeeelp!";subtitleClock=1.5f;cryClock=Mathf.Max(6,cryInterval);}
+                    }
+                    if(Phase==RescuePhase.Rejuvenating)
+                    {
+                        recoveryClock+=dt;
+                        if(!successSound&&recoveryClock>=.35f){successSound=true;voice.transform.position=pondRestPoint.position;if(recoverySound!=null)voice.PlayOneShot(recoverySound,.45f);}
+                        if(recoveryClock>=Mathf.Max(.2f,rejuvenationDuration))
+                        {SetSpiritAppearance(1);Phase=RescuePhase.Rescued;RescueCount++;successClock=4;CurrentSubtitle="Water Spirit: You... you helped me.";subtitleClock=4;if(stageBEnabled)BeginConversation(Conversation.SharedPurpose);}
+                    }
+                    successClock=Mathf.Max(0,successClock-dt);
+                }
+            }
+            if(focused&&stageBEnabled&&Phase==RescuePhase.Rescued&&SharedPurposeEstablished&&!OrdinaryWaterIntroduced&&CurrentConversation==Conversation.None&&
+               ordinaryWaterArea.Contains(local)&&body.isGrounded&&!player.IsClimbing)
+            {OrdinaryWaterArrived=true;BeginConversation(Conversation.OrdinaryWater);}
+            AnimateSpirit(dt);
+            if(companion!=null&&companion.IsActive)companion.Advance(dt,!focused||CurrentConversation!=Conversation.None);
+            ApplyPresentation();UpdatePrompt();
+        }
+        // A held key cannot acknowledge more than one line. A key already held on scene
+        // load or while focus is lost must first be released; no synthetic resume press.
+        public void ProcessDialogueInput(bool held,bool focused=true)
+        {
+            if(!Initialize())return;
+            if(!focused){continuationHeld=true;return;}
+            bool pressed=held&&!continuationHeld;
+            continuationHeld=held;
+            if(pressed)TryContinueDialogue();
+        }
+        public void ProcessSkipInput(bool held,bool focused=true)
+        {
+            if(!Initialize())return;
+            if(!focused){skipHeld=true;return;}
+            bool pressed=held&&!skipHeld;skipHeld=held;
+            if(pressed)SkipCurrentConversation();
+        }
+        public bool SkipCurrentConversation()
+        {
+            if(!Initialize())return false;
+            if(CurrentConversation!=Conversation.None){FinishConversation();return true;}
+            if(!AwaitingOpeningAcknowledgement)return false;
+            OpeningLineIndex=5;openingClock=openingFadeClock=0;voice.Stop();
+            player.RequireJumpRelease();ApplyPresentation();return true;
+        }
+        public bool TryContinueDialogue()
+        {
+            if(CurrentConversation==Conversation.None)return TryContinueOpening();
+            ConversationLineIndex++;
+            if(ConversationLineIndex>=ConversationLineCount)FinishConversation();
+            else CurrentSubtitle=ConversationText();
+            return true;
+        }
+        string ConversationText()
+        {
+            var lines=CurrentConversation==Conversation.SharedPurpose?PurposeLines:WaterLines;
+            return lines[Mathf.Clamp(ConversationLineIndex,0,lines.Length-1)];
+        }
+        void BeginConversation(Conversation conversation)
+        {
+            CurrentConversation=conversation;ConversationLineIndex=0;
+            continuationHeld=skipHeld=true;CurrentSubtitle=ConversationText();
+            player.RequireJumpRelease();ApplyPresentation();
+        }
+        void FinishConversation()
+        {
+            var completed=CurrentConversation;CurrentConversation=Conversation.None;ConversationLineIndex=0;
+            player.RequireJumpRelease();CurrentSubtitle=null;subtitleClock=successClock=0;
+            continuationHeld=skipHeld=true;
+            if(completed==Conversation.SharedPurpose)
+            {
+                PlayerOfferedHelp=SharedPurposeEstablished=true;
+                if(companion!=null)companion.BeginGuidance();
+            }
+            else if(completed==Conversation.OrdinaryWater)
+            {
+                OrdinaryWaterIntroduced=true;
+                if(companion!=null)companion.FollowPlayer();
+            }
+            ApplyPresentation();UpdatePrompt();
+        }
+        public bool TryContinueOpening()
+        {
+            if(!Initialize()||!AwaitingOpeningAcknowledgement)return false;
+            OpeningLineIndex++;
+            if(OpeningLineIndex==5)player.RequireJumpRelease();
+            if(OpeningLineIndex==3)
+            {
+                // Cut off the unfinished player sentence with the spirit's cry.
+                voice.Stop();secondCry=true;PlayCry(true);
+            }
+            CurrentSubtitle=OpeningLine(Mathf.Min(4,OpeningLineIndex));
+            ApplyPresentation();return true;
+        }
+        static string OpeningLine(int line)
+        {
+            switch(line)
+            {
+                case 0:return "Water Spirit: Heeeelp!";
+                case 1:return "Player: ...What? Did I just hear something? Or am I dreaming...?";
+                case 2:return "Player: Wait, where am I? How did I wo\u2014";
+                case 3:return "Water Spirit: Please! Heeeeeeeeeeeeeeeeeeeelp!";
+                default:return "Player: Oh no! I have to see what's going on!";
+            }
+        }
+        void ApplyPresentation()
+        {
+            bool blocked=ControlsLocked;
+            player.ExternalInputBlocked=bending.ExternalInputBlocked=blocked;
+            look.ExternalInputBlocked=Phase==RescuePhase.Awakening&&isActiveAndEnabled;
+            if(Phase==RescuePhase.Awakening&&isActiveAndEnabled)
+            {
+                BlackOpacity=OpeningLineIndex<5?1:1-Mathf.SmoothStep(0,1,openingFadeClock/Mathf.Max(.1f,openingFadeDuration));
+                float rise=OpeningLineIndex>=5?Mathf.Clamp01(openingClock/GetUpDuration):0;
+                cameraOwner.NarrativeCameraOffset=Vector3.down*awakeningCameraDrop*(1-Mathf.SmoothStep(0,1,rise));
+            }
+            else{BlackOpacity=0;cameraOwner.NarrativeCameraOffset=Vector3.zero;}
+            if(tutorial!=null)tutorial.ExternalPresentationSuppressed=blocked||Phase==RescuePhase.CarryingSpirit||Phase==RescuePhase.Rejuvenating||
+                (Phase==RescuePhase.SeekingSpirit&&SpiritDiscovered)||(Phase==RescuePhase.Rescued&&(successClock>0||(stageBEnabled&&!OrdinaryWaterIntroduced)));
+        }
+        public void SkipOpening()
+        {
+            if(!Initialize()||Phase!=RescuePhase.Awakening)return;
+            if(OpeningLineIndex<5)player.RequireJumpRelease();AwakeningCompleted=true;Phase=RescuePhase.SeekingSpirit;CurrentSubtitle=null;subtitleClock=0;cryClock=Mathf.Max(6,cryInterval);voice.Stop();ApplyPresentation();UpdatePrompt();
+        }
+        public void RestartRescue(bool includeOpening)
+        {
+            if(!initialized)return;
+            CurrentConversation=Conversation.None;ConversationLineIndex=0;
+            PlayerOfferedHelp=SharedPurposeEstablished=OrdinaryWaterArrived=OrdinaryWaterIntroduced=false;
+            if(companion!=null)companion.ResetCompanion();
+            openingClock=openingFadeClock=recoveryClock=subtitleClock=successClock=0;OpeningLineIndex=0;continuationHeld=skipHeld=true;firstCry=secondCry=successSound=false;SpiritDiscovered=false;RescueCount=0;
+            Phase=includeOpening?RescuePhase.Awakening:RescuePhase.SeekingSpirit;AwakeningCompleted=!includeOpening;cryClock=Mathf.Max(6,cryInterval);
+            CurrentSubtitle=null;InteractionPrompt=null;spirit.SetPositionAndRotation(spiritHome.position,homeRotation);spirit.localScale=baseScale;
+            voice.Stop();voice.transform.position=spiritHome.position;SetSpiritAppearance(0);ApplyPresentation();
+        }
+        bool ClearLine(Vector3 point)
+        {
+            Vector3 from=bending.view.transform.position,delta=point-from;float length=delta.magnitude;
+            if(length<.001f)return true;
+            int count=Physics.RaycastNonAlloc(from,delta/length,hits,length-.03f,~0,QueryTriggerInteraction.Ignore);
+            if(count==hits.Length)return false;
+            for(int i=0;i<count;i++)if(hits[i].collider!=null&&!hits[i].transform.IsChildOf(player.transform))return false;
+            return true;
+        }
+        bool CanSee(Vector3 point,float distance,float dot)
+        {
+            var delta=point-bending.view.transform.position;
+            return delta.sqrMagnitude<=distance*distance&&(delta.sqrMagnitude<.01f||Vector3.Dot(bending.view.transform.forward,delta.normalized)>=dot)&&ClearLine(point);
+        }
+        public bool CanPickUp=>initialized&&Phase==RescuePhase.SeekingSpirit&&CanSee(spirit.position,Mathf.Max(.5f,pickupDistance),.55f);
+        public bool CanPlaceAtPond
+        {
+            get
+            {
+                if(!initialized||Phase!=RescuePhase.CarryingSpirit)return false;
+                Vector3 delta=player.transform.position-pondRestPoint.position;
+                return new Vector2(delta.x,delta.z).sqrMagnitude<=pondPlacementDistance*pondPlacementDistance&&
+                    Mathf.Abs(body.bounds.min.y-pondRestPoint.position.y)<.9f&&CanSee(pondRestPoint.position,Mathf.Max(2.5f,pondPlacementDistance+1.5f),.25f);
+            }
+        }
+        public bool TryInteract()
+        {
+            if(!Initialize())return false;
+            if(CanPickUp){Phase=RescuePhase.CarryingSpirit;SpiritDiscovered=true;voice.Stop();CurrentSubtitle=null;ApplyPresentation();return true;}
+            if(CanPlaceAtPond){placeStart=spirit.position;recoveryClock=0;successSound=false;Phase=RescuePhase.Rejuvenating;ApplyPresentation();return true;}
+            return false; // Never drop the creature into an arbitrary gap or consume unrelated water.
+        }
+        void AnimateSpirit(float dt)
+        {
+            if(Phase==RescuePhase.CarryingSpirit)
+            {
+                Transform view=bending.view.transform;Vector3 target=view.TransformPoint(carryOffset);
+                target.y=Mathf.Max(target.y,body.bounds.min.y+.25f);
+                Vector3 from=view.position,delta=target-from;float length=delta.magnitude;
+                if(length>.01f)
+                {
+                    int count=Physics.SphereCastNonAlloc(from,.17f,delta/length,hits,length,~0,QueryTriggerInteraction.Ignore);float nearest=length;
+                    for(int i=0;i<count;i++)if(hits[i].collider!=null&&!hits[i].transform.IsChildOf(player.transform))nearest=Mathf.Min(nearest,Mathf.Max(.2f,hits[i].distance-.04f));
+                    target=from+delta/length*nearest;
+                }
+                spirit.position=Vector3.Lerp(spirit.position,target,1-Mathf.Exp(-Mathf.Max(.1f,carryResponse)*dt));
+                spirit.rotation=Quaternion.Slerp(spirit.rotation,view.rotation,1-Mathf.Exp(-12*dt));
+            }
+            else if(Phase==RescuePhase.Rejuvenating)
+            {
+                spirit.position=Vector3.Lerp(placeStart,pondRestPoint.position,Mathf.SmoothStep(0,1,recoveryClock/Mathf.Max(.1f,placementDuration)));
+                spirit.rotation=Quaternion.Slerp(homeRotation,Quaternion.identity,Mathf.Clamp01(recoveryClock/Mathf.Max(.2f,rejuvenationDuration)));
+                SetSpiritAppearance(Mathf.Clamp01(recoveryClock/Mathf.Max(.2f,rejuvenationDuration)));
+            }
+            else if(Phase==RescuePhase.Rescued)
+            {if(companion!=null&&companion.IsActive&&companion.isActiveAndEnabled)return;spirit.position=pondRestPoint.position+Vector3.up*(.035f+Mathf.Sin(worldClock*3)*.045f);spirit.rotation=Quaternion.Euler(0,Mathf.Sin(worldClock)*12,0);}
+            else
+            {spirit.position=spiritHome.position+Vector3.up*(Mathf.Sin(worldClock*2)*Mathf.Sin(worldClock*.7f)*.008f);spirit.rotation=homeRotation*Quaternion.Euler(0,0,Mathf.Sin(worldClock*1.3f)*1.5f);}
+        }
+        void SetSpiritAppearance(float recovery)
+        {
+            var color=Color.Lerp(weakenedColor,revivedColor,recovery);colors.SetColor("_BaseColor",color);colors.SetColor("_Color",color);colors.SetColor("_EmissionColor",color*Mathf.Lerp(.08f,.55f,recovery));
+            if(spiritSurfaces!=null)foreach(var surface in spiritSurfaces)if(surface!=null)surface.SetPropertyBlock(colors);
+            if(eyes!=null)foreach(var eye in eyes)if(eye!=null)eye.localScale=new Vector3(.038f,Mathf.Lerp(.008f,.04f,recovery),.025f);
+        }
+        void PlayCry(bool longer)
+        {ScheduledCryCount++;voice.transform.position=spirit.position;var clip=longer?longCry:shortCry;if(clip!=null)voice.PlayOneShot(clip,cryVolume);}
+        void UpdatePrompt()
+        {
+            InteractionPrompt=null;
+            if(CurrentConversation!=Conversation.None)return;
+            if(stageBEnabled&&SharedPurposeEstablished&&!OrdinaryWaterIntroduced)InteractionPrompt="Follow the spirit towards the ordinary water";
+            if(Phase==RescuePhase.SeekingSpirit&&SpiritDiscovered)InteractionPrompt=CanPickUp?interactionKey+" - gently pick up the weakened creature":"Move closer to the weakened creature";
+            if(Phase==RescuePhase.CarryingSpirit)InteractionPrompt=CanPlaceAtPond?interactionKey+" - place the creature in the glowing pool":"Carry the creature to the glowing pool";
+            if(Phase==RescuePhase.Rejuvenating)InteractionPrompt="The creature is beginning to stir...";
+        }
+        void OnGUI()
+        {
+            if(!initialized)return;int previousDepth=GUI.depth;GUI.depth=-100;
+            var old=GUI.color;
+            if(BlackOpacity>0){GUI.color=new Color(0,0,0,BlackOpacity);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);GUI.color=old;}
+            if(subtitleStyle==null)subtitleStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true,normal={textColor=Color.white}};
+            if(promptStyle==null)promptStyle=new GUIStyle(subtitleStyle){fontSize=20};subtitleStyle.fontSize=subtitleFontSize;
+            if(showSubtitles&&!string.IsNullOrEmpty(CurrentSubtitle))Panel(CurrentSubtitle,.86f,subtitleStyle);
+            if(CurrentConversation!=Conversation.None)
+            {
+                Panel("Space - continue  |  Enter - skip conversation",.70f,promptStyle);
+            }
+            else if(Phase==RescuePhase.Awakening)
+            {
+                if(AwaitingOpeningAcknowledgement)Panel("Space - continue",.70f,promptStyle);
+if(AwaitingOpeningAcknowledgement)Panel("Enter - skip conversation",.08f,promptStyle);
+            }
+            else if(Cursor.lockState!=CursorLockMode.Locked&&(tutorial==null||tutorial.ExternalPresentationSuppressed))Panel("Click to resume",.72f,promptStyle);
+            else if(!string.IsNullOrEmpty(InteractionPrompt))Panel(InteractionPrompt,.72f,promptStyle);
+            else if(showObjective&&Phase==RescuePhase.SeekingSpirit&&!SpiritDiscovered)Panel("Find whoever is calling for help",.08f,promptStyle);
+            if(showObjective&&SharedPurposeEstablished&&!ControlsLocked)Panel(ObjectiveText,.10f,promptStyle);
+            GUI.color=old;GUI.depth=previousDepth;
+        }
+        void Panel(string text,float y,GUIStyle style)
+        {float width=Mathf.Min(780,Screen.width-48),height=style.CalcHeight(new GUIContent(text),width);var box=new Rect((Screen.width-width)*.5f,Screen.height*y,width,height+16);GUI.Box(box,GUIContent.none);GUI.Label(new Rect(box.x+8,box.y+8,width-16,height),text,style);}
+        void ClearPresentation()
+        {
+            if(player!=null){if(player.ExternalInputBlocked)player.RequireJumpRelease();player.ExternalInputBlocked=false;}if(look!=null)look.ExternalInputBlocked=false;if(bending!=null)bending.ExternalInputBlocked=false;
+            if(cameraOwner!=null)cameraOwner.NarrativeCameraOffset=Vector3.zero;if(tutorial!=null)tutorial.ExternalPresentationSuppressed=false;
+        }
+        void OnDestroy(){if(voice!=null)Dispose(voice.gameObject);if(ambience!=null)Dispose(ambience.gameObject);}
+        static void Dispose(Object obj){if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj);}
+        void OnDisable(){if(!initialized)return;ClearPresentation();if(voice!=null)voice.Stop();if(ambience!=null)ambience.Stop();}
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [ContextMenu("Development/Skip awakening")]
+        void DevSkip(){if(Application.isPlaying)SkipOpening();}
+        [ContextMenu("Development/Preview partial rejuvenation")]
+        void DevPreview(){if(!Application.isPlaying||!Initialize())return;SkipOpening();placeStart=spirit.position;recoveryClock=0;Phase=RescuePhase.Rejuvenating;ApplyPresentation();}
+#endif
+    }
+}

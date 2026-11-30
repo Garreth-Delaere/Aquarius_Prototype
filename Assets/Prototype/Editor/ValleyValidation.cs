@@ -77,7 +77,8 @@ namespace Aquarius.Prototype.Editor
 
                 // Exercise registered environmental sources through the real input handler, not direct particle injection.
                 var sources=UnityEngine.Object.FindObjectsByType<WaterSource>(FindObjectsSortMode.None);
-                Need(sources.Length==11 && controls.additionalSources.Length==10,"Expected 1 tutorial + 10 outdoor sources");
+                int expectedSources=UnityEngine.Object.FindFirstObjectByType<CavernRescueOnboarding>()?.stageBEnabled==true?12:11;
+                Need(sources.Length==expectedSources && controls.additionalSources.Length==expectedSources-1,"Expected registered ordinary sources");
                 foreach(var source in sources)
                 {
                     water.ResetWater();
@@ -91,7 +92,7 @@ namespace Aquarius.Prototype.Editor
                     controls.ProcessBendingInput(false,false,false,Vector2.zero,0,1f/60);
                     Need(source.infiniteSupply,"Source can be depleted: "+source.name);
                 }
-                report.AppendLine("PASS: all 11 sources selectable and produce full 160-droplet draws via existing RMB handler; endless supplies, no idle droplet simulation.");
+                report.AppendLine($"PASS: all {sources.Length} sources selectable and produce full 160-droplet draws via existing RMB handler; endless supplies, no idle droplet simulation.");
                 water.ResetWater();
                 // Retain existing water-required exit, including the approved forgiving climb tuning.
                 foreach(float x in new[]{-1.5f,0,1.5f})

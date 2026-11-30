@@ -33,7 +33,11 @@ namespace Aquarius.Prototype
         [Min(0)] public float minimumImpactOffset = .04f;
         [Min(0)] public float maximumImpactOffset = .16f;
         [Min(.06f)] public float impactDuration = .32f;
-        [Range(.05f,.4f)] public float impactAttackFraction = .12f;
+        [HideInInspector] public float impactAttackFraction = .12f; // Legacy serialized data; contact jolt replaces the slow attack.
+        [Min(.034f)] public float impactContactHold = .035f;
+        [Min(1)] public float impactRecoveryDamping = 4f;
+        [Range(.5f,2f)] public float impactRecoveryOscillations = 1f;
+        [Range(0,1)] public float bendingImpactMultiplier = .55f;
         [Range(0,1)] public float safeWaterImpactMultiplier = .3f;
         [Range(0,1)] public float bendingCameraMultiplier = .25f;
         public float SpeedLineStrength { get; private set; }
@@ -79,14 +83,16 @@ namespace Aquarius.Prototype
                     impactAge=0;
                     impactAmplitude=Mathf.Lerp(minimumImpactOffset,Mathf.Max(minimumImpactOffset,maximumImpactOffset),landing.LastLandingSeverity);
                     if(landing.LastLandingProtected)impactAmplitude*=safeWaterImpactMultiplier;
+                    ShakeStrength=0; // Separate the single contact jolt from lingering falling turbulence.
                 }
             }
             if(!captured || motor.IsClimbing || !enableLandingImpact){impactAge=float.PositiveInfinity;impactAmplitude=0;}
             impactAge+=dt;
-            float fraction=impactAge/Mathf.Max(.06f,impactDuration);
-            float attack=Mathf.Clamp(impactAttackFraction,.05f,.4f);
-            float pulse=fraction<attack?Mathf.SmoothStep(0,1,fraction/attack):Mathf.SmoothStep(1,0,(fraction-attack)/(1-attack));
-            ImpactOffset=fraction>=1?0:impactAmplitude*pulse;
+            float duration=Mathf.Max(.06f,impactDuration),hold=Mathf.Clamp(impactContactHold,.034f,duration*.6f);
+            float recovery=Mathf.Clamp01((impactAge-hold)/Mathf.Max(.001f,duration-hold));
+            float pulse=impactAge<=hold?1:Mathf.Exp(-Mathf.Max(1,impactRecoveryDamping)*recovery)*(1-recovery)*
+                Mathf.Cos(recovery*Mathf.PI*2*impactRecoveryOscillations);
+            ImpactOffset=impactAge>=duration?0:impactAmplitude*pulse;
             float t=clock*Mathf.Max(.1f,shakeFrequency);
             Vector3 shake=Vector3.zero;
             if(enableFallingShake && ShakeStrength>.0001f)
@@ -95,7 +101,8 @@ namespace Aquarius.Prototype
                 shake=noise*(shakeAmplitude*ShakeStrength);
             }
             float weight=bending!=null && bending.water!=null && bending.water.IsHeld?bendingCameraMultiplier:1;
-            CameraOffset=(shake-Vector3.up*ImpactOffset)*weight;
+            float impactWeight=bending!=null&&bending.water!=null&&bending.water.IsHeld?bendingImpactMultiplier:1;
+            CameraOffset=shake*weight-Vector3.up*ImpactOffset*impactWeight;
         }
         public void ResetEffects()
         {

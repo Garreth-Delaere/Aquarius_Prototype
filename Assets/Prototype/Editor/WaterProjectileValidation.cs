@@ -74,9 +74,9 @@ namespace Aquarius.Prototype.Editor
                 Fill(water);shots.gravity=10;shots.speed=10;Need(shots.TryShoot(new Ray(Origin,Vector3.forward)),"Gravity setup shot failed");
                 var ballVisual=shots.GetComponentsInChildren<MeshFilter>().First(x=>x.gameObject.name=="Water ball (temporary)").transform;Vector3 ballisticStart=ballVisual.position;shots.SimulateStep(.2f);
                 Need(ballVisual.position.y<ballisticStart.y-.15f&&ballVisual.position.z>ballisticStart.z+1.8f,"Configurable gravity not applied");shots.gravity=0;shots.speed=22;
-                // Optional prompt is outside-only, while bending, and retires after a successful shot.
+                // Projectiles are banked utilities; no ordinary gameplay prompt may advertise them.
                 Fill(water);capsule.enabled=false;player.transform.position=tutorial.tutorialSpace.TransformPoint(new Vector3(0,2.85f,10));capsule.enabled=true;tutorial.ResetLessons();tutorial.Evaluate();
-                if(tutorial.projectilePracticeTarget!=null){Need(tutorial.Finished&&tutorial.CurrentPrompt=="While bending, click LMB to shoot water.","Optional practice prompt missing");Need(shots.TryShoot(aim),"Prompt completion shot failed");tutorial.Evaluate();Need(string.IsNullOrEmpty(tutorial.CurrentPrompt),"Completed shot hint persists");}
+                if(tutorial.projectilePracticeTarget!=null){Need(tutorial.Finished&&(string.IsNullOrEmpty(tutorial.CurrentPrompt)||!tutorial.CurrentPrompt.Contains("shoot")),"Banked projectile prompt is still advertised");Need(shots.TryShoot(aim),"Prompt completion shot failed");tutorial.Evaluate();Need(string.IsNullOrEmpty(tutorial.CurrentPrompt),"Completed shot hint persists");}
                 if(tutorial.projectilePracticeTarget!=null)
                 {
                     Fill(water);SetDrops(water,tutorial.tutorialSpace.TransformPoint(new Vector3(0,4.1f,10.5f)));
@@ -84,7 +84,7 @@ namespace Aquarius.Prototype.Editor
                     int oldHits=tutorial.projectilePracticeTarget.HitCount;
                     input.ProcessBendingInput(true,false,false,Vector2.zero,0,1f/60,true);shots.SimulateStep(.5f);
                     Need(tutorial.projectilePracticeTarget.HitCount==oldHits+1,"Saved practice target obstructed from outdoor terrace");
-                    report.AppendLine("PASS: saved outdoor target reachable by actual projectile input; outside-only prompt completes; gravity parameter changes flight.");
+                    report.AppendLine("PASS: banked utility can still reach saved target; projectile gameplay prompt remains absent; gravity parameter changes flight.");
                 }
                 water.ResetWater();
                 // Repeated firing/collision using one persistent pair of shared meshes.

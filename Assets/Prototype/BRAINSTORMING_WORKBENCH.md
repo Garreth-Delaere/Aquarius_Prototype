@@ -1,4 +1,4 @@
-# Brainstorming workbench — after the pillar-course playtest
+# Brainstorming workbench â€” after the pillar-course playtest
 
 ## Assessment priority
 
@@ -136,3 +136,39 @@ After human approval, the **next major implementation must be functional portabl
 Landmark Objectives 01 is human approved. Portable Water Storage 01 is implemented pending playtest approval: finite 160-unit reserve in Valley01 and sandbox, Q draw/guide, E source refill/controlled return, 30/60/144 Hz accounting/airborne checks, tutorial-exit availability, unchanged ice/projectile economy and no refill on player-only resets. Scene restart restores configured starting reserve. Earlier/stronger shake now distinguishes ordinary/buffered jumps from falling below takeoff; head bob has less vertical and slightly more horizontal movement.
 
 Stop for human evaluation of controls, reaction-time footholds, HUD, resource balance, camera comfort and live FPS. **No further phase is authorized by completion of this implementation.** Progressive/partial freezing remains an upcoming separate gameplay experiment. Ice deck/path inclination correction remains explicitly unresolved; sidewall taper does not fulfil it. Narrative gourd acquisition, faerie, crafting, additional landmark challenges, automatic emergency platforms and environmental polish remain out of scope.
+
+
+## Progressive Freezing 01 — implemented, awaiting playtest approval
+
+Discrete C tail freezing preserves the held liquid head; F still freezes the whole selection. Stronger falling shake and sharp damped landing contact accompany it. See PROGRESSIVE_FREEZE_01.md for tuning and measured costs. Partial-piece accumulation is bounded; no automatic path generation or rescue. Ice deck inclination correction remains unresolved, separate from sidewall taper. Human freehand construction, continuity, comfort and performance approval are required before another milestone.
+
+
+## Progressive Freezing 02 — correction awaiting human approval
+
+Progressive Freezing 01 was not approved. Native C now freezes continuously from tip to tail into bounded growing ice, with pause/resume and complete-body transformation. It retains control over liquid and exact resource accounting. Strong landing compression, pooled contact particles, generated placeholder falling wind and surface footsteps support game feel. See PROGRESSIVE_FREEZE_02.md for settings/tests/limits. Deck inclination remains banked. Do not begin another major mechanic or landmark before human approval of continuous freezing.
+
+
+## Core Waterbending 03 — awaiting human playtest approval
+
+Progressive Freezing 02 is approved; primary LMB now freezes tail-to-tip, while F only melts the exact outlined ice. Projectiles/flash freezing remain reusable banked utilities without native shortcuts. Crouch, ice-only momentum sliding, coordinated sprint/fall/landing FOV and stronger wind/impact/crackles refine the existing loop. Existing inclines support a gentle downhill slide test; deck inclination correction remains separate. No new objectives, gourd quest, combat or world systems. See CORE_WATERBENDING_03.md for settings and evidence; await human approval before another implementation.
+
+
+## Narrative Onboarding 01 — Stage 1 delivered, approval pending
+Awakening, movement route, weakened spirit discovery, G carrying/pond placement and partial recovery implemented. Human emotional/readability playtest required. Core Waterbending 03 approved; gradual freezing preferred, flash freezing rejected. Bank Stage 2 companion/fountain objective/water education and Stage 3 escape/reveal until approval. See NARRATIVE_ONBOARDING_01.md.
+
+
+## Narrative Onboarding 02 — manual dialogue slice
+Narrative 01 rescue approved. Implemented deliberate Enter continuation first, development F10 skip, no automatic dialogue timer. Await playtest before Stage A cavern/parkour expansion. Preserve supplied difficulty curve: parkour peak, rescue respite, drawing/freezing/application rise. Companion/objective/water lessons/traversal remain pending. Gradual freezing remains preferred.
+
+
+## Narrative02 Stage A cavern/parkour — approval pending
+Manual dialogue approved. Added35m approach: basic slope, timing jump, sprint gap, ledge and preserved final ascent/rescue. Catch floors/return ramps support retry. Test naturalness, pacing, sprint discovery and emotional respite. Current scene/state and core regressions pass; scripted native route is not human difficulty evidence. Stage B conversation/fountain/companion remains banked pending approval. See NARRATIVE_ONBOARDING_02_STAGE_A.md.
+
+
+## Stage A corrections — human approval pending
+Stage A not approved. Corrected floor-channel coverage and decorative rear-cap wall, switched continuation to Space with jump-release isolation, reversed ice rule: standing glide/crouch traction. Preserve banked ice inclination and Stage B conversation/fountain/companion until approval. See STAGE_A_CORRECTIONS_AND_ICE_TRACTION.md.
+
+
+## Narrative Stage B — approval pending
+Stage A approved with corrections: no ordinary ice sliding; opening remains black while reading; Space continues, Enter skips through required completion events. Stage B adds shared-purpose dialogue/objective, lightweight guide/follow companion and ordinary-water introduction. Stage C education and Stage D mandatory traversal are pending human approval.
+Banked dedicated surfing iteration: recover smooth coherent ice paths; tune permissible section connection distance and fragmentation while retaining tail-to-tip freezing; distinguish intentional gaps; actual deck inclination/banking; seam-free collision; enjoyable momentum and separate ordinary/surf movement. Never join unrelated structures automatically or duplicate water. No surfing redesign in Stage B.

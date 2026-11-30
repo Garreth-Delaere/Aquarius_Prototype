@@ -34,6 +34,21 @@ namespace Aquarius.Prototype
         MeshCollider collision;
         Material fallbackMaterial;
         MeshRenderer iceRenderer;
+        MeshRenderer targetRenderer;MeshFilter targetFilter;MaterialPropertyBlock targetProperties;
+        public bool IsTargetHighlighted=>targetRenderer!=null&&targetRenderer.enabled;
+        public void SetTargetHighlight(bool show,Material sharedMaterial)
+        {
+            if(!show||!IsSolid||sharedMaterial==null){if(targetRenderer!=null)targetRenderer.enabled=false;return;}
+            if(targetRenderer==null)
+            {
+                var obj=new GameObject("Melt target - shared marine rim");obj.transform.SetParent(iceObject.transform,false);
+                targetFilter=obj.AddComponent<MeshFilter>();targetRenderer=obj.AddComponent<MeshRenderer>();
+                targetRenderer.shadowCastingMode=ShadowCastingMode.Off;targetRenderer.receiveShadows=false;
+            }
+            targetFilter.sharedMesh=mesh;targetRenderer.sharedMaterial=sharedMaterial;targetRenderer.enabled=true;
+            if(targetProperties==null)targetProperties=new MaterialPropertyBlock();
+            targetProperties.SetFloat("_OutlineWidth",sharedMaterial.GetFloat("_OutlineWidth")*Mathf.Max(.15f,1-AppliedMeltFraction));targetRenderer.SetPropertyBlock(targetProperties);
+        }
         MaterialPropertyBlock warningProperties;
         Color originalColor;
         bool wasWarning;
@@ -132,6 +147,54 @@ namespace Aquarius.Prototype
             var player = ignoredPlayer != null ? ignoredPlayer.GetComponent<CharacterController>() : null;
             if (!IcePlayerSupport.Resolve(player, collision, allowUnderfootFreezing, maximumUnderfootLift, underfootClearance, out reason))
             { Clear(); return false; }
+            return true;
+        }
+        // Join cross-section rings; remove the internal caps instead of stacking coplanar decks.
+        // Old vertex positions remain immutable. Validate the complete resulting collider before commit.
+        internal bool AppendValidated(WaterIceSurface candidate,Transform player,bool connected,out string reason)
+        {
+            int offset=originalVertices.Length,first=0;
+            Vector3 end=sectionCentres[sectionCentres.Length-1];
+            Vector3 direction=candidate.sectionCentres[candidate.sectionCentres.Length-1]-end;
+            if(connected&&direction.sqrMagnitude>.0001f)
+            {
+                direction.Normalize();
+                while(first<candidate.sectionCentres.Length-1&&Vector3.Dot(candidate.sectionCentres[first]-end,direction)<=.015f)first++;
+            }
+            int skip=first*8;
+            var vertices=new Vector3[offset+candidate.originalVertices.Length-skip];
+            System.Array.Copy(originalVertices,vertices,offset);
+            System.Array.Copy(candidate.originalVertices,skip,vertices,offset,candidate.originalVertices.Length-skip);
+            var indices=new List<int>();var previousIndices=mesh.triangles;
+            for(int i=0;i<previousIndices.Length;i+=3)
+            {
+                int a=previousIndices[i],b=previousIndices[i+1],c=previousIndices[i+2];
+                if(connected&&a>=offset-8&&b>=offset-8&&c>=offset-8)continue; // Old end cap.
+                Triangle(indices,a,b,c);
+            }
+            var nextIndices=candidate.mesh.triangles;
+            for(int i=0;i<nextIndices.Length;i+=3)
+            {
+                int a=nextIndices[i],b=nextIndices[i+1],c=nextIndices[i+2];
+                if(a<skip||b<skip||c<skip)continue;
+                if(connected&&a<skip+8&&b<skip+8&&c<skip+8)continue; // New start cap.
+                Triangle(indices,offset+a-skip,offset+b-skip,offset+c-skip);
+            }
+            if(connected)for(int j=0;j<8;j++)
+            {int k=(j+1)%8;Triangle(indices,offset-8+j,offset-8+k,offset+j);Triangle(indices,offset-8+k,offset+k,offset+j);}
+            var centres=new List<Vector3>(sectionCentres);var bases=new List<Vector3>(sectionBases);
+            for(int i=first;i<candidate.sectionCentres.Length;i++){centres.Add(candidate.sectionCentres[i]);bases.Add(candidate.sectionBases[i]);}
+            var combined=new Mesh{name="Growing frozen water",indexFormat=IndexFormat.UInt32};
+            combined.MarkDynamic();combined.vertices=vertices;combined.SetTriangles(indices,0);combined.RecalculateNormals();combined.RecalculateBounds();
+            candidate.collision.sharedMesh=null;candidate.collision.sharedMesh=combined;Physics.SyncTransforms();
+            var capsule=player!=null?player.GetComponent<CharacterController>():null;
+            if(!IcePlayerSupport.Resolve(capsule,candidate.collision,allowUnderfootFreezing,maximumUnderfootLift,underfootClearance,out reason))
+            {candidate.collision.sharedMesh=null;Dispose(combined);return false;}
+            var previous=mesh;mesh=combined;originalVertices=vertices;currentVertices=(Vector3[])vertices.Clone();
+            sectionCentres=centres.ToArray();sectionBases=bases.ToArray();
+            iceObject.GetComponent<MeshFilter>().sharedMesh=mesh;
+            if(targetFilter!=null)targetFilter.sharedMesh=mesh;
+            collision.sharedMesh=null;collision.sharedMesh=mesh;candidate.collision.sharedMesh=null;Dispose(previous);
             return true;
         }
         void AddRun(List<Section> run, List<Vector3> vertices, List<int> triangles)
@@ -245,6 +308,8 @@ namespace Aquarius.Prototype
         }
         public void Clear()
         {
+            if(targetRenderer!=null)targetRenderer.enabled=false;
+            if(targetFilter!=null)targetFilter.sharedMesh=null;
             if (collision != null) { collision.enabled = false; collision.sharedMesh = null; }
             if (iceObject != null) { iceObject.GetComponent<MeshRenderer>().enabled = false; iceObject.GetComponent<MeshFilter>().sharedMesh = null; }
             Dispose(mesh); mesh = null;

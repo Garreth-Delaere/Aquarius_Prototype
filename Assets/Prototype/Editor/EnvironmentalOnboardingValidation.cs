@@ -165,11 +165,19 @@ namespace Aquarius.Prototype.Editor
             // Exercise generated ice collision with an example solution; no prescribed shape is installed in the scene.
             var drops=new List<WaterStream.Droplet>();
             for(int i=0;i<32;i++)for(int lane=0;lane<5;lane++)drops.Add(new WaterStream.Droplet{position=area.TransformPoint(new Vector3((lane-2)*.08f,.08f+i*.09f,-1+i*.22f)),shapeId=81});
-            var obj=new GameObject("test solution ice");var ice=obj.AddComponent<FrozenWaterStructure>();Need(ice.Build(water,drops,water.GetComponent<WaterIceSurface>(),out string why),"Exit ice fixture: "+why);
+            water.ResetWater();water.AddControlledWater(drops.Count,drops[drops.Count-1].position);
+            var liquid=(List<WaterStream.Droplet>)water.Droplets;
+            // Arrange an example sculpted solution, then build it with the primary LMB handler.
+            // Selected[0] is its leading tip, so reverse the low-to-high fixture into guide order.
+            for(int i=0;i<drops.Count;i++)liquid[i]=drops[drops.Count-1-i];
+            var controls=player.GetComponent<StreamManipulator>();
+            for(int i=0;i<180&&water.IsHeld;i++)controls.ProcessGameplayInput(true,false,false,Vector2.zero,0,1f/60,true);
+            Need(!water.IsHeld&&water.FrozenCount==1&&water.FrozenStructures[0].Snapshot.Count==160,"Primary LMB did not complete tutorial ramp");
+            var ice=water.FrozenStructures[0];
             Set(player,area.TransformPoint(new Vector3(0,.25f,-.7f)),Quaternion.identity);SetVertical(player,0);player.GetComponent<PlayerLedgeClimb>().Cancel();
             for(int i=0;i<240;i++)player.SimulateMovement(Vector2.up,false,1f/60);
             Vector3 at=area.InverseTransformPoint(player.transform.position);Need(at.z>8&&at.y>2.6f,"Ice ramp did not enable exit traversal: "+at);
-            UnityEngine.Object.DestroyImmediate(obj);report.AppendLine("PASS stage 7: ordinary movement cannot reach exit; generated 160-droplet walkable ice ramp reaches outdoor terrace.");
+            water.ResetWater();report.AppendLine("PASS stage 7: ordinary movement cannot reach exit; primary held LMB tail-to-tip builds an arranged 160-unit ramp and existing motor reaches outdoor terrace. Scripted solution, not human freehand gameplay.");
         }
     }
 }

@@ -25,20 +25,28 @@ namespace Aquarius.Prototype.Editor
             finally{if(!Application.isBatchMode&&!string.IsNullOrEmpty(previous))EditorSceneManager.OpenScene(previous);}
         }
         public static void RunCases()
+        { RunCasesCore(true); }
+        // Keep the exact historical pose strict. This separate entry runs all other safety cases
+        // when that pose is unavailable on an unchanged saved-scene baseline.
+        public static void RunComparableCases()
+        { RunCasesCore(false); }
+        static void RunCasesCore(bool includeRecordedPose)
         {
+            string output=includeRecordedPose?"climb-safety-validation.txt":"climb-safety-comparable.txt";
             EditorSceneManager.OpenScene(IsolatedStartingAreaBuilder.ScenePath);report.Clear();
             player=UnityEngine.Object.FindFirstObjectByType<FirstPersonMotor>();body=player.GetComponent<CharacterController>();climb=player.GetComponent<PlayerLedgeClimb>();water=UnityEngine.Object.FindFirstObjectByType<WaterStream>();water.Initialize();
             typeof(FirstPersonMotor).GetMethod("Awake",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(player,null);
             var actions=(InputActionAsset)typeof(FirstPersonMotor).GetField("actions",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(player);
             try{
                 Need(Mathf.Approximately(climb.maximumRise,1.45f)&&Mathf.Approximately(climb.forwardReach,1)&&Mathf.Approximately(climb.minimumFaceAngle,40),"Approved forgiving climb settings changed");
-                foreach(float dt in new[]{1f/30,1f/60,1f/144})
+                if(includeRecordedPose){foreach(float dt in new[]{1f/30,1f/60,1f/144})
                 {
                     Place(new Vector3(30.688510f,2.726575f,-17.417930f),Quaternion.Euler(0,150.655f,0));int completed=climb.ClimbCount;
                     Need(climb.TryBegin(Vector2.up,0,.3f),"Recorded Rock 15 candidate unavailable in saved scene");RunAttempt(dt);
                     Need(climb.ClimbCount==completed+1,"Recorded irregular-rock landing did not complete safely");Escape(dt);
                 }
-                report.AppendLine("PASS: actual Terrain extension - Rock 15 reproduction completes and releases movement at 30/60/144 Hz; no pose teleport or reduced catch range.");
+                report.AppendLine("PASS: actual Terrain extension - Rock 15 reproduction completes and releases movement at 30/60/144 Hz; no pose teleport or reduced catch range.");}
+                else report.AppendLine("NOT RUN: historical Rock 15 pose has no detected face on the approved baseline; strict RunCases still reports that failure. Comparable safety fixtures follow.");
                 NewFixture();Box("floor",new Vector3(0,-.1f,0),new Vector3(100,.2f,100));
                 Box("ledge",new Vector3(0,.7f,1),new Vector3(4,1.4f,2));Place(origin+new Vector3(0,.1f,-.9f),Quaternion.identity);
                 Need(climb.TryBegin(Vector2.up,0,.3f),"Stall fixture not accepted");body.minMoveDistance=.05f;
@@ -77,8 +85,8 @@ namespace Aquarius.Prototype.Editor
                     Escape(1f/144);water.ResetWater();
                 }
                 report.AppendLine("PASS: intersecting generated ice and ice expiring during the climb cancel safely; movement/gravity recover.");
-                File.WriteAllText("climb-safety-validation.txt",report.ToString());Debug.Log(report.ToString());
-            }catch(Exception e){report.AppendLine("FAIL: "+e);File.WriteAllText("climb-safety-validation.txt",report.ToString());Debug.LogException(e);}
+                File.WriteAllText(output,report.ToString());Debug.Log(report.ToString());
+            }catch(Exception e){report.AppendLine("FAIL: "+e);File.WriteAllText(output,report.ToString());Debug.LogException(e);}
             finally{body.minMoveDistance=0;climb.climbSpeed=6;climb.Cancel();water.ResetWater();if(group!=null)UnityEngine.Object.DestroyImmediate(group);if(actions!=null)UnityEngine.Object.DestroyImmediate(actions);}
         }
         static void Place(Vector3 at,Quaternion rotation)

@@ -50,6 +50,26 @@ namespace Aquarius.Prototype
         [Tooltip("Leading-section response toward the cursor. Zero restores the earlier head feel; tail forces are unchanged.")]
         [Range(0f, 30f)] public float headResponsiveness = 0f;
         public Vector3 SmoothedTarget => guidedTarget;
+        [Header("Continuous tail-to-tip freezing")]
+        public bool enableProgressiveFreezing = true;
+        [Range(1,24)] public int maximumPartialStructures = 8;
+        [Min(1)] public float progressiveFreezeRate=200;
+        [Range(.04f,.2f)] public float progressiveGeometryInterval=.067f;
+        [Range(160,640)] public int maximumGrowingIceQuantity=320;
+        FrozenWaterStructure growingIce;
+        float freezeCredit,freezeGeometryClock;
+        public int ProgressiveGeometryUpdates { get; private set; }
+        public int ProgressiveDetachedSections { get; private set; }
+        public Vector3 LastFreezeFront { get; private set; }
+        // Serialized compatibility for the historical discrete editor fixtures; no native key binding.
+        [HideInInspector] public int partialFreezeQuantity = 40;
+        [HideInInspector] public int minimumPartialFreezeQuantity = 20;
+        [HideInInspector] public int minimumLiquidRemainder = 20;
+        [HideInInspector] public float partialFreezeInterval = .25f;
+        public int PartialStructureCount { get; private set; }
+        public string PartialFreezeMessage { get; private set; }
+        float nextPartialFreezeTime;
+        [Header("World collision")]
         public LayerMask environmentMask = ~0;
         public Transform ignoredPlayer;
 
@@ -80,6 +100,7 @@ namespace Aquarius.Prototype
         public struct Droplet
         {
             public Vector3 position, velocity;
+            internal uint partialSeparationMask;
             public bool grounded;
             public int shapeId;
             public float basinReturn;
@@ -98,6 +119,10 @@ namespace Aquarius.Prototype
         readonly List<int> returnSelection = new List<int>();
         float returnScanTimer;
         readonly HashSet<int> selectedSet = new HashSet<int>();
+        // One bit per bounded active partial collider. No particle colliders or overlap queries.
+        readonly Collider[] separationColliders=new Collider[24];
+        readonly Bounds[] separationBounds=new Bounds[24];
+        readonly Dictionary<Collider,uint> separationBits=new Dictionary<Collider,uint>();
         Vector3 sourcePosition, target, guidedTarget, followVelocity;
         float emission, swipe, elapsed, accumulator, guideLength;
         int emitted, nextShapeId, currentShapeId;
@@ -195,11 +220,12 @@ namespace Aquarius.Prototype
             // Appended selection entries are the tail. Join there without resetting an existing guide/head.
             Vector3 position=selected.Count>0?droplets[selected[selected.Count-1]].position:origin;
             Vector3 velocity=selected.Count>0?droplets[selected[selected.Count-1]].velocity:Vector3.zero;
+            uint separation=selected.Count>0?droplets[selected[selected.Count-1]].partialSeparationMask:0;
             for(int i=0;i<quantity;i++)
             {
                 float angle=(droplets.Count+i)*2.399963f;
                 Vector3 offset=new Vector3(Mathf.Cos(angle),Mathf.Sin(angle*.73f),Mathf.Sin(angle))*dropletRadius*.35f;
-                droplets.Add(new Droplet{position=position+offset,velocity=velocity,shapeId=currentShapeId});
+                droplets.Add(new Droplet{position=position+offset,velocity=velocity,shapeId=currentShapeId,partialSeparationMask=separation});
                 selected.Add(droplets.Count-1);selectedSet.Add(droplets.Count-1);
             }
             if(display!=null)display.Show(this);
@@ -208,6 +234,7 @@ namespace Aquarius.Prototype
         public void StopSourceEmission() { drawing=false;emission=0; }
         public void Release()
         {
+            StopProgressiveFreezing();growingIce=null;
             // Only the held selection gets a new clock. Repeated idle Release calls do not prolong loose water.
             foreach (int index in selected)
                 if (index >= 0 && index < droplets.Count)
@@ -224,6 +251,7 @@ namespace Aquarius.Prototype
             if (Projectiles != null) Projectiles.Clear();
             Release(); ClearStructures(); droplets.Clear(); nextShapeId = 0; accumulator = 0; FreezeMessage = null;
             if (display != null) display.Show(this);
+            nextPartialFreezeTime=elapsed;PartialFreezeMessage=null;ProgressiveGeometryUpdates=ProgressiveDetachedSections=0;
         }
         public bool FreezeHeld()
         {
@@ -232,13 +260,7 @@ namespace Aquarius.Prototype
             if (ice == null) Initialize();
             var snapshot = new List<Droplet>(selected.Count);
             foreach (int index in selected) snapshot.Add(droplets[index]);
-            var obj = new GameObject("Ice structure " + (currentShapeId + 1));
-            // Siblings, not children of liquid: liquid collision must see earlier ice.
-            SceneManager.MoveGameObjectToScene(obj, gameObject.scene);
-            var structure = obj.AddComponent<FrozenWaterStructure>();
-            if (!structure.Build(this, snapshot, ice, out string reason))
-            { FreezeMessage = reason; Dispose(obj); return false; }
-            frozen.Add(structure);
+            if(!BuildFrozenSnapshot(snapshot,false,out _))return false;
             // Selection indices are ascending; remove backwards to preserve other liquid.
             for (int i = selected.Count - 1; i >= 0; i--) droplets.RemoveAt(selected[i]);
             selected.Clear(); selectedSet.Clear(); // Committed drops are no longer a loose-water release.
@@ -246,24 +268,196 @@ namespace Aquarius.Prototype
             if (display != null) display.Show(this);
             return true;
         }
+        bool BuildFrozenSnapshot(List<Droplet> snapshot,bool progressive,out FrozenWaterStructure structure)
+        {
+            if(ice==null)Initialize();
+            var obj = new GameObject(progressive?"Partial ice - tail section":"Ice structure " + (currentShapeId + 1));
+            // Siblings, not children of liquid: liquid collision must see earlier ice.
+            SceneManager.MoveGameObjectToScene(obj, gameObject.scene);
+            structure = obj.AddComponent<FrozenWaterStructure>();
+            if (!structure.Build(this, snapshot, ice, out string reason))
+            { FreezeMessage = reason; Dispose(obj); return false; }
+            frozen.Add(structure);
+            structure.IsProgressive=progressive;if(progressive)PartialStructureCount++;
+            return true;
+        }
+        public void StopProgressiveFreezing(){freezeCredit=freezeGeometryClock=0;}
+        // Real time controls the front. At most one mesh transaction per bounded interval;
+        // no catch-up loop or hidden commits after LMB is released.
+        public int AdvanceProgressiveFreeze(bool held,float dt)
+        {
+            if(!held||!enableProgressiveFreezing||!IsHeld||selected.Count==0||dt<=0)
+            {StopProgressiveFreezing();return 0;}
+            StopSourceEmission(); // Freezing never silently finishes an environmental draw.
+            freezeCredit+=Mathf.Max(1,progressiveFreezeRate)*dt;
+            freezeGeometryClock+=dt;
+            if(freezeGeometryClock+0.00001f<Mathf.Clamp(progressiveGeometryInterval,.04f,.2f))return 0;
+            int quantity=Mathf.Min(selected.Count,Mathf.FloorToInt(freezeCredit+.0001f));
+            if(quantity==0)return 0;
+            freezeGeometryClock=0;
+            if(growingIce!=null&&(!frozen.Contains(growingIce)||!growingIce.IsSolid||growingIce.Surface.AppliedMeltFraction>0||
+                growingIce.Snapshot.Count>=Mathf.Clamp(maximumGrowingIceQuantity,160,640)))growingIce=null;
+            if(growingIce==null&&PartialStructureCount>=Mathf.Clamp(maximumPartialStructures,1,24))
+            {PartialFreezeMessage="Ice limit - aim at an earlier structure and press F to melt it";freezeCredit=0;return 0;}
+            float gap=ice.maximumConnectionGap;
+            int coherent=1;
+            for(int i=selected.Count-2;i>=selected.Count-quantity;i--)
+            {if(Vector3.Distance(droplets[selected[i+1]].position,droplets[selected[i]].position)>gap)break;coherent++;}
+            quantity=Mathf.Min(quantity,coherent);
+            bool connected=true;
+            if(growingIce!=null)
+            {
+                var end=growingIce.Snapshot[growingIce.Snapshot.Count-1].position+growingIce.Displacement;
+                connected=Vector3.Distance(end,droplets[selected[selected.Count-1]].position)<=gap;
+                quantity=Mathf.Min(quantity,Mathf.Clamp(maximumGrowingIceQuantity,160,640)-growingIce.Snapshot.Count);
+            }
+            var snapshot=new List<Droplet>(quantity);
+            for(int i=0;i<quantity;i++)snapshot.Add(droplets[selected[selected.Count-1-i]]);
+            bool accepted;
+            if(growingIce==null)accepted=BuildFrozenSnapshot(snapshot,true,out growingIce);
+            else {accepted=growingIce.AppendFrozen(snapshot,connected,out string reason);FreezeMessage=reason;}
+            if(!accepted){PartialFreezeMessage=FreezeMessage;freezeCredit=0;return 0;}
+            growingIce.name="Growing ice - tail to tip";LastFreezeFront=snapshot[snapshot.Count-1].position;
+            ProgressiveGeometryUpdates++;if(!connected)ProgressiveDetachedSections++;
+            float removeLength=guideLength*quantity/Mathf.Max(1,selected.Count-1);
+            // The guide defines selected[0] as the leading lane (phase 1). Consume its trailing
+            // suffix backwards so the leading liquid and its control target remain untouched.
+            int start=selected.Count-quantity;
+            for(int i=selected.Count-1;i>=start;i--)droplets.RemoveAt(selected[i]);
+            selected.RemoveRange(start,quantity);selectedSet.Clear();foreach(int index in selected)selectedSet.Add(index);
+            if(selected.Count==0)Release();
+            if(IsHeld)
+            {
+                TrimFrozenGuideTail(removeLength);
+                AllowPartialSeparation(growingIce.Surface.Collision);
+            }
+            freezeCredit=Mathf.Max(0,freezeCredit-quantity);
+            PartialFreezeMessage=IsHeld?"Freezing tail to tip":"Water fully frozen";
+            if(display!=null)display.Show(this);
+            return quantity;
+        }
+        void TrimFrozenGuideHead(float distance)
+        {
+            while(distance>.0001f&&guide.Count>=2)
+            {
+                int end=guide.Count-1;float length=Vector3.Distance(guide[end],guide[end-1]);
+                if(guide.Count>2&&length<=distance){guide.RemoveAt(end);distance-=length;continue;}
+                guide[end]=Vector3.MoveTowards(guide[end],guide[end-1],distance);break;
+            }
+            distances.Clear();distances.Add(0);guideLength=0;
+            for(int i=1;i<guide.Count;i++){guideLength+=Vector3.Distance(guide[i-1],guide[i]);distances.Add(guideLength);}
+        }
+        public bool FreezeTail()
+        {
+            bool Fail(string message){PartialFreezeMessage=message;return false;}
+            if(!enableProgressiveFreezing)return Fail("Partial freezing disabled");
+            if(!IsHeld)return Fail("Hold RMB or Q to freeze the tail");
+            if(elapsed<nextPartialFreezeTime)return Fail("Tail freeze cooling down");
+            if(PartialStructureCount>=Mathf.Clamp(maximumPartialStructures,1,24))return Fail("Partial ice limit - melt a section or use F");
+            int minimum=Mathf.Max(8,minimumPartialFreezeQuantity);
+            int quantity=Mathf.Min(Mathf.Clamp(partialFreezeQuantity,minimum,Mathf.Max(minimum,dropletsPerDraw)),selected.Count-Mathf.Max(1,minimumLiquidRemainder));
+            if(quantity<minimum)return Fail("More liquid needed - F still freezes the whole mass");
+            // Indices encode ordered guide lanes. Stop at a spatial gap rather than freezing scattered pickups.
+            float gap=ice!=null?ice.maximumConnectionGap:.8f;int coherent=1;
+            for(int i=selected.Count-2;i>=selected.Count-quantity;i--)
+            {
+                if(Vector3.Distance(droplets[selected[i]].position,droplets[selected[i+1]].position)>gap)break;
+                coherent++;
+            }
+            quantity=Mathf.Min(quantity,coherent);
+            if(quantity<minimum)return Fail("Tail scattered - gather or stretch it before C");
+            int oldCount=selected.Count,start=oldCount-quantity;var snapshot=new List<Droplet>(quantity);
+            for(int i=start;i<oldCount;i++)snapshot.Add(droplets[selected[i]]);
+            if(!BuildFrozenSnapshot(snapshot,true,out var structure))return Fail(FreezeMessage);
+            // All surviving selected indices are below the removed suffix, so none needs reindexing.
+            for(int i=oldCount-1;i>=start;i--)droplets.RemoveAt(selected[i]);
+            selected.RemoveRange(start,quantity);selectedSet.Clear();foreach(int index in selected)selectedSet.Add(index);
+            AllowPartialSeparation(structure.Surface.Collision);
+            TrimFrozenGuideTail(guideLength*quantity/Mathf.Max(1,oldCount-1));
+            // Pending source emission would silently replace frozen water: require an explicit new draw instead.
+            StopSourceEmission();nextPartialFreezeTime=elapsed+Mathf.Max(.1f,partialFreezeInterval);
+            FreezeMessage=null;PartialFreezeMessage="Tail frozen - keep guiding the liquid";
+            if(display!=null)display.Show(this);
+            return true;
+        }
+        void TrimFrozenGuideTail(float distance)
+        {
+            while(distance>.0001f&&guide.Count>=2)
+            {
+                float length=Vector3.Distance(guide[0],guide[1]);
+                if(guide.Count>2&&length<=distance){guide.RemoveAt(0);distance-=length;continue;}
+                if(length>.00001f)guide[0]=Vector3.MoveTowards(guide[0],guide[1],distance);
+                break;
+            }
+            distances.Clear();distances.Add(0);guideLength=0;
+            for(int i=1;i<guide.Count;i++){guideLength+=Vector3.Distance(guide[i-1],guide[i]);distances.Add(guideLength);}
+            if(guide.Count>0)sourcePosition=guide[0];
+        }
+        Bounds SeparationBounds(Collider collider)
+        {
+            Bounds bounds=collider.bounds;
+            bounds.Expand(2*(dropletRadius+.01f+(ice!=null?ice.hoverAmplitude:.06f)));
+            return bounds;
+        }
+        void AllowPartialSeparation(Collider collider)
+        {
+            int slot=0;
+            uint bit;
+            if(separationBits.TryGetValue(collider,out bit))
+            {while(slot<separationColliders.Length&&separationColliders[slot]!=collider)slot++;}
+            else
+            {while(slot<separationColliders.Length&&separationColliders[slot]!=null)slot++;bit=1u<<slot;}
+            if(slot==separationColliders.Length)return;
+            Bounds bounds=SeparationBounds(collider);bool any=false;
+            foreach(int index in selected)
+            {
+                var drop=droplets[index];if(!bounds.Contains(drop.position))continue;
+                drop.partialSeparationMask|=bit;drop.grounded=false;droplets[index]=drop;any=true;
+            }
+            if(any){separationColliders[slot]=collider;separationBounds[slot]=bounds;separationBits[collider]=bit;}
+        }
+        uint RemoveSeparationCollider(Collider collider)
+        {
+            if(collider==null||!separationBits.TryGetValue(collider,out uint bit))return 0;
+            separationBits.Remove(collider);
+            for(int i=0;i<separationColliders.Length;i++)if(separationColliders[i]==collider){separationColliders[i]=null;break;}
+            return bit;
+        }
+        uint UpdatedSeparationMask(Vector3 point,uint mask)
+        {
+            for(int i=0;i<separationColliders.Length&&mask!=0;i++)
+            {
+                uint bit=1u<<i;if((mask&bit)==0)continue;
+                var collider=separationColliders[i];
+                if(collider==null||!collider.enabled||!separationBounds[i].Contains(point))mask&=~bit;
+            }
+            return mask;
+        }
+        bool ValidForDrop(Collider collider,uint mask)=>Valid(collider)&&
+            (mask==0||!separationBits.TryGetValue(collider,out uint bit)||(mask&bit)==0);
         public bool Melt(FrozenWaterStructure structure) => RemoveStructure(structure, true);
         public bool Expire(FrozenWaterStructure structure) => RemoveStructure(structure, reclaimAutomaticallyExpiredIce);
         bool RemoveStructure(FrozenWaterStructure structure, bool reclaimWater)
         {
-            if (structure == null || structure.Owner != this || !frozen.Remove(structure)) return false;
+            if (structure == null || structure.Owner != this || !frozen.Contains(structure)) return false;
+            int remaining=reclaimWater?structure.RecoverableWaterCount:0;
+            if(remaining>Mathf.Max(0,dropletBudget-droplets.Count))
+            {FreezeMessage="Not enough active-water capacity to melt this structure";return false;}
+            frozen.Remove(structure);
+            uint removedSeparation=RemoveSeparationCollider(structure.Surface.Collision);
+            if(structure.IsProgressive)PartialStructureCount=Mathf.Max(0,PartialStructureCount-1);
             // Reclaimed positions are read before releasing the deformation cache below.
             int restoredShape = nextShapeId++;
-            int remaining=reclaimWater?structure.RecoverableWaterCount:0;
             for(int k=0;k<remaining;k++)
             {
                 // Spread remaining units across the original mass instead of returning only its head.
                 int index=Mathf.Min(structure.Snapshot.Count-1,Mathf.FloorToInt((k+.5f)*structure.Snapshot.Count/remaining));
-                var drop = structure.Snapshot[index]; drop.position = structure.Surface.MapMeltedPoint(drop.position+structure.Displacement); drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0; drop.looseAge = 0; drop.looseLifetime = GetLooseLifetime(drop.position);
+                var drop = structure.Snapshot[index]; drop.partialSeparationMask=0;drop.position = structure.Surface.MapMeltedPoint(drop.position+structure.Displacement); drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0; drop.looseAge = 0; drop.looseLifetime = GetLooseLifetime(drop.position);
                 droplets.Add(drop);
             }
             // Puddles that were sleeping on this structure must fall too.
             for (int i = 0; i < droplets.Count; i++)
-            { var drop = droplets[i]; drop.grounded = false; droplets[i] = drop; }
+            { var drop = droplets[i]; drop.partialSeparationMask&=~removedSeparation;drop.grounded = false; droplets[i] = drop; }
             structure.ReleaseResources();
             FreezeMessage = null; Dispose(structure.gameObject);
             if (display != null) display.Show(this);
@@ -274,6 +468,8 @@ namespace Aquarius.Prototype
             foreach (var structure in frozen)
                 if (structure != null) { structure.ReleaseResources(); Dispose(structure.gameObject); }
             frozen.Clear();
+            PartialStructureCount=0;
+            separationBits.Clear();System.Array.Clear(separationColliders,0,separationColliders.Length);
         }
         static void Dispose(Object obj) { if (Application.isPlaying) Destroy(obj); else DestroyImmediate(obj); }
         void OnDisable() { Release(); if (Projectiles != null) Projectiles.Clear(); }
@@ -296,6 +492,8 @@ namespace Aquarius.Prototype
         void SimulateFluidStep(float dt)
         {
             elapsed += dt;
+            if(droplets.Count>0&&separationBits.Count>0)
+                for(int i=0;i<separationColliders.Length;i++)if(separationColliders[i]!=null)separationBounds[i]=SeparationBounds(separationColliders[i]);
             if (IsHeld)
             {
                 // Smooth the actual sculpting guide, then let each droplet catch up through its spring/drag.
@@ -555,6 +753,7 @@ namespace Aquarius.Prototype
         }
         void MoveWithCollision(ref Droplet drop, float dt, bool held)
         {
+            drop.partialSeparationMask=UpdatedSeparationMask(drop.position,drop.partialSeparationMask);
             drop.grounded = false;
             float radius = dropletRadius * 0.6f;
             Vector3 delta = drop.velocity * dt;
@@ -566,7 +765,7 @@ namespace Aquarius.Prototype
                 int count = Physics.SphereCastNonAlloc(drop.position, radius, delta / length, hits, length + 0.003f, environmentMask, QueryTriggerInteraction.Ignore);
                 float nearest = length + 0.003f; int hit = -1;
                 for (int j = 0; j < count; j++)
-                    if (Valid(hits[j].collider) && hits[j].distance < nearest) { nearest = hits[j].distance; hit = j; }
+                    if (ValidForDrop(hits[j].collider,drop.partialSeparationMask) && hits[j].distance < nearest) { nearest = hits[j].distance; hit = j; }
                 if (hit < 0) { drop.position += delta; break; }
                 Vector3 normal = hits[hit].normal;
                 Vector3 travelled = delta / length * Mathf.Clamp(nearest - 0.003f, 0, length);
@@ -581,7 +780,7 @@ namespace Aquarius.Prototype
                 int count = Physics.RaycastNonAlloc(drop.position + Vector3.up * 0.06f, Vector3.down, hits, radius + 0.075f, environmentMask, QueryTriggerInteraction.Ignore);
                 float top = float.NegativeInfinity;
                 for (int j = 0; j < count; j++)
-                    if (Valid(hits[j].collider) && hits[j].normal.y > 0.45f) top = Mathf.Max(top, hits[j].point.y);
+                    if (ValidForDrop(hits[j].collider,drop.partialSeparationMask) && hits[j].normal.y > 0.45f) top = Mathf.Max(top, hits[j].point.y);
                 if (drop.position.y <= top + radius + 0.015f)
                 {
                     drop.position.y = top + radius + 0.002f; drop.grounded = true;

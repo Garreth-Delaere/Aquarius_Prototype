@@ -27,6 +27,8 @@ namespace Aquarius.Prototype
         Collider contactCollider;
         Vector3 contactPoint;
         float lowestContact;
+        public Collider LastContactCollider { get; private set; }
+        public Vector3 LastContactPoint { get; private set; }
         void Awake() { Initialize(); }
         public void Initialize() { if (initialized) return; initialized=true; Health=Mathf.Max(1,maximumHealth); }
         public void BeginStep(float previousVerticalVelocity)
@@ -71,6 +73,7 @@ namespace Aquarius.Prototype
             if (contactCollider!=null && safeWaterLandings!=null)
                 foreach(var water in safeWaterLandings)
                     if(water!=null && water.Protects(contactCollider,feet,minimumSafeWaterDepth)){LastLandingProtected=true;break;}
+            LastContactCollider=contactCollider;LastContactPoint=feet;
             if (!enableFallDamage || LastLandingProtected || LastImpactSpeed<=Mathf.Max(0,safeImpactSpeed)) return false;
             LastDamage=Mathf.Min(Health,Mathf.Max(1,Mathf.Round(maximumHealth*LastLandingSeverity)));
             Health=Mathf.Max(0,Health-LastDamage);DamageCount++;LastWasFatal=Health<=0;

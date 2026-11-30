@@ -88,7 +88,7 @@ namespace Aquarius.Prototype.Editor
                     Step(1f/60);controls.ProcessBendingInput(true,false,false,new Vector2(80,0),0,1f/60);water.SimulateStep(1f/60);
                     heldMax=Mathf.Max(heldMax,bob.CombinedOffset.magnitude);Need(water.IsHeld&&player.ResetVersion==version,"Falling interrupted water control");
                 }
-                Need(heldMax<.065f&&water.SelectedCount==160,"Held-water motion attenuation/quantity failed");water.ResetWater();
+                Need(heldMax<Mathf.Max(effects.maximumImpactOffset*effects.bendingImpactMultiplier,effects.shakeAmplitude*effects.bendingCameraMultiplier)+.03f&&water.SelectedCount==160,"Held-water motion attenuation/quantity failed");water.ResetWater();
                 // Actual frozen meshes in both anchored and hovering conditions.
                 foreach(bool anchored in new[]{true,false})
                 {

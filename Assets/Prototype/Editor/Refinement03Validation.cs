@@ -114,7 +114,7 @@ namespace Aquarius.Prototype.Editor
                         }
                         s.player.SimulateMovement(Vector2.zero, true, dt, false, false, true);
                         Need(s.player.JumpCount == jumps && s.player.BufferedJumpRemaining == 0, "Final Space leaked to jump");
-                        for (int i = 0; i < Mathf.CeilToInt(1 / dt); i++) s.Advance(dt);
+                        for (int i = 0; i < Mathf.CeilToInt(((s.powerSharing != null ? s.powerSharing.Duration : .7f) + .2f) / dt); i++) s.Advance(dt);
                         Need(s.SharedPurposeEstablished && s.PowersShared && s.CompanionActivated && !s.ControlsLocked &&
                             s.ObjectiveText == "Help the water spirit reach the Spirit Fountain.", "Response progression differed");
                         s.player.ResetPlayer(); s.Advance(dt);

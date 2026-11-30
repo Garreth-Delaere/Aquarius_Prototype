@@ -20,7 +20,7 @@ Preserve unrelated work. Do not commit or push.
 
 The following queue records all requested changes. Record it in the existing project development documentation so that pending requirements are not lost between iterations.
 
-**Current status: Task 01 approved; Task 02 approved subject to placement correction; Task 03 and that correction implemented, awaiting human playtest approval. Tasks 04–08 remain pending.**
+**Current status: Task 01 approved; Tasks 02–03 approved, including corrected placement. Task 04 and its W/S/facing corrections are implemented, awaiting human playtest approval. Tasks 05–08 remain pending.**
 
 ---
 
@@ -74,7 +74,7 @@ Do not add unnecessary conversational filler.
 
 ## Task 03 — Dialogue choice menu and spirit introduction
 
-Status: Implemented; awaiting human playtest approval.
+Status: Human playtest approved.
 
 Replace the current "Your response:" text window with a proper dialogue selection menu.
 
@@ -111,7 +111,7 @@ Requirements:
 
 ## Task 04 — Cinematic power transfer
 
-Status: Pending.
+Status: Implemented; awaiting human playtest approval.
 
 The spirit grants the player a portion of his power to help them reach the fountain.
 
@@ -259,7 +259,7 @@ This is a placeholder introduction. The future three-component gourd acquisition
 
 ## Current authorization
 
-Task 03 and the Task 02 beside-puddle placement correction only were authorized for this iteration. Stop for human playtest approval; do not begin Task 04.
+Task 04 and the W/S selection / conversation-facing corrections only are authorized. Stop for human playtest approval; do not begin Task 05.
 
 For the completion report, provide:
 
@@ -305,3 +305,26 @@ Validation: targeted checks passed at30/60/144 simulated Hz for lower-shelf pick
 [Choice1](../../Builds/Refinement03/choice-1.png) · [Choice2](../../Builds/Refinement03/choice-2.png) · [Introduction](../../Builds/Refinement03/introduction.png) · [Targeted validation](../../Builds/Refinement03/validation.txt) · [Preservation audit](../../Builds/Refinement03/preservation-audit.json)
 
 Modified implementation: CavernRescueOnboarding.cs; AdventureDialoguePresentation.cs; existing NarrativeStageBValidation.cs and StageCPresentationValidation.cs expectations; new focused Refinement03Validation.cs (Editor menu Aquarius > Refinement03 > Validate Placement and Choices; save first). Development queue/index updated. No commit/push. Stop for approval before Task04.
+
+
+## Task 04 implementation record
+
+Task03 human approved. W/S joins arrows and scroll for response navigation; LMB/Space confirmation remains. Native input uses key-down edges, so holding W/S does not skip options repeatedly. Existing movement/jump locks prevent navigation keys from moving the player. Menu help now includes W/S.
+
+The spirit's face is its negative Z axis. During conversations and transfer, it smoothly turns toward the camera's horizontal position (exponential response5/s), rather than resetting to world yaw each frame. The companion script and its normal travel/attention behaviour are unchanged.
+
+Power transfer: existing three motes gather/orbit around the spirit, flow toward the player, trigger acquisition at78% of a4s sequence (3.12s), then shrink/dissipate until4s. A pooled emitter reuses the existing mote material/mesh, with48 maximum live particles and24 emissions/s; particles shrink over their0.55s lifetime. One shadowless3m point light follows the energy. Quiet harmonic buildup, a soft acquisition chord and a low-opacity cyan pulse coincide with the event. No camera displacement/FOV change, post-processing dependency, colliders, gameplay water or simulation changes.
+
+Buildup and acquisition audio follow the existing cached AudioClip/AudioSource pattern. Two small synthesized placeholder clips are generated once on first use, reused across resets and disposed on destruction; optional authored audio overrides are exposed. The effect creates one pooled child containing one particle system, one light and two AudioSources, and reuses the three authored motes. No per-particle GameObjects or new meshes/materials. There are no added physics queries.
+
+Waterbending/normal movement resume at the acquisition beat; the last0.88s fade is nonblocking. The companion starts its existing guidance when the effect finishes. Both responses and Enter skipping use the same event; skip does not bypass acquisition. Begin is guarded against repeated triggers; reset clears state/particles/audio/light/motes and reuses resources. Unfocused transfer time pauses. Sandbox has no narrative component or gate. A missing/disabled effect retains the existing short fallback so progression can complete.
+
+Settings: **Player > Spirit Power Sharing** — Duration4s; Acquisition Fraction0.78; Gathering Radius0.45m; Arc Height0.3m; Mote Size0.55 (multiplier of authored scale); HDR Energy Color; Particles Per Second24 (cap36/s; system cap48); Light Intensity1.1; Screen Glow0.09; Buildup Volume0.14; Acquisition Volume0.3; optional Buildup Clip / Acquisition Clip. Changes to clips are best compared after restarting Play mode. **Subtitle Font Size** still controls the menu. No camera-shake setting was added. Story facing response is currently a small fixed5/s smoothing factor in CavernRescueOnboarding.cs, matching the companion's existing response.
+
+Modified runtime: SpiritPowerSharing.cs, CavernRescueOnboarding.cs, AdventureDialoguePresentation.cs (W/S help). Valley01 changes only the existing Spirit Power Sharing Duration0.7→4; all geometry/transforms remain unchanged. Existing StageB/StageC/StageD/Task03 validation waits now use authored duration instead of assuming0.7s; new focused Refinement04Validation.cs checks transfer/corrections. Development queue/index updated. Validation passed at30/60/144 simulated Hz for both choices and Enter skipping: smooth facing, navigation/movement protection, acquisition timing, no early water access, focus pause, one trigger/unlock, control restoration, dissipation, companion continuation, reset and pooled-resource reuse. Task03 placement/menu/introduction/Space/Enter and opening regressions passed; sandbox has no narrative gate. Native play-mode injected device events verified S=down and W=up. Editor-only synthetic keyboard events did not exercise the play-mode state buffer; that check was moved to native play mode rather than treated as a runtime failure.
+
+[5.2-second in-engine recording with audio](../../Builds/Refinement04/power-transfer.mp4) · [Validation](../../Builds/Refinement04/validation.txt) · [Recording details](../../Builds/Refinement04/recording.txt) · [Native keyboard](../../Builds/Refinement04/native-keyboard.txt) · [Preservation audit](../../Builds/Refinement04/preservation-audit.json)
+
+The recording is scripted/arranged in-engine at30Hz,960×540, with actual Unity mixed stereo audio; it is not a human walkthrough. It observed25 live particles at peak against the48 cap, one acquisition and no active effect at the end. Captures were visually reviewed; the initial motes were reduced to preserve visibility of the spirit. No built-player FPS measurement or human judgment of sound/feel is claimed. Please test W/S with held keys, turn/move viewpoint during conversations, try both choices and Enter, and reset during buildup/acquisition/fade. Adjust volumes/timing/size in the Inspector before approving.
+
+Final delivered runtime/editor scripts and saved scene match the isolated validated copies. Only one existing scene value changed (Duration); no chamber records were reformatted or replaced. No commit/push; stop for approval before Task05.

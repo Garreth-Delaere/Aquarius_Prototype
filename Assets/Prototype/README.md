@@ -1,3 +1,7 @@
+## Incremental Refinement Queue01 - Task04 (awaiting human playtest)
+
+Task03 approved. W/S response selection, smooth spirit facing and a four-second mystical power transfer with acquisition near3.1s. Water/ice/layout and companion travel preserved. [Queue, tuning and validation](INCREMENTAL_REFINEMENT_QUEUE_01.md). Task05 remains pending; no commit/push. Older statuses are historical.
+
 ## Incremental Refinement Queue01 - Task03 (awaiting human playtest)
 
 Task02 approved with beside-pool interaction correction. Forgiving bounded G placement, two highlighted responses (scroll select, LMB/Space confirm), concise spirit introduction and preserved transfer. [Queue, settings and validation](INCREMENTAL_REFINEMENT_QUEUE_01.md). No Task04 or scene/layout changes. No commit/push. Older statuses are historical.

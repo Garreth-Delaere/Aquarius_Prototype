@@ -89,7 +89,7 @@ namespace Aquarius.Prototype
                 GUI.Label(new Rect(row.x+30,row.y+10,textWidth,rowHeight-20),choiceContents[i],choiceStyle);
                 y+=rowHeight+gap;
             }
-            DrawControls(requestedFont,"[SCROLL] Select\n[LMB / SPACE] Confirm");
+            DrawControls(requestedFont,"[SCROLL / W/S] Select\n[LMB / SPACE] Confirm");
         }
         public void DrawControls(int requestedFont=24,string continueLabel=null)
         {

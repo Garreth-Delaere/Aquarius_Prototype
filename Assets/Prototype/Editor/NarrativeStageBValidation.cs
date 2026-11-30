@@ -22,7 +22,7 @@ namespace Aquarius.Prototype.Editor
      story.ProcessDialogueInput(false);story.ProcessDialogueInput(true);for(int i=0;i<10;i++)story.ProcessDialogueInput(true);
      if(line<purposeBeats-1)Need(story.ConversationLineIndex==line+1,"Held Space skipped conversation beats");
     }
-    for(int power=0;power<Mathf.CeilToInt(.9f/dt);power++)story.Advance(dt);
+    for(int power=0;power<Mathf.CeilToInt(((story.powerSharing!=null?story.powerSharing.Duration:.7f)+.2f)/dt);power++)story.Advance(dt);
     Need(story.PlayerOfferedHelp&&story.SharedPurposeEstablished&&story.ObjectiveText.Contains("Spirit Fountain")&&story.companion.IsActive&&!story.ControlsLocked,"Shared purpose completion events");Need(!story.look.ExternalInputBlocked,"Conversation left look locked");
     int queries=story.companion.CollisionQueries;for(int i=0;i<Mathf.CeilToInt(1/dt);i++)story.Advance(dt);Need(story.companion.CollisionQueries-queries<20,"Companion query budget exceeded");
     Place(new Vector3(3600,0,3600),new Vector3(3600,1,3601));for(int i=0;i<Mathf.CeilToInt(.5f/dt);i++)story.Advance(dt);Need(story.companion.RecoveryCount>0&&Vector3.Distance(story.spirit.position,motor.transform.position)<4,"Separated companion not recovered");
@@ -32,7 +32,7 @@ namespace Aquarius.Prototype.Editor
     Need(story.spirit.GetComponentsInChildren<Collider>().Length==0&&story.spirit.GetComponentsInChildren<Rigidbody>().Length==0,"Companion blocks movement or targeting");
     Need(story.fountainGoal!=null&&story.fountainGoal.position.y>16&&story.fountainGoal.position.y<17.5f,"Fountain not assigned to inspected second-highest individual structure");
     Need(story.bending.portableWater.StoredQuantity==reserve,"Narrative modified portable reserve");motor.ResetPlayer();story.Advance(dt);Need(!story.SharedPurposeEstablished&&!story.OrdinaryWaterIntroduced&&!story.companion.IsActive&&!story.ControlsLocked,"R failed to reset Stage B");
-    Rescue();Need(story.SkipCurrentConversation()&&story.SharedPurposeEstablished,"Post-rescue Enter skip missing completion events");for(int power=0;power<Mathf.CeilToInt(.9f/dt);power++)story.Advance(dt);Need(story.PowersShared&&story.companion.IsActive,"Skipped transfer did not complete");
+    Rescue();Need(story.SkipCurrentConversation()&&story.SharedPurposeEstablished,"Post-rescue Enter skip missing completion events");for(int power=0;power<Mathf.CeilToInt(((story.powerSharing!=null?story.powerSharing.Duration:.7f)+.2f)/dt);power++)story.Advance(dt);Need(story.PowersShared&&story.companion.IsActive,"Skipped transfer did not complete");
     motor.ResetPlayer();story.Advance(dt);Need(story.bending.portableWater.StoredQuantity==reserve,"Reset refilled or spent reserve");
     report.AppendLine($"PASS {1/dt:F0}Hz: real G rescue triggers authored silent-protagonist beats; held Space guards, shared objective/help/guide events, separation recovery/query cap; ordinary-water arrival/Enter skip/follow, no repeats, reset and reserve/source compatibility. Poses arranged; human readability remains unverified.");
    }

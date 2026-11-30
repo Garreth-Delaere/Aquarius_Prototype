@@ -18,7 +18,7 @@ namespace Aquarius.Prototype.Editor
    Place(motor,input.view,story.pondRestPoint.position+new Vector3(.8f,-.27f,.4f),story.pondRestPoint.position,dt);story.Advance(dt);Need(story.TryInteract(),"Actual pond placement failed");
    for(int i=0;i<Mathf.CeilToInt((story.rejuvenationDuration+.1f)/dt);i++)story.Advance(dt);
    Need(story.SkipCurrentConversation()&&story.SharedPurposeEstablished,"Shared purpose skip");
-   for(int power=0;power<Mathf.CeilToInt(.9f/dt);power++)story.Advance(dt);
+   for(int power=0;power<Mathf.CeilToInt(((story.powerSharing!=null?story.powerSharing.Duration:.7f)+.2f)/dt);power++)story.Advance(dt);
    var frame=story.tutorial.tutorialSpace;Place(motor,input.view,frame.TransformPoint(new Vector3(3.4f,.08f,-.8f)),frame.TransformPoint(new Vector3(3.4f,.035f,1.1f)),dt);story.Advance(dt);
    Need(story.SkipCurrentConversation()&&story.OrdinaryWaterIntroduced,"Ordinary introduction skip");
   }

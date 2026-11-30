@@ -88,7 +88,7 @@ namespace Aquarius.Prototype
         public bool AwakeningCompleted { get; private set; }
         public bool SpiritDiscovered { get; private set; }
         public bool SpiritPartiallyRejuvenated=>Phase==RescuePhase.Rescued;
-        public bool ControlsLocked=>initialized&&isActiveAndEnabled&&(Phase==RescuePhase.Awakening||CurrentConversation!=Conversation.None);
+        public bool ControlsLocked=>initialized&&isActiveAndEnabled&&(Phase==RescuePhase.Awakening||CurrentConversation!=Conversation.None||(sharingPending&&!PowersShared));
         public int OpeningLineIndex { get; private set; }
         public bool AwaitingOpeningAcknowledgement=>ControlsLocked&&Phase==RescuePhase.Awakening&&OpeningLineIndex<5;
         public int ScheduledCryCount { get; private set; }
@@ -137,8 +137,7 @@ namespace Aquarius.Prototype
             bool focused=Application.isFocused;
             bool spaceHeld=Keyboard.current!=null&&Keyboard.current.spaceKey.isPressed;
             ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,focused);
-            int direction=Keyboard.current==null?0:
-                (Keyboard.current.downArrowKey.wasPressedThisFrame?1:0)-(Keyboard.current.upArrowKey.wasPressedThisFrame?1:0);
+            int direction=ReadChoiceDirection(Keyboard.current);
             bool confirmed=ProcessChoiceInput(Mouse.current!=null?Mouse.current.scroll.ReadValue().y:0,
                 Mouse.current!=null&&Mouse.current.leftButton.isPressed,direction,
                 focused&&Cursor.lockState==CursorLockMode.Locked);
@@ -146,6 +145,12 @@ namespace Aquarius.Prototype
             else ProcessDialogueInput(spaceHeld,focused);
             Advance(Time.unscaledDeltaTime,focused);
             if(focused&&Cursor.lockState==CursorLockMode.Locked&&Keyboard.current!=null&&interactionKey!=Key.None&&Keyboard.current[interactionKey].wasPressedThisFrame)TryInteract();
+        }
+        static int ReadChoiceDirection(Keyboard keyboard)
+        {
+            if(keyboard==null)return 0;
+            return ((keyboard.downArrowKey.wasPressedThisFrame||keyboard.sKey.wasPressedThisFrame)?1:0)-
+                ((keyboard.upArrowKey.wasPressedThisFrame||keyboard.wKey.wasPressedThisFrame)?1:0);
         }
         // Same state path as Update; editor/native verification can supply deterministic time.
         public void Advance(float dt,bool focused=true)
@@ -195,13 +200,24 @@ namespace Aquarius.Prototype
             if(focused&&stageBEnabled&&Phase==RescuePhase.Rescued&&SharedPurposeEstablished&&!OrdinaryWaterIntroduced&&CurrentConversation==Conversation.None&&
                ordinaryWaterArea.Contains(local)&&!bending.water.IsHeld&&!bending.IsFreezingInputHeld&&body.isGrounded&&!player.IsClimbing)
             {OrdinaryWaterArrived=true;BeginConversation(Conversation.OrdinaryWater);}
+            if(sharingPending&&powerSharing!=null)powerSharing.SetPaused(!focused);
             if(sharingPending&&focused)
             {
-                sharingClock+=dt;if(powerSharing!=null)powerSharing.Advance(dt,spirit.position,bending.view.transform.TransformPoint(new Vector3(.15f,-.15f,.35f)));
-                if(sharingClock>=(powerSharing!=null?powerSharing.duration:.7f)){sharingPending=false;PowersShared=true;if(companion!=null)companion.BeginGuidance();}
+                sharingClock+=dt;
+                bool hasEffect=powerSharing!=null&&powerSharing.isActiveAndEnabled;
+                if(hasEffect)powerSharing.Advance(dt,spirit.position,bending.view.transform.TransformPoint(new Vector3(.1f,-.12f,.65f)));
+                if(!PowersShared&&(hasEffect?powerSharing.AcquisitionReached:sharingClock>=.7f))PowersShared=true;
+                if(sharingClock>=(hasEffect?powerSharing.Duration:.7f))
+                {sharingPending=false;PowersShared=true;if(companion!=null)companion.BeginGuidance();}
             }
             AnimateSpirit(dt);
             if(companion!=null&&companion.IsActive)companion.Advance(dt,!focused||CurrentConversation!=Conversation.None);
+            if(focused&&(CurrentConversation!=Conversation.None||sharingPending))
+            {
+                Vector3 toward=bending.view.transform.position-spirit.position;toward.y=0;
+                if(toward.sqrMagnitude>.001f)spirit.rotation=Quaternion.Slerp(spirit.rotation,
+                    Quaternion.LookRotation(-toward),1-Mathf.Exp(-5*dt));
+            }
             ApplyPresentation();UpdatePrompt();
         }
         // A held key cannot acknowledge more than one line. A key already held on scene
@@ -273,8 +289,8 @@ namespace Aquarius.Prototype
             if(completed==Conversation.SharedPurpose)
             {
                 PlayerOfferedHelp=SharedPurposeEstablished=true;
-                sharingPending=true;sharingClock=0;if(powerSharing!=null)powerSharing.Begin();
-                voice.transform.position=spirit.position;if(recoverySound!=null)voice.PlayOneShot(recoverySound,.25f);
+                sharingPending=true;sharingClock=0;if(powerSharing!=null&&powerSharing.isActiveAndEnabled)powerSharing.Begin();
+                voice.transform.position=spirit.position;
             }
             else if(completed==Conversation.OrdinaryWater)
             {
@@ -400,7 +416,7 @@ namespace Aquarius.Prototype
                 SetSpiritAppearance(Mathf.Clamp01(recoveryClock/Mathf.Max(.2f,rejuvenationDuration)));
             }
             else if(Phase==RescuePhase.Rescued)
-            {if(companion!=null&&companion.IsActive&&companion.isActiveAndEnabled)return;spirit.position=pondRestPoint.position+Vector3.up*(.035f+Mathf.Sin(worldClock*3)*.045f);spirit.rotation=Quaternion.Euler(0,Mathf.Sin(worldClock)*12,0);}
+            {if(companion!=null&&companion.IsActive&&companion.isActiveAndEnabled)return;spirit.position=pondRestPoint.position+Vector3.up*(.035f+Mathf.Sin(worldClock*3)*.045f);if(CurrentConversation==Conversation.None&&!sharingPending)spirit.rotation=Quaternion.Euler(0,Mathf.Sin(worldClock)*12,0);}
             else
             {spirit.position=spiritHome.position+Vector3.up*(Mathf.Sin(worldClock*2)*Mathf.Sin(worldClock*.7f)*.008f);spirit.rotation=homeRotation*Quaternion.Euler(0,0,Mathf.Sin(worldClock*1.3f)*1.5f);}
         }

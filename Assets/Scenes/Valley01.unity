@@ -28895,7 +28895,7 @@ MonoBehaviour:
   - {fileID: 1300447566}
   - {fileID: 1825466742}
   - {fileID: 75160271}
-  duration: 0.7
+  duration: 4
   arcHeight: 0.3
 --- !u!114 &955310026
 MonoBehaviour:

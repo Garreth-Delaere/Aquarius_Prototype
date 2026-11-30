@@ -199,3 +199,6 @@ Task02 authorized refinement: reuse rescue chamber geometry, lower the weakened 
 
 
 Task03: Task02 human approved with placement correction. Capsule-based bounded reach allows beside-pool G placement; highlighted two-response menu uses scroll + LMB/Space; both responses lead to the same spirit introduction and original power sharing. Task04 cinematic remains pending. Awaiting human playtest approval. See INCREMENTAL_REFINEMENT_QUEUE_01.md.
+
+
+Task04 authorized after Task03 approval: W/S choices and conversation-facing correction, four-second pooled mystical power transfer; acquisition/unlock at78%, then nonblocking fade. No Task05 guidance work begun. Awaiting playtest; settings/evidence in INCREMENTAL_REFINEMENT_QUEUE_01.md.

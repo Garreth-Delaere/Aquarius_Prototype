@@ -49,10 +49,10 @@ namespace Aquarius.Prototype.Editor
     ice.AdvanceLifetime(ice.StableDuration+ice.MeltingDuration*.15f);lesson.Evaluate(dt);int recoverable=ice.RecoverableWaterCount,loose=water.Droplets.Count;
     input.view.transform.LookAt(ice.Surface.Collision.bounds.center);input.ProcessGameplayInput(false,false,true,Vector2.zero,0,dt,false);lesson.Evaluate(dt);
     Need(lesson.ManuallyMelted&&water.Droplets.Count==loose+recoverable&&!lesson.Reclaimed,"Manual F/recoverable accounting failed");
-    var recovered=water.Droplets[water.Droplets.Count-1].position;input.view.transform.LookAt(recovered);input.ProcessGameplayInput(true,true,false,Vector2.zero,0,dt,false);water.SimulateStep(dt);lesson.Evaluate(dt);
-    Need(lesson.Reclaimed,"RMB did not reclaim manually melted water");
     for(int i=0;i<Mathf.CeilToInt((lesson.temporaryExplanationTime+.2f)/dt);i++)lesson.Evaluate(dt);
-    Need(lesson.Completed&&lesson.TemporaryIceIntroduced&&!story.ControlsLocked,"Education completion/temporary explanation");Need(input.portableWater.StoredQuantity==reserve,"Lessons spent portable reserve");
+    Need(lesson.Completed&&!lesson.Reclaimed&&lesson.TemporaryIceIntroduced&&!story.ControlsLocked,"Completion still requires reacquisition");Need(input.portableWater.StoredQuantity==reserve,"Lessons spent portable reserve");
+    var recovered=water.Droplets[water.Droplets.Count-1].position;input.view.transform.LookAt(recovered);input.ProcessGameplayInput(true,true,false,Vector2.zero,0,dt,false);water.SimulateStep(dt);lesson.Evaluate(dt);
+    Need(lesson.Reclaimed&&lesson.Completed,"Optional reacquisition regressed");
     motor.ResetPlayer();story.Advance(dt);lesson.Evaluate(dt);Need(!lesson.Completed&&!lesson.Acquired&&!lesson.WaterbendingAvailable,"Reset did not restore narrative/lesson gates");
   }
   [MenuItem("Aquarius/Narrative Stage C/Validate Waterbending Education")]

@@ -181,3 +181,11 @@ Stage B approved. Added silent post-opening protagonist presentation and clean d
 ## Narrative Stage D — awaiting human playtest approval
 Stages A–C approved. Added a four-beat post-rescue conversation with silent acceptance, brief power sharing, elevated winding parkour with forgiving recovery, two horizontal water crossings and an ice-foothold ascent to the existing valley reveal. No movement/ice-physics redesign. Human test: freehand feasibility, meaningful sprint catch, route/retry readability, quiet hints and reveal motivation. Scripted constructed ice fixtures are not evidence of novice mastery. See NARRATIVE_STAGE_D.md.
 Next high-priority banked technical work remains continuous ice geometry: reduce unwanted fragmentation; appropriate connection distance; actual deck inclination and banked surfaces; continuous collision; later deliberate surfing. Do not begin until Stage D playtesting is approved. Ordinary ice traction stays. Fountain artwork/final site, full healing, gourd quest and ending remain separate.
+
+
+## Narrative Onboarding03 — awaiting human approval
+Stage D approved. Reduced dialogue/duplicate teaching, removed required reclaim, moved the persistent quest upper-left, enclosed nine slopes and replaced the rectangular exit. Compared actual first-person A/B compositions and native leap sequences. A framed panorama selected; B retained inactive. Landing shelf raised2m with descending walk-out; sources preserved. Provisional fountain is on Short Split Spire (second-highest individual structure), superseding earlier highest-crown references. Human discovery, composition, leap feel/audio and FPS remain unverified. See NARRATIVE_ONBOARDING_03.md and Builds/Onboarding03.
+Do not start continuous ice geometry/surfing or additional progression before approval. Fountain final artwork/rejuvenation and gourd quest remain separate.
+
+
+Ice Construction01: continuous progressive joins and path-driven inclination implemented; awaiting human playtest. Surfing/slippery physics remain banked. See ICE_CONSTRUCTION_01.md for tuning and measured limits.

@@ -19,8 +19,8 @@ namespace Aquarius.Prototype
         [Min(.05f)] public float depthChangeRequired=.5f;
         [Min(.05f)] public float iceSupportTime=.2f;
         [Header("Quiet non-blocking guidance")]
-        [Min(1)] public float spokenHintDuration=8;
-        [Min(5)] public float reminderInterval=24;
+        [HideInInspector] public float spokenHintDuration=8; // Legacy serialized tuning; duplicate spoken instructions removed.
+        [HideInInspector] public float reminderInterval=24;
         [Min(1)] public float temporaryExplanationTime=4.5f;
         [Range(18,32)] public int fontSize=24;
         public bool showHints=true;
@@ -41,8 +41,8 @@ namespace Aquarius.Prototype
         float heldTime,supportTime,effectiveDepth,previousDistance,lessonAge,temporaryAge;
         Vector3 firstWater,firstPlayer;
         Quaternion firstLook;
-        bool initialized,hadHeld,hasWaterOrigin,observedNaturalMelt,meaningfulSculpt;
-        string lastFeedback,lastSpeech,lastAction;float feedbackAge;
+        bool initialized,hadHeld,hasWaterOrigin,meaningfulSculpt;
+        string lastFeedback;float feedbackAge;
         readonly AdventureDialoguePresentation presentation=new AdventureDialoguePresentation();
         public bool Initialize()
         {
@@ -58,7 +58,7 @@ namespace Aquarius.Prototype
             resetVersion=player.ResetVersion;acquisitionStart=bending.AcquisitionCount;freezeStart=bending.FreezeCount;meltStart=bending.MeltCount;
             scrollObserved=bending.ScrollCount;reclaimStart=bending.water.ReclaimedAcquisitionCount;recoveredStart=bending.water.ManualMeltRecoveredTotal;
             Acquired=Sculpted=DistanceAdjusted=Constructed=Supported=ManuallyMelted=Reclaimed=TemporaryIceIntroduced=Completed=false;
-            heldTime=supportTime=effectiveDepth=lessonAge=temporaryAge=0;hadHeld=hasWaterOrigin=observedNaturalMelt=meaningfulSculpt=false;CurrentLesson=Lesson.Draw;CurrentHint=null;lastSpeech=lastAction=null;lastFeedback=null;feedbackAge=0;
+            heldTime=supportTime=effectiveDepth=lessonAge=temporaryAge=0;hadHeld=hasWaterOrigin=meaningfulSculpt=false;CurrentLesson=Lesson.Draw;CurrentHint=null;lastFeedback=null;feedbackAge=0;
             if(companion!=null)companion.ClearFocus();
         }
         public void Evaluate(float dt)
@@ -91,8 +91,7 @@ namespace Aquarius.Prototype
             if(player.GroundIce!=null&&player.GroundIce.Owner==water&&player.GroundIce.IsSolid&&!player.IsClimbing)
             {supportTime+=dt;if(supportTime>=iceSupportTime)Supported=true;}else supportTime=0;
             ManuallyMelted|=bending.MeltCount>meltStart&&water.ManualMeltRecoveredTotal>recoveredStart;
-            foreach(var ice in water.FrozenStructures)if(ice!=null&&ice.UsesGradualMelting&&ice.MeltProgress>.01f)observedNaturalMelt=true;
-            Lesson next=!Acquired?Lesson.Draw:!Sculpted?Lesson.Sculpt:!DistanceAdjusted?Lesson.Distance:!Constructed?Lesson.Freeze:!Supported?Lesson.StandOnIce:!ManuallyMelted?Lesson.Melt:!Reclaimed?Lesson.Reclaim:Lesson.TemporaryIce;
+            Lesson next=!Acquired?Lesson.Draw:!Sculpted?Lesson.Sculpt:!DistanceAdjusted?Lesson.Distance:!Constructed?Lesson.Freeze:!Supported?Lesson.StandOnIce:!ManuallyMelted?Lesson.Melt:Lesson.TemporaryIce;
             if(next==Lesson.TemporaryIce)
             {
                 TemporaryIceIntroduced=true;temporaryAge+=dt;
@@ -104,41 +103,21 @@ namespace Aquarius.Prototype
                 if(companion!=null)companion.FocusOn(next==Lesson.Draw?sourceAttention:next==Lesson.FreePractice?continuationAttention:practiceAttention);
             }
             else if(CurrentLesson==Lesson.Draw&&companion!=null)companion.FocusOn(sourceAttention);
-            if(Completed&&lessonAge>=8){CurrentHint=null;return;}
             string action=ActionText();
-            bool speak=lessonAge<spokenHintDuration||(lessonAge%reminderInterval)<4;
-            string speech=speak?SpiritText():null;
-            if(CurrentHint==null||speech!=lastSpeech||action!=lastAction)
-            {lastSpeech=speech;lastAction=action;CurrentHint=(speak?"Water Spirit: "+speech+"\n\n":"")+action;}
+            if(action!=CurrentHint)CurrentHint=action;
         }
         string ActionText()
         {
             switch(CurrentLesson)
             {
-                case Lesson.Draw:return bending.water.BudgetFull&&!bending.water.IsHeld?"Pick up loose water with RMB, or reclaim an earlier ice structure.":"Hold RMB towards ordinary water to draw and guide it.";
-                case Lesson.Sculpt:return bending.water.IsHeld?"Guide with mouse and movement. Try slow turns and quicker gestures.":"Hold RMB to gather water again, then guide it around you.";
-                case Lesson.Distance:return "While guiding water, scroll to bring it closer or push it farther away.";
-                case Lesson.Freeze:return "Hold LMB: freeze from tail to tip. Release to pause; guide the remaining liquid.";
-                case Lesson.StandOnIce:return bending.water.FrozenCount==0?"That ice has melted. Draw and freeze another low shape on clear ground.":"Step or jump onto your ice. A low shape on the clear ground is enough.";
-                case Lesson.Melt:return bending.water.FrozenCount==0?"Make another small ice shape, then aim at its blue outline and press F.":"Step onto safe ground, aim at outlined ice and press F to melt it.";
-                case Lesson.Reclaim:return "Hold RMB towards the loose melted water to gather it again. If it returned to a basin, try melting a shape on clear ground.";
-                case Lesson.TemporaryIce:return "Your ice gradually melts. Keep moving, or reclaim and reshape your path.";
-                default:return lessonAge<8?"Experiment freely. The cavern continues beyond the practice area.":null;
-            }
-        }
-        string SpiritText()
-        {
-            switch(CurrentLesson)
-            {
-                case Lesson.Draw:return "Draw the water towards you.";
-                case Lesson.Sculpt:return "Let the water follow your movements.";
-                case Lesson.Distance:return "Bring it closer, or push it away.";
-                case Lesson.Freeze:return "Make that shape stay. Try freezing it.";
-                case Lesson.StandOnIce:return "Your ice can carry you.";
-                case Lesson.Melt:return "Return it to water when you need it.";
-                case Lesson.Reclaim:return "Gather it, and shape it again.";
-                case Lesson.TemporaryIce:return observedNaturalMelt?"See how the ice changes? It won't last forever. Keep moving, or reshape your path.":"Remember, your ice won't last forever. Keep moving, or reshape your path when necessary.";
-                default:return "You've discovered what water can do. Find your own way forward.";
+                case Lesson.Draw:return bending.water.BudgetFull&&!bending.water.IsHeld?"Water limit reached. Aim at ice and press F.":"Hold RMB over water to draw and guide it.";
+                case Lesson.Sculpt:return bending.water.IsHeld?"Guide water with your mouse and movement.":"Hold RMB over water.";
+                case Lesson.Distance:return "Scroll to bring water closer or push it away.";
+                case Lesson.Freeze:return "Hold LMB to freeze tail to tip. Release to pause.";
+                case Lesson.StandOnIce:return bending.water.FrozenCount==0?"Draw and freeze another low shape.":"Step or jump onto your ice.";
+                case Lesson.Melt:return bending.water.FrozenCount==0?"Draw and freeze a small shape.":"Aim at ice and press F to melt it.";
+                case Lesson.TemporaryIce:return "Ice melts over time.";
+                default:return null;
             }
         }
         void OnGUI()

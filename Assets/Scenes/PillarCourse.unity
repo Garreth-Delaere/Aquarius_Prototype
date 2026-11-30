@@ -5168,7 +5168,7 @@ MonoBehaviour:
   dropletsPerSection: 5
   surfacePadding: 0.1
   thickness: 0.18
-  maximumConnectionGap: 0.8
+  maximumConnectionGap: 1.6
   smoothingPasses: 2
   edgeBevel: 0.15
   allowUnderfootFreezing: 1
@@ -5177,6 +5177,13 @@ MonoBehaviour:
   hoverAmplitude: 0.06
   hoverFrequency: 0.35
   anchorContactTolerance: 0.02
+  minimumRingSpacing: 0.2
+  maximumRingsPerRun: 256
+  joinBlendDistance: 0.65
+  orientToPath: 1
+  curveBankStrength: 18
+  maximumBankAngle: 20
+  bankSampleDistance: 0.65
 --- !u!1001 &81808473
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -23720,66 +23727,6 @@ MonoBehaviour:
   splashRadius: 0.55
   maximumActiveSplashes: 12
   splashOnAbsorbingSurfaces: 0
---- !u!1660057539 &9223372036854775807
-SceneRoots:
-  m_ObjectHideFlags: 0
-  m_Roots:
-  - {fileID: 2018726645}
-  - {fileID: 955309998}
-  - {fileID: 19624485}
-  - {fileID: 1601795582}
-  - {fileID: 1029608738}
-  - {fileID: 1984530279}
-  - {fileID: 1360431976}
-  - {fileID: 852359981}
-  - {fileID: 1261796160}
-  - {fileID: 1853626953}
-  - {fileID: 613646281}
-  - {fileID: 81808473}
-  - {fileID: 851238662}
-  - {fileID: 534590953}
-  - {fileID: 1306619249}
-  - {fileID: 1745248278}
-  - {fileID: 880000000003}
-  - {fileID: 880000000015}
-  - {fileID: 880000000027}
-  - {fileID: 880000000039}
-  - {fileID: 890000000001}
-  - {fileID: 890000000004}
-  - {fileID: 910000000003}
-  - {fileID: 890000000007}
-  - {fileID: 890000000010}
-  - {fileID: 890000000013}
-  - {fileID: 890000000016}
-  - {fileID: 890000000019}
-  - {fileID: 910000000039}
-  - {fileID: 890000000022}
-  - {fileID: 890000000025}
-  - {fileID: 890000000028}
-  - {fileID: 890000000031}
-  - {fileID: 890000000034}
-  - {fileID: 890000000037}
-  - {fileID: 890000000040}
-  - {fileID: 890000000043}
-  - {fileID: 890000000046}
-  - {fileID: 890000000049}
-  - {fileID: 910000000015}
-  - {fileID: 890000000052}
-  - {fileID: 890000000055}
-  - {fileID: 890000000058}
-  - {fileID: 890000000061}
-  - {fileID: 890000000064}
-  - {fileID: 890000000067}
-  - {fileID: 890000000070}
-  - {fileID: 910000000027}
-  - {fileID: 910000000051}
-  - {fileID: 910000000063}
-  - {fileID: 910000000075}
-  - {fileID: 910000000082}
-  - {fileID: 910000000089}
-  - {fileID: 1609040809}
-  - {fileID: 850473037}
-  - {fileID: 1433368917}
 --- !u!114 &955310001
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23889,3 +23836,63 @@ MonoBehaviour:
   shakeAmplitude: 0.45
   shakeFrequency: 11.5
   bendingImpactMultiplier: 0.7
+--- !u!1660057539 &9223372036854775807
+SceneRoots:
+  m_ObjectHideFlags: 0
+  m_Roots:
+  - {fileID: 2018726645}
+  - {fileID: 955309998}
+  - {fileID: 19624485}
+  - {fileID: 1601795582}
+  - {fileID: 1029608738}
+  - {fileID: 1984530279}
+  - {fileID: 1360431976}
+  - {fileID: 852359981}
+  - {fileID: 1261796160}
+  - {fileID: 1853626953}
+  - {fileID: 613646281}
+  - {fileID: 81808473}
+  - {fileID: 851238662}
+  - {fileID: 534590953}
+  - {fileID: 1306619249}
+  - {fileID: 1745248278}
+  - {fileID: 880000000003}
+  - {fileID: 880000000015}
+  - {fileID: 880000000027}
+  - {fileID: 880000000039}
+  - {fileID: 890000000001}
+  - {fileID: 890000000004}
+  - {fileID: 910000000003}
+  - {fileID: 890000000007}
+  - {fileID: 890000000010}
+  - {fileID: 890000000013}
+  - {fileID: 890000000016}
+  - {fileID: 890000000019}
+  - {fileID: 910000000039}
+  - {fileID: 890000000022}
+  - {fileID: 890000000025}
+  - {fileID: 890000000028}
+  - {fileID: 890000000031}
+  - {fileID: 890000000034}
+  - {fileID: 890000000037}
+  - {fileID: 890000000040}
+  - {fileID: 890000000043}
+  - {fileID: 890000000046}
+  - {fileID: 890000000049}
+  - {fileID: 910000000015}
+  - {fileID: 890000000052}
+  - {fileID: 890000000055}
+  - {fileID: 890000000058}
+  - {fileID: 890000000061}
+  - {fileID: 890000000064}
+  - {fileID: 890000000067}
+  - {fileID: 890000000070}
+  - {fileID: 910000000027}
+  - {fileID: 910000000051}
+  - {fileID: 910000000063}
+  - {fileID: 910000000075}
+  - {fileID: 910000000082}
+  - {fileID: 910000000089}
+  - {fileID: 1609040809}
+  - {fileID: 850473037}
+  - {fileID: 1433368917}

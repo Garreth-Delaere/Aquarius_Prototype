@@ -27,17 +27,15 @@ namespace Aquarius.Prototype
         public int ConversationLineCount=>CurrentConversation==Conversation.SharedPurpose?PurposeLines.Length:CurrentConversation==Conversation.OrdinaryWater?WaterLines.Length:0;
         public SpiritPowerSharing powerSharing;
         public bool PowersShared {get;private set;}
-        public bool AwaitingAcceptance=>CurrentConversation==Conversation.SharedPurpose&&ConversationLineIndex==2;
+        public bool AwaitingAcceptance=>CurrentConversation==Conversation.SharedPurpose&&ConversationLineIndex==1;
         bool sharingPending;float sharingClock;
         static readonly string[] PurposeLines={
-            "Water Spirit: Thank you... You've saved me.",
-            "Water Spirit: I need the Spirit Fountain to recover completely. Will you help me?",
+            "Water Spirit: The Spirit Fountain can restore me. Will you help?",
             "Your response: Yes, I'll help.",
-            "Water Spirit: Then let me share some of my powers. They'll help us reach the fountain."
+            "Water Spirit: Take a little of my power."
         };
         static readonly string[] WaterLines={
-            "Water Spirit: Spirit water restored me. Ordinary water can't heal, but we can shape it.",
-            "Water Spirit: Try drawing this water towards you."
+            "Water Spirit: This water won't heal me. You can guide it."
         };
         public FirstPersonMotor player;
         public StreamManipulator bending;
@@ -165,7 +163,7 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
                         recoveryClock+=dt;
                         if(!successSound&&recoveryClock>=.35f){successSound=true;voice.transform.position=pondRestPoint.position;if(recoverySound!=null)voice.PlayOneShot(recoverySound,.45f);}
                         if(recoveryClock>=Mathf.Max(.2f,rejuvenationDuration))
-                        {SetSpiritAppearance(1);Phase=RescuePhase.Rescued;RescueCount++;successClock=4;CurrentSubtitle="Water Spirit: You... you helped me.";subtitleClock=4;if(stageBEnabled)BeginConversation(Conversation.SharedPurpose);}
+                        {SetSpiritAppearance(1);Phase=RescuePhase.Rescued;RescueCount++;successClock=4;CurrentSubtitle="Water Spirit: Thank you.";subtitleClock=4;if(stageBEnabled)BeginConversation(Conversation.SharedPurpose);}
                     }
                     successClock=Mathf.Max(0,successClock-dt);
                 }
@@ -265,7 +263,7 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
                 case 0:return "Water Spirit: Heeeelp!";
                 case 1:return "Player: ...What? Did I just hear something? Or am I dreaming...?";
                 case 2:return "Player: Wait, where am I? How did I wo\u2014";
-                case 3:return "Water Spirit: Please! Heeeeeeeeeeeeeeeeeeeelp!";
+                case 3:return "Water Spirit: Please! Help!";
                 default:return "Player: Oh no! I have to see what's going on!";
             }
         }
@@ -372,7 +370,7 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
         {
             InteractionPrompt=null;
             if(CurrentConversation!=Conversation.None)return;
-            if(stageBEnabled&&SharedPurposeEstablished&&!OrdinaryWaterIntroduced)InteractionPrompt="Follow the spirit towards the ordinary water";
+            if(stageBEnabled&&SharedPurposeEstablished&&!OrdinaryWaterIntroduced)InteractionPrompt="Follow the spirit to the water.";
             if(Phase==RescuePhase.SeekingSpirit&&SpiritDiscovered)InteractionPrompt=CanPickUp?interactionKey+" - gently pick up the weakened creature":"Move closer to the weakened creature";
             if(Phase==RescuePhase.CarryingSpirit)InteractionPrompt=CanPlaceAtPond?interactionKey+" - place the creature in the glowing pool":"Carry the creature to the glowing pool";
             if(Phase==RescuePhase.Rejuvenating)InteractionPrompt="The creature is beginning to stir...";
@@ -393,8 +391,18 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
                 else if(!string.IsNullOrEmpty(InteractionPrompt))Panel(InteractionPrompt,.64f,promptStyle);
                 else if(showObjective&&Phase==RescuePhase.SeekingSpirit&&!SpiritDiscovered)Panel("Find whoever is calling for help",.08f,promptStyle);
             }
-            if(showObjective&&SharedPurposeEstablished&&!ControlsLocked)Panel(ObjectiveText,.10f,promptStyle);
+            if(showObjective&&SharedPurposeEstablished)DrawQuestObjective();
             GUI.color=old;GUI.depth=previousDepth;
+        }
+        GUIStyle questStyle;
+        readonly GUIContent questContent=new GUIContent();
+        [Range(14,22)]public int questFontSize=17;
+        public static Rect QuestRect(Vector2 screen,float height)=>new Rect(Mathf.Clamp(screen.x*.02f,12,28),Mathf.Clamp(screen.y*.025f,12,24),Mathf.Min(390,screen.x-24),height);
+        void DrawQuestObjective()
+        {
+            if(questStyle==null)questStyle=new GUIStyle(GUI.skin.label){wordWrap=true,alignment=TextAnchor.UpperLeft,normal={textColor=new Color(.87f,.91f,.94f)}};
+            questContent.text=ObjectiveText;questStyle.fontSize=questFontSize;var box=QuestRect(new Vector2(Screen.width,Screen.height),0);box.height=questStyle.CalcHeight(questContent,box.width-24)+20;
+            var color=GUI.color;GUI.color=new Color(.025f,.035f,.05f,.55f);GUI.DrawTexture(box,Texture2D.whiteTexture);GUI.color=color;GUI.Label(new Rect(box.x+12,box.y+10,box.width-24,box.height-20),questContent,questStyle);
         }
         void Panel(string text,float y,GUIStyle style)
         {float width=Mathf.Min(780,Screen.width-48),height=style.CalcHeight(new GUIContent(text),width);var box=new Rect((Screen.width-width)*.5f,Screen.height*y,width,height+16);GUI.Box(box,GUIContent.none);GUI.Label(new Rect(box.x+8,box.y+8,width-16,height),text,style);}

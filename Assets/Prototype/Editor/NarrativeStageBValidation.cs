@@ -18,7 +18,7 @@ namespace Aquarius.Prototype.Editor
     Rescue();Need(story.SpiritPartiallyRejuvenated&&story.CurrentConversation==CavernRescueOnboarding.Conversation.SharedPurpose&&story.ControlsLocked&&!story.SharedPurposeEstablished&&!story.companion.IsActive,"Post-rescue conversation did not wait");
     int purposeBeats=story.ConversationLineCount;for(int line=0;line<purposeBeats;line++)
     {
-     Need(story.ConversationLineIndex==line,"Conversation beat mismatch");if(story.powerSharing!=null&&line==2)Need(story.AwaitingAcceptance&&!story.PlayerOfferedHelp,"Silent acceptance was not explicit");if(story.powerSharing!=null&&line==3)Need(story.PlayerOfferedHelp&&!story.PowersShared,"Acceptance/power timing wrong");story.Advance(3);Need(story.ConversationLineIndex==line,"Important dialogue timed out");
+     Need(story.ConversationLineIndex==line,"Conversation beat mismatch");if(story.powerSharing!=null&&line==purposeBeats-2)Need(story.AwaitingAcceptance&&!story.PlayerOfferedHelp,"Silent acceptance was not explicit");if(story.powerSharing!=null&&line==purposeBeats-1)Need(story.PlayerOfferedHelp&&!story.PowersShared,"Acceptance/power timing wrong");story.Advance(3);Need(story.ConversationLineIndex==line,"Important dialogue timed out");
      story.ProcessDialogueInput(false);story.ProcessDialogueInput(true);for(int i=0;i<10;i++)story.ProcessDialogueInput(true);
      if(line<purposeBeats-1)Need(story.ConversationLineIndex==line+1,"Held Space skipped conversation beats");
     }
@@ -30,7 +30,7 @@ namespace Aquarius.Prototype.Editor
     story.ProcessSkipInput(false);story.ProcessSkipInput(true);Need(story.OrdinaryWaterIntroduced&&!story.ControlsLocked&&story.companion.IsActive&&!story.companion.IsGuiding,"Enter did not finish water introduction");
     story.Advance(4);Need(story.CurrentConversation==CavernRescueOnboarding.Conversation.None,"Completed dialogue repeated");
     Need(story.spirit.GetComponentsInChildren<Collider>().Length==0&&story.spirit.GetComponentsInChildren<Rigidbody>().Length==0,"Companion blocks movement or targeting");
-    Need(story.fountainGoal!=null&&story.fountainGoal.position.y>22,"Fountain not assigned to inspected highest crown");
+    Need(story.fountainGoal!=null&&story.fountainGoal.position.y>16&&story.fountainGoal.position.y<17.5f,"Fountain not assigned to inspected second-highest individual structure");
     Need(story.bending.portableWater.StoredQuantity==reserve,"Narrative modified portable reserve");motor.ResetPlayer();story.Advance(dt);Need(!story.SharedPurposeEstablished&&!story.OrdinaryWaterIntroduced&&!story.companion.IsActive&&!story.ControlsLocked,"R failed to reset Stage B");
     Rescue();Need(story.SkipCurrentConversation()&&story.SharedPurposeEstablished,"Post-rescue Enter skip missing completion events");for(int power=0;power<Mathf.CeilToInt(.9f/dt);power++)story.Advance(dt);Need(story.PowersShared&&story.companion.IsActive,"Skipped transfer did not complete");
     motor.ResetPlayer();story.Advance(dt);Need(story.bending.portableWater.StoredQuantity==reserve,"Reset refilled or spent reserve");

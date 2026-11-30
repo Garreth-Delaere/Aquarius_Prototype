@@ -304,7 +304,7 @@ namespace Aquarius.Prototype
                 growingIce.Snapshot.Count>=Mathf.Clamp(maximumGrowingIceQuantity,160,640)))growingIce=null;
             if(growingIce==null&&PartialStructureCount>=Mathf.Clamp(maximumPartialStructures,1,24))
             {PartialFreezeMessage="Ice limit - aim at an earlier structure and press F to melt it";freezeCredit=0;return 0;}
-            float gap=ice.maximumConnectionGap;
+            float gap=ice.ConnectionGap;
             int coherent=1;
             for(int i=selected.Count-2;i>=selected.Count-quantity;i--)
             {if(Vector3.Distance(droplets[selected[i+1]].position,droplets[selected[i]].position)>gap)break;coherent++;}
@@ -363,7 +363,7 @@ namespace Aquarius.Prototype
             int quantity=Mathf.Min(Mathf.Clamp(partialFreezeQuantity,minimum,Mathf.Max(minimum,dropletsPerDraw)),selected.Count-Mathf.Max(1,minimumLiquidRemainder));
             if(quantity<minimum)return Fail("More liquid needed - F still freezes the whole mass");
             // Indices encode ordered guide lanes. Stop at a spatial gap rather than freezing scattered pickups.
-            float gap=ice!=null?ice.maximumConnectionGap:.8f;int coherent=1;
+            float gap=ice!=null?ice.ConnectionGap:1.6f;int coherent=1;
             for(int i=selected.Count-2;i>=selected.Count-quantity;i--)
             {
                 if(Vector3.Distance(droplets[selected[i]].position,droplets[selected[i+1]].position)>gap)break;

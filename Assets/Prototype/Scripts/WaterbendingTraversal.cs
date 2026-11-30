@@ -28,11 +28,11 @@ namespace Aquarius.Prototype
    int next=ExitReached?4:Ascended?3:SecondCrossing?2:FirstCrossing?1:0;
    if(next!=stage){stage=next;age=0;if(story.companion!=null&&companionPoints!=null&&stage<companionPoints.Length)story.companion.FocusOn(companionPoints[stage]);}
    CurrentHint=null;
-   if(ExitReached){revealAge+=dt;if(story.companion!=null){story.companion.FacingTarget=revealAge<7?story.fountainGoal:null;if(revealAge>=7)story.companion.ClearFocus();}if(revealAge<7)CurrentHint="Water Spirit: There—the tallest crown. That's where the Spirit Fountain is.";return;}
+   if(ExitReached){revealAge+=dt;if(story.companion!=null){story.companion.FacingTarget=revealAge<7?story.fountainGoal:null;if(revealAge>=7)story.companion.ClearFocus();}if(revealAge<7)CurrentHint="Water Spirit: The fountain is on the shorter spire.";return;}
    if(education!=null&&(!education.Completed||!string.IsNullOrEmpty(education.CurrentHint)))return;
    if(stage==0&&!startArea.Contains(at)){age=0;return;}
    float delay=stage==0?firstHintDelay:stage==1?secondHintDelay:ascentHintDelay;
-   if(age>=delay&&(age-delay)%30<7)CurrentHint=stage==0?"Water Spirit: Your ice can carry you across.":stage==1?"Water Spirit: Find your own way across this one.":stage==2?"Water Spirit: You can build your way upward, one foothold at a time.":null;
+   if(age>=delay&&(age-delay)%30<7)CurrentHint=stage==0?"Water Spirit: Your ice can carry you.":stage==1?"Water Spirit: Find a way across.":stage==2?"Water Spirit: Build upward.":null;
   }
   void OnGUI(){if(story==null||story.ControlsLocked||string.IsNullOrEmpty(CurrentHint)||!string.IsNullOrEmpty(story.bending.water.FreezeMessage))return;int old=GUI.depth;GUI.depth=-89;presentation.Draw(CurrentHint,false,fontSize);GUI.depth=old;}
  }

@@ -12,9 +12,21 @@ namespace Aquarius.Prototype
         [Range(1, 8)] public int dropletsPerSection = 5;
         [Min(0.05f)] public float surfacePadding = 0.10f;
         [Min(0.05f)] public float thickness = 0.18f;
-        [Min(0.1f)] public float maximumConnectionGap = 0.8f;
+        [Range(.1f,2.5f)] public float maximumConnectionGap = 1.6f;
+        public float ConnectionGap => Mathf.Clamp(maximumConnectionGap,.1f,2.5f);
+        [Header("Continuous construction")]
+        [Range(.08f,.5f)] public float minimumRingSpacing=.2f;
+        [Range(16,512)] public int maximumRingsPerRun=256;
+        [Min(.05f)] public float joinBlendDistance=.65f;
         [Range(0, 2)] public int smoothingPasses = 2;
         [Range(0.01f, 0.25f)] public float edgeBevel = 0.15f;
+        [Header("Path orientation")]
+        public bool orientToPath=true;
+        [Tooltip("Bank degrees per unit of signed path curvature. Straight paths remain neutral; zero disables banking.")]
+        [Range(0,30)] public float curveBankStrength=18;
+        [Range(0,30)] public float maximumBankAngle=20;
+        [Tooltip("Arc-length window used to distinguish deliberate turns from small particle noise.")]
+        [Range(.3f,2)] public float bankSampleDistance=.65f;
         [Header("Forgiving walkable cross-section")]
         [Min(.3f)] public float minimumPlatformWidth = 1.6f;
         [Min(.3f)] public float maximumPlatformWidth = 2.4f;
@@ -55,6 +67,8 @@ namespace Aquarius.Prototype
         Vector3[] originalVertices,currentVertices;
         Vector3[] sectionCentres,sectionBases;
         readonly List<Vector3> buildCentres=new List<Vector3>(),buildBases=new List<Vector3>();
+        readonly List<float> buildSampleProgress=new List<float>();
+        float[] sampleProgress; // Candidate-only ordering metadata; avoids spatial shortcuts on curls.
         public Vector3[] ContactVertices => currentVertices;
         public float AppliedMeltFraction { get; private set; }
         public float RemainingVolumeFraction => (1-AppliedMeltFraction)*(1-AppliedMeltFraction);
@@ -65,7 +79,7 @@ namespace Aquarius.Prototype
         static readonly int ColorId = Shader.PropertyToID("_Color");
         public MeshCollider Collision => collision;
         public bool IsSolid => collision != null && collision.enabled && collision.sharedMesh != null;
-        struct Section { public Vector3 centre; public float width; }
+        struct Section { public Vector3 centre; public float width, progress; }
 
         public bool Build(WaterStream water, out string reason) => Build(water.Droplets, water.dropletRadius, water.ignoredPlayer, out reason);
 
@@ -76,10 +90,16 @@ namespace Aquarius.Prototype
             minimumPlatformWidth=template.minimumPlatformWidth;maximumPlatformWidth=template.maximumPlatformWidth;sideFlare=template.sideFlare;
             iceMaterial = template.iceMaterial; dropletsPerSection = template.dropletsPerSection;
             surfacePadding = template.surfacePadding; thickness = template.thickness;
+            orientToPath=template.orientToPath;curveBankStrength=template.curveBankStrength;maximumBankAngle=template.maximumBankAngle;bankSampleDistance=template.bankSampleDistance;
+            minimumRingSpacing=template.minimumRingSpacing;maximumRingsPerRun=template.maximumRingsPerRun;joinBlendDistance=template.joinBlendDistance;
             maximumConnectionGap = template.maximumConnectionGap; smoothingPasses = template.smoothingPasses; edgeBevel = template.edgeBevel;
         }
 
         public bool Build(IReadOnlyList<WaterStream.Droplet> drops, float radius, Transform ignoredPlayer, out string reason)
+            => BuildGeometry(drops,radius,ignoredPlayer,false,out reason);
+        internal bool BuildCandidate(IReadOnlyList<WaterStream.Droplet> drops,float radius,out string reason)
+            => BuildGeometry(drops,radius,null,true,out reason);
+        bool BuildGeometry(IReadOnlyList<WaterStream.Droplet> drops,float radius,Transform ignoredPlayer,bool preview,out string reason)
         {
             Clear(); reason = null;
             if (drops.Count == 0) { reason = "Draw some water before freezing."; return false; }
@@ -89,7 +109,7 @@ namespace Aquarius.Prototype
                 if (!groups.TryGetValue(drop.shapeId, out var group)) { group = new List<Vector3>(); groups.Add(drop.shapeId, group); }
                 group.Add(drop.position);
             }
-            buildCentres.Clear();buildBases.Clear();
+            buildCentres.Clear();buildBases.Clear();buildSampleProgress.Clear();
             var vertices = new List<Vector3>(); var triangles = new List<int>();
             foreach (var group in groups.Values)
             {
@@ -100,16 +120,18 @@ namespace Aquarius.Prototype
                     int count = 0;
                     // Never average a distant droplet into a section: preserve disconnected water.
                     while (start + count < group.Count && count < Mathf.Max(1, dropletsPerSection) &&
-                        (count == 0 || Vector3.Distance(group[start + count], group[start]) < maximumConnectionGap))
+                        (count == 0 || Vector3.Distance(group[start + count], group[start]) < ConnectionGap))
                     { centre += group[start + count]; count++; }
                     centre /= count;
                     float spread = 0;
-                    for (int j = 0; j < count; j++) spread = Mathf.Max(spread, Vector3.ProjectOnPlane(group[start + j] - centre, Vector3.up).magnitude);
-                    var section = new Section { centre = centre, width = Mathf.Clamp(spread + radius + surfacePadding, Mathf.Max(.15f,minimumPlatformWidth*.5f), Mathf.Max(minimumPlatformWidth,maximumPlatformWidth)*.5f) };
+                    Vector3 axis=group[Mathf.Min(group.Count-1,start+count)]-group[Mathf.Max(0,start-1)];
+                    if(axis.sqrMagnitude<.0001f)axis=Vector3.up;
+                    for (int j = 0; j < count; j++) spread = Mathf.Max(spread, Vector3.ProjectOnPlane(group[start + j] - centre, axis).magnitude);
+                    var section = new Section { centre = centre, progress=start+(count-1)*.5f, width = Mathf.Clamp(spread + radius + surfacePadding, Mathf.Max(.15f,minimumPlatformWidth*.5f), Mathf.Max(minimumPlatformWidth,maximumPlatformWidth)*.5f) };
                     if (run.Count > 0)
                     {
                         float distance = Vector3.Distance(run[run.Count - 1].centre, centre);
-                        if (distance > maximumConnectionGap) { AddRun(run, vertices, triangles); run.Clear(); }
+                        if (start>0 && Vector3.Distance(group[start],group[start-1]) > ConnectionGap) { AddRun(run, vertices, triangles); run.Clear(); }
                         else if (distance < 0.04f)
                         {
                             Section previous = run[run.Count - 1]; previous.width = Mathf.Max(previous.width, section.width);
@@ -130,8 +152,8 @@ namespace Aquarius.Prototype
             mesh = new Mesh { name = "Frozen water surface", indexFormat = IndexFormat.UInt32 };
             mesh.MarkDynamic();mesh.SetVertices(vertices); mesh.SetTriangles(triangles, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
             originalVertices=vertices.ToArray();currentVertices=(Vector3[])originalVertices.Clone();
-            sectionCentres=buildCentres.ToArray();sectionBases=buildBases.ToArray();AppliedMeltFraction=0;MeltUpdateCount=0;
-            buildCentres.Clear();buildBases.Clear();
+            sectionCentres=buildCentres.ToArray();sectionBases=buildBases.ToArray();sampleProgress=buildSampleProgress.ToArray();AppliedMeltFraction=0;MeltUpdateCount=0;
+            buildCentres.Clear();buildBases.Clear();buildSampleProgress.Clear();
             iceObject.GetComponent<MeshFilter>().sharedMesh = mesh;
             if (iceMaterial == null && fallbackMaterial == null)
             {
@@ -142,7 +164,9 @@ namespace Aquarius.Prototype
             iceRenderer = renderer;
             originalColor = renderer.sharedMaterial != null && renderer.sharedMaterial.HasProperty(BaseColorId) ? renderer.sharedMaterial.GetColor(BaseColorId) : new Color(.65f,.9f,1);
             wasWarning = false; renderer.SetPropertyBlock(null);
-            renderer.enabled = true; collision.convex = false; collision.sharedMesh = mesh; collision.enabled = true;
+            renderer.enabled = !preview; collision.convex = false;
+            if(preview){collision.enabled=false;return true;} // Geometry only: cook once for complete-collider validation below.
+            collision.sharedMesh = mesh; collision.enabled = true;
             Physics.SyncTransforms();
             var player = ignoredPlayer != null ? ignoredPlayer.GetComponent<CharacterController>() : null;
             if (!IcePlayerSupport.Resolve(player, collision, allowUnderfootFreezing, maximumUnderfootLift, underfootClearance, out reason))
@@ -151,20 +175,34 @@ namespace Aquarius.Prototype
         }
         // Join cross-section rings; remove the internal caps instead of stacking coplanar decks.
         // Old vertex positions remain immutable. Validate the complete resulting collider before commit.
-        internal bool AppendValidated(WaterIceSurface candidate,Transform player,bool connected,out string reason)
+        internal bool AppendValidated(WaterIceSurface candidate,Transform player,bool connected,out string reason,int contextSamples=0)
         {
             int offset=originalVertices.Length,first=0;
             Vector3 end=sectionCentres[sectionCentres.Length-1];
             Vector3 direction=candidate.sectionCentres[candidate.sectionCentres.Length-1]-end;
-            if(connected&&direction.sqrMagnitude>.0001f)
+            if(connected&&(contextSamples>0||direction.sqrMagnitude>.0001f))
             {
                 direction.Normalize();
-                while(first<candidate.sectionCentres.Length-1&&Vector3.Dot(candidate.sectionCentres[first]-end,direction)<=.015f)first++;
+                while(first<candidate.sectionCentres.Length-1&&
+                      ((contextSamples>0&&candidate.sampleProgress[first]<=contextSamples-1+.001f)||
+                       Vector3.Dot(candidate.sectionCentres[first]-end,direction)<=.015f))first++;
             }
             int skip=first*8;
             var vertices=new Vector3[offset+candidate.originalVertices.Length-skip];
             System.Array.Copy(originalVertices,vertices,offset);
             System.Array.Copy(candidate.originalVertices,skip,vertices,offset,candidate.originalVertices.Length-skip);
+            // Blend only the new cross-sections toward the fixed old end frame/width.
+            // Already committed vertices are copied exactly and never smoothed retroactively.
+            if(connected)
+            {
+                float distance=0;Vector3 last=end;
+                for(int ring=first;ring<candidate.sectionCentres.Length;ring++)
+                {
+                    var centre=candidate.sectionCentres[ring];distance+=Vector3.Distance(last,centre);last=centre;
+                    float blend=Mathf.SmoothStep(0,1,Mathf.Clamp01(distance/Mathf.Max(.05f,joinBlendDistance)));
+                    for(int j=0;j<8;j++){int at=offset+(ring-first)*8+j;vertices[at]=centre+Vector3.Lerp(originalVertices[offset-8+j]-end,vertices[at]-centre,blend);}
+                }
+            }
             var indices=new List<int>();var previousIndices=mesh.triangles;
             for(int i=0;i<previousIndices.Length;i+=3)
             {
@@ -183,18 +221,24 @@ namespace Aquarius.Prototype
             if(connected)for(int j=0;j<8;j++)
             {int k=(j+1)%8;Triangle(indices,offset-8+j,offset-8+k,offset+j);Triangle(indices,offset-8+k,offset+k,offset+j);}
             var centres=new List<Vector3>(sectionCentres);var bases=new List<Vector3>(sectionBases);
-            for(int i=first;i<candidate.sectionCentres.Length;i++){centres.Add(candidate.sectionCentres[i]);bases.Add(candidate.sectionBases[i]);}
+            float travelled=0;Vector3 lastCentre=end;
+            for(int i=first;i<candidate.sectionCentres.Length;i++)
+            {
+                var centre=candidate.sectionCentres[i];travelled+=Vector3.Distance(lastCentre,centre);lastCentre=centre;centres.Add(centre);
+                float blend=connected?Mathf.SmoothStep(0,1,Mathf.Clamp01(travelled/Mathf.Max(.05f,joinBlendDistance))):1;
+                bases.Add(centre+Vector3.Lerp(sectionBases[sectionBases.Length-1]-end,candidate.sectionBases[i]-centre,blend));
+            }
             var combined=new Mesh{name="Growing frozen water",indexFormat=IndexFormat.UInt32};
             combined.MarkDynamic();combined.vertices=vertices;combined.SetTriangles(indices,0);combined.RecalculateNormals();combined.RecalculateBounds();
-            candidate.collision.sharedMesh=null;candidate.collision.sharedMesh=combined;Physics.SyncTransforms();
+            candidate.collision.sharedMesh=null;candidate.collision.sharedMesh=combined;candidate.collision.enabled=true;Physics.SyncTransforms();
             var capsule=player!=null?player.GetComponent<CharacterController>():null;
             if(!IcePlayerSupport.Resolve(capsule,candidate.collision,allowUnderfootFreezing,maximumUnderfootLift,underfootClearance,out reason))
-            {candidate.collision.sharedMesh=null;Dispose(combined);return false;}
+            {candidate.collision.enabled=false;candidate.collision.sharedMesh=null;Dispose(combined);return false;}
             var previous=mesh;mesh=combined;originalVertices=vertices;currentVertices=(Vector3[])vertices.Clone();
             sectionCentres=centres.ToArray();sectionBases=bases.ToArray();
             iceObject.GetComponent<MeshFilter>().sharedMesh=mesh;
             if(targetFilter!=null)targetFilter.sharedMesh=mesh;
-            collision.sharedMesh=null;collision.sharedMesh=mesh;candidate.collision.sharedMesh=null;Dispose(previous);
+            collision.sharedMesh=null;collision.sharedMesh=mesh;candidate.collision.enabled=false;candidate.collision.sharedMesh=null;Dispose(previous);
             return true;
         }
         void AddRun(List<Section> run, List<Vector3> vertices, List<int> triangles)
@@ -223,6 +267,18 @@ namespace Aquarius.Prototype
                 }
                 refined.Add(run[run.Count - 1]); run = refined;
             }
+            // Retain actual corners, but discard redundant smoothing subdivisions on straight runs.
+            var spaced=new List<Section>{run[0]};
+            for(int i=1;i<run.Count-1;i++)
+            {
+                Vector3 delta=run[i].centre-spaced[spaced.Count-1].centre;
+                if(delta.magnitude>=Mathf.Clamp(minimumRingSpacing,.08f,.5f)||
+                   Vector3.Angle(delta,run[i+1].centre-run[i].centre)>12)spaced.Add(run[i]);
+            }
+            spaced.Add(run[run.Count-1]);run=spaced;
+            int limit=Mathf.Clamp(maximumRingsPerRun,16,512);
+            if(run.Count>limit){var bounded=new List<Section>(limit);for(int i=0;i<limit;i++)bounded.Add(run[Mathf.RoundToInt(i*(run.Count-1f)/(limit-1))]);run=bounded;}
+            var arc=new float[run.Count];for(int i=1;i<run.Count;i++)arc[i]=arc[i-1]+Vector3.Distance(run[i-1].centre,run[i].centre);
             const int sides = 8;
             int first = vertices.Count;
             Vector3 previousSide = Vector3.right;
@@ -230,25 +286,33 @@ namespace Aquarius.Prototype
             {
                 Vector3 tangent = run[Mathf.Min(i + 1, run.Count - 1)].centre - run[Mathf.Max(0, i - 1)].centre;
                 Vector3 side = Vector3.Cross(Vector3.up, tangent).normalized;
-                if (side.sqrMagnitude < 0.01f) side = previousSide;
-                if (Vector3.Dot(side, previousSide) < 0 && i > 0) side = -side;
+                if (side.sqrMagnitude < 0.01f) side=Vector3.ProjectOnPlane(previousSide,tangent.normalized).normalized;
+                if(side.sqrMagnitude<.01f)side=Vector3.right;
+                if (!orientToPath && Vector3.Dot(side, previousSide) < 0 && i > 0) side = -side;
                 previousSide = side;
+                Vector3 up=orientToPath?Vector3.Cross(tangent.normalized,side).normalized:Vector3.up;
+                if(up.sqrMagnitude<.01f)up=Vector3.up;
+                if(orientToPath)
+                {
+                    float bank=BankAngle(run,arc,i);var roll=Quaternion.AngleAxis(bank,tangent.normalized);
+                    side=roll*side;up=roll*up;
+                }
                 float width = run[i].width;
                 float top = thickness * 0.3f, bottom = -thickness * 0.7f;
                 float bottomWidth=width*(1+sideFlare);
                 float bevel = Mathf.Max(0.001f, Mathf.Min(width * edgeBevel, thickness * 0.25f));
-                // Keep a flat walking surface, with small bevels along the sides.
+                // Broad top, oriented to the frozen path; bank follows deliberate signed turns.
                 Vector2[] ring = {
                     new Vector2(-bottomWidth + bevel, bottom), new Vector2(bottomWidth - bevel, bottom),
                     new Vector2(bottomWidth, bottom + bevel), new Vector2(width, top - bevel),
                     new Vector2(width - bevel, top), new Vector2(-width + bevel, top),
                     new Vector2(-width, top - bevel), new Vector2(-bottomWidth, bottom + bevel)
                 };
-                Vector3 anchor=transform.InverseTransformPoint(run[i].centre+Vector3.up*bottom);
-                buildCentres.Add(transform.InverseTransformPoint(run[i].centre));buildBases.Add(anchor);
+                Vector3 anchor=transform.InverseTransformPoint(run[i].centre+up*bottom);
+                buildCentres.Add(transform.InverseTransformPoint(run[i].centre));buildBases.Add(anchor);buildSampleProgress.Add(run[i].progress);
                 foreach (var point in ring)
                 {
-                    vertices.Add(transform.InverseTransformPoint(run[i].centre + side * point.x + Vector3.up * point.y));
+                    vertices.Add(transform.InverseTransformPoint(run[i].centre + side * point.x + up * point.y));
                 }
                 if (i == 0) continue;
                 int a = first + (i - 1) * sides, b = a + sides;
@@ -265,8 +329,25 @@ namespace Aquarius.Prototype
                 Triangle(triangles, end, end + j, end + j + 1);
             }
         }
+        float BankAngle(List<Section> run,float[] arc,int index)
+        {
+            float window=Mathf.Min(Mathf.Clamp(bankSampleDistance,.3f,2),arc[arc.Length-1]*.5f);
+            if(window<.12f||curveBankStrength<=0)return 0;
+            float start=Mathf.Clamp(arc[index]-window,0,arc[arc.Length-1]-2*window);
+            Vector3 a=SampleArc(run,arc,start),b=SampleArc(run,arc,start+window),c=SampleArc(run,arc,start+2*window);
+            Vector3 before=Vector3.ProjectOnPlane(b-a,Vector3.up),after=Vector3.ProjectOnPlane(c-b,Vector3.up);
+            float distance=(before.magnitude+after.magnitude)*.5f;if(distance<.1f)return 0;
+            float turn=Mathf.Atan2(Vector3.Dot(Vector3.up,Vector3.Cross(before,after)),Vector3.Dot(before,after));
+            float curvature=turn/distance;if(Mathf.Abs(curvature)<.06f)return 0;
+            float limit=Mathf.Clamp(maximumBankAngle,0,30);return Mathf.Clamp(-curvature*Mathf.Clamp(curveBankStrength,0,30),-limit,limit);
+        }
+        static Vector3 SampleArc(List<Section> run,float[] arc,float distance)
+        {
+            int lo=0,hi=arc.Length-1;while(hi-lo>1){int mid=(lo+hi)/2;if(arc[mid]<distance)lo=mid;else hi=mid;}
+            float t=Mathf.InverseLerp(arc[lo],arc[hi],distance);return Vector3.Lerp(run[lo].centre,run[hi].centre,t);
+        }
         static Section Blend(Section a, Section b, float t) => new Section
-        { centre = Vector3.Lerp(a.centre, b.centre, t), width = Mathf.Lerp(a.width, b.width, t) };
+        { centre = Vector3.Lerp(a.centre, b.centre, t), width = Mathf.Lerp(a.width, b.width, t), progress=Mathf.Lerp(a.progress,b.progress,t) };
         static void Triangle(List<int> triangles, int a, int b, int c) { triangles.Add(a); triangles.Add(b); triangles.Add(c); }
         // Shared vertices keep rendering and collision identical. No rebuild of runs/topology/materials.
         public bool ApplyMeltStage(float fraction,int maximumUpdates)
@@ -313,8 +394,8 @@ namespace Aquarius.Prototype
             if (collision != null) { collision.enabled = false; collision.sharedMesh = null; }
             if (iceObject != null) { iceObject.GetComponent<MeshRenderer>().enabled = false; iceObject.GetComponent<MeshFilter>().sharedMesh = null; }
             Dispose(mesh); mesh = null;
-            originalVertices=currentVertices=sectionCentres=sectionBases=null;
-            buildCentres.Clear();buildBases.Clear();
+            originalVertices=currentVertices=sectionCentres=sectionBases=null;sampleProgress=null;
+            buildCentres.Clear();buildBases.Clear();buildSampleProgress.Clear();
         }
         static void Dispose(Object obj) { if (obj == null) return; if (Application.isPlaying) Destroy(obj); else DestroyImmediate(obj); }
         void OnDestroy() { Clear(); Dispose(fallbackMaterial); }

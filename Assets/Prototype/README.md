@@ -1,3 +1,11 @@
+## Ice Construction01 - Continuity & Shape (awaiting human playtest)
+
+Onboarding03 approved. Small cave seam repairs, concise follow hint, smoother progressive ice joins, path-aligned ramps and curvature-controlled banking. Normal traction and existing controls preserved. Reload Valley01; tune Water > Water Ice Surface. [Changes, tuning, measurements and evidence](ICE_CONSTRUCTION_01.md). No commit/push; stop for human approval. Older entries are historical.
+
+## Narrative Onboarding03 — Clarity, Composition & Discovery (awaiting playtest)
+
+Stage D approved. Shorter single-instruction teaching; **water reclaim is optional**, with no completion gate. Persistent upper-left Spirit Fountain quest. Nine enclosed slopes, irregular cave mouth and selected **A: framed panorama**; B remains inactive for comparison. Raised safe pond shelf descends into the existing valley. Provisional fountain moved to **Short Split Spire**, the second-highest individual structure. Reload Valley01. [Report, settings, first-person captures and A/B leap recordings](NARRATIVE_ONBOARDING_03.md). Approved mechanics preserved; no commit/push. Older entries are historical.
+
 ## Narrative Stage D — Creating Your Own Path (awaiting playtest)
 
 Stages A–C approved. Valley01 now combines elevated winding parkour, a shorter silent-acceptance/power-sharing moment, the existing practical lessons, two mandatory water crossings and a flat-foothold ascent into the preserved valley reveal. **Space continues; Enter skips; RMB bends; LMB progressively freezes; F melts.** Movement and ice traction remain unchanged. Reload the saved scene. Tune **Player > Spirit Power Sharing / Waterbending Traversal / Waterbending Education**. [Full report, settings, validation and limitations](NARRATIVE_STAGE_D.md). No further phase, commit or push. Older sections are historical.

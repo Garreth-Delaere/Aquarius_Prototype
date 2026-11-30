@@ -12,6 +12,7 @@ namespace Aquarius.Prototype
         public WaterIceSurface Surface { get; private set; }
         public IReadOnlyList<WaterStream.Droplet> Snapshot => snapshot;
         Vector3 restPosition, hoverCentre;
+        WaterIceSurface growthCandidate;
         float hoverTime, contactTimer;
         Vector3[] contactVertices;
         Collider[] touching = new Collider[8];
@@ -50,23 +51,31 @@ namespace Aquarius.Prototype
             if(!IsSolid||Surface.AppliedMeltFraction>0){reason="This ice has started melting";return false;}
             var joined=new List<WaterStream.Droplet>();
             // An overlapping fixed boundary closes each new segment without moving the old one.
-            int boundary=connected?Mathf.Min(Surface.dropletsPerSection,snapshot.Count):0;
+            int boundary=0;
+            if(connected)for(int i=snapshot.Count-1;i>=0&&boundary<Mathf.Clamp(Surface.dropletsPerSection*4,5,32);i--)
+            {
+                if(boundary>0&&Vector3.Distance(snapshot[i].position,snapshot[i+1].position)>Surface.ConnectionGap)break;
+                boundary++;
+            }
             for(int i=snapshot.Count-boundary;i<snapshot.Count;i++)
             {var d=snapshot[i];d.position+=Displacement;joined.Add(d);}
             joined.AddRange(drops);
             for(int i=0;i<joined.Count;i++){var d=joined[i];d.shapeId=snapshot[0].shapeId;joined[i]=d;}
-            var obj=new GameObject("Ice growth candidate");obj.transform.SetPositionAndRotation(transform.position,transform.rotation);
-            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(obj,gameObject.scene);
-            var candidate=obj.AddComponent<WaterIceSurface>();candidate.CopySettingsFrom(Surface);
+            if(growthCandidate==null)
+            {
+                var obj=new GameObject("Ice growth scratch - reused");obj.transform.SetParent(transform,false);
+                growthCandidate=obj.AddComponent<WaterIceSurface>();
+            }
+            var candidate=growthCandidate;candidate.CopySettingsFrom(Surface);
             try
             {
-                if(!candidate.Build(joined,Owner.dropletRadius,null,out reason))return false;
-                if(!Surface.AppendValidated(candidate,Owner.ignoredPlayer,connected,out reason))return false;
+                if(!candidate.BuildCandidate(joined,Owner.dropletRadius,out reason))return false;
+                if(!Surface.AppendValidated(candidate,Owner.ignoredPlayer,connected,out reason,boundary))return false;
                 foreach(var value in drops){var d=value;d.position-=Displacement;snapshot.Add(d);}
                 contactVertices=Surface.ContactVertices;contactTimer=0;
                 return true;
             }
-            finally{candidate.Clear();if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj);}
+            finally{candidate.Clear();}
         }
         void Update() { AdvanceLifetime(Time.deltaTime); }
         void FixedUpdate() { SimulateHover(Time.fixedDeltaTime); }
@@ -163,8 +172,14 @@ namespace Aquarius.Prototype
         public void ReleaseResources()
         {
             enabled = false;
-            DisableCollision(); snapshot.Clear(); contactVertices = null; visited.Clear();
+            ReleaseGrowthCandidate();DisableCollision(); snapshot.Clear(); contactVertices = null; visited.Clear();
         }
+        void ReleaseGrowthCandidate()
+        {
+            if(growthCandidate==null)return;var obj=growthCandidate.gameObject;growthCandidate.Clear();growthCandidate=null;
+            if(Application.isPlaying)Destroy(obj);else DestroyImmediate(obj);
+        }
+        void OnDestroy(){ReleaseGrowthCandidate();}
         public bool Melt() => Owner != null && Owner.Melt(this);
     }
 }

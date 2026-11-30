@@ -189,3 +189,13 @@ Do not start continuous ice geometry/surfing or additional progression before ap
 
 
 Ice Construction01: continuous progressive joins and path-driven inclination implemented; awaiting human playtest. Surfing/slippery physics remain banked. See ICE_CONSTRUCTION_01.md for tuning and measured limits.
+
+
+## Incremental Refinement Queue01
+Ice Construction01 received full human approval. One numbered task per implementation; validate locally, report and stop for approval. Task01: opening text reduction implemented, awaiting playtest. Tasks02-08 pending: rescue dialogue; selectable responses/introduction; mystical power transfer; companion destination guidance; close-range sculpting; contextual E interaction; physical gourd pickup. Full requirements and screenshots mapping are preserved in [INCREMENTAL_REFINEMENT_QUEUE_01.md](INCREMENTAL_REFINEMENT_QUEUE_01.md). Only Task01 was authorized; no later task started.
+
+
+Task02 authorized refinement: reuse rescue chamber geometry, lower the weakened spirit, elevate spirit-water pool and realign its trickle; concise thanks/partial healing/help dialogue. Preserve G until Task07. Task03 menu remains pending. See INCREMENTAL_REFINEMENT_QUEUE_01.md for settings and validation.
+
+
+Task03: Task02 human approved with placement correction. Capsule-based bounded reach allows beside-pool G placement; highlighted two-response menu uses scroll + LMB/Space; both responses lead to the same spirit introduction and original power sharing. Task04 cinematic remains pending. Awaiting human playtest approval. See INCREMENTAL_REFINEMENT_QUEUE_01.md.

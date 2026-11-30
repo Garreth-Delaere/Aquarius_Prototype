@@ -58,8 +58,9 @@ namespace Aquarius.Prototype.Editor
                         Need(story.OpeningLineIndex == beat + 1, "One press did not advance exactly one beat");
                         for (int i = 0; i < 30; i++) story.ProcessDialogueInput(true);
                         Need(story.OpeningLineIndex == beat + 1, "Held input skipped multiple beats");
-                        if (beat == 1) Need(story.CurrentSubtitle.EndsWith("wo\u2014"), "Unfinished interruption line missing");
+                        if (beat == 1) Need(story.CurrentSubtitle == "Player: Wait, where am I?", "Opening question changed");
                         if (beat == 2) Need(story.CurrentSubtitle.Contains("Please!") && story.ScheduledCryCount == 2, "Interruption cry missing");
+                        if (beat == 3) Need(story.CurrentSubtitle == "Player: I have to see what's going on.", "Final opening line changed");
                     }
                     Need(story.ControlsLocked, "Final acknowledgement restored input before get-up");
                     for (int i = 0; i < Mathf.CeilToInt((story.GetUpDuration + .1f) / dt); i++) story.Advance(dt);

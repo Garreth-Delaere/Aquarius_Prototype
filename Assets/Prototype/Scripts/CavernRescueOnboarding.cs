@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -27,11 +28,25 @@ namespace Aquarius.Prototype
         public int ConversationLineCount=>CurrentConversation==Conversation.SharedPurpose?PurposeLines.Length:CurrentConversation==Conversation.OrdinaryWater?WaterLines.Length:0;
         public SpiritPowerSharing powerSharing;
         public bool PowersShared {get;private set;}
-        public bool AwaitingAcceptance=>CurrentConversation==Conversation.SharedPurpose&&ConversationLineIndex==1;
+        const int ResponseBeat = 3;
+        public bool AwaitingAcceptance=>CurrentConversation==Conversation.SharedPurpose&&ConversationLineIndex==ResponseBeat;
+        public int SelectedResponseIndex { get; private set; }
+        public int ChosenResponseIndex { get; private set; } = -1;
+        static readonly string[] responseOptions = {
+            "Yes, of course!",
+            "I'm not sure... Who are you and what do you need?"
+        };
+        public static IReadOnlyList<string> ResponseOptions => responseOptions;
+        bool choiceConfirmHeld = true;
         bool sharingPending;float sharingClock;
         static readonly string[] PurposeLines={
-            "Water Spirit: The Spirit Fountain can restore me. Will you help?",
-            "Your response: Yes, I'll help.",
+            "Water Spirit: Thank you... I feel a little stronger.",
+            "Water Spirit: But the damage I've suffered is too great. This little puddle won't be enough to heal me completely.",
+            "Water Spirit: Could you help me?",
+            "", // Response menu occupies this beat; no spoken protagonist line.
+            "Water Spirit: I'm a water spirit. I need to reach the Spirit Fountain, atop one of the summits in the valley.",
+            "Water Spirit: I was being chased by a... Well, I'll tell you about that later.",
+            "Water Spirit: We need to get to the fountain as soon as possible.",
             "Water Spirit: Take a little of my power."
         };
         static readonly string[] WaterLines={
@@ -58,6 +73,8 @@ namespace Aquarius.Prototype
         [Min(.5f)] public float pickupDistance=1.65f;
         [Min(1)] public float discoveryDistance=3.5f;
         [Min(.3f)] public float pondPlacementDistance=1.4f;
+        [Tooltip("Additional vertical reach beyond the player's capsule, for elevated pools.")]
+        [Range(.1f,1f)] public float pondPlacementVerticalReach = .5f;
         [Min(.1f)] public float carryResponse=14;
         public Vector3 carryOffset=new Vector3(.42f,-.42f,.85f);
         [Min(.2f)] public float placementDuration=.45f,rejuvenationDuration=2;
@@ -118,8 +135,15 @@ namespace Aquarius.Prototype
         {
             if(!Initialize())return;
             bool focused=Application.isFocused;
-            ProcessDialogueInput(Keyboard.current!=null&&Keyboard.current.spaceKey.isPressed,focused);
-ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,focused);
+            bool spaceHeld=Keyboard.current!=null&&Keyboard.current.spaceKey.isPressed;
+            ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,focused);
+            int direction=Keyboard.current==null?0:
+                (Keyboard.current.downArrowKey.wasPressedThisFrame?1:0)-(Keyboard.current.upArrowKey.wasPressedThisFrame?1:0);
+            bool confirmed=ProcessChoiceInput(Mouse.current!=null?Mouse.current.scroll.ReadValue().y:0,
+                Mouse.current!=null&&Mouse.current.leftButton.isPressed,direction,
+                focused&&Cursor.lockState==CursorLockMode.Locked);
+            if(confirmed)continuationHeld=spaceHeld; // One frame cannot confirm and advance again.
+            else ProcessDialogueInput(spaceHeld,focused);
             Advance(Time.unscaledDeltaTime,focused);
             if(focused&&Cursor.lockState==CursorLockMode.Locked&&Keyboard.current!=null&&interactionKey!=Key.None&&Keyboard.current[interactionKey].wasPressedThisFrame)TryInteract();
         }
@@ -197,6 +221,17 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
             bool pressed=held&&!skipHeld;skipHeld=held;
             if(pressed)SkipCurrentConversation();
         }
+        // Mouse wheel + LMB works with the captured first-person cursor; no cursor handoff.
+        // Held clicks on arrival or refocus must be released before they can confirm.
+        public bool ProcessChoiceInput(float scroll,bool confirmHeld,int direction=0,bool focused=true)
+        {
+            if(!Initialize())return false;
+            if(!focused||!AwaitingAcceptance){choiceConfirmHeld=true;return false;}
+            bool pressed=confirmHeld&&!choiceConfirmHeld;choiceConfirmHeld=confirmHeld;
+            if(direction==0&&Mathf.Abs(scroll)>.01f)direction=scroll>0?-1:1;
+            if(direction!=0)SelectedResponseIndex=(SelectedResponseIndex+(direction>0?1:-1)+responseOptions.Length)%responseOptions.Length;
+            return pressed&&TryContinueDialogue();
+        }
         public bool SkipCurrentConversation()
         {
             if(!Initialize())return false;
@@ -208,20 +243,25 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
         public bool TryContinueDialogue()
         {
             if(CurrentConversation==Conversation.None)return TryContinueOpening();
-            if(AwaitingAcceptance)PlayerOfferedHelp=true;
+            if(AwaitingAcceptance){ChosenResponseIndex=SelectedResponseIndex;PlayerOfferedHelp=true;}
+            bool wasChoice=AwaitingAcceptance;
             ConversationLineIndex++;
             if(ConversationLineIndex>=ConversationLineCount)FinishConversation();
             else CurrentSubtitle=ConversationText();
+            if(AwaitingAcceptance&&!wasChoice)choiceConfirmHeld=true;
+            ApplyPresentation();
             return true;
         }
         string ConversationText()
         {
+            if(AwaitingAcceptance)return null;
             var lines=CurrentConversation==Conversation.SharedPurpose?PurposeLines:WaterLines;
             return lines[Mathf.Clamp(ConversationLineIndex,0,lines.Length-1)];
         }
         void BeginConversation(Conversation conversation)
         {
             CurrentConversation=conversation;ConversationLineIndex=0;
+            SelectedResponseIndex=0;ChosenResponseIndex=-1;choiceConfirmHeld=true;
             continuationHeld=skipHeld=true;CurrentSubtitle=ConversationText();
             player.RequireJumpRelease();ApplyPresentation();
         }
@@ -250,7 +290,7 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
             if(OpeningLineIndex==5)player.RequireJumpRelease();
             if(OpeningLineIndex==3)
             {
-                // Cut off the unfinished player sentence with the spirit's cry.
+                // Preserve the spirit's second cry at the same dialogue beat.
                 voice.Stop();secondCry=true;PlayCry(true);
             }
             CurrentSubtitle=OpeningLine(Mathf.Min(4,OpeningLineIndex));
@@ -262,9 +302,9 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
             {
                 case 0:return "Water Spirit: Heeeelp!";
                 case 1:return "Player: ...What? Did I just hear something? Or am I dreaming...?";
-                case 2:return "Player: Wait, where am I? How did I wo\u2014";
+                case 2:return "Player: Wait, where am I?";
                 case 3:return "Water Spirit: Please! Help!";
-                default:return "Player: Oh no! I have to see what's going on!";
+                default:return "Player: I have to see what's going on.";
             }
         }
         void ApplyPresentation()
@@ -272,7 +312,7 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
             bool blocked=ControlsLocked;
             player.ExternalInputBlocked=blocked;
             bending.ExternalInputBlocked=blocked||(education!=null&&!education.WaterbendingAvailable);
-            look.ExternalInputBlocked=Phase==RescuePhase.Awakening&&isActiveAndEnabled;
+            look.ExternalInputBlocked=(Phase==RescuePhase.Awakening||AwaitingAcceptance)&&isActiveAndEnabled;
             if(Phase==RescuePhase.Awakening&&isActiveAndEnabled)
             {
                 BlackOpacity=OpeningLineIndex<5?1:1-Mathf.SmoothStep(0,1,openingFadeClock/Mathf.Max(.1f,openingFadeDuration));
@@ -292,6 +332,7 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
         {
             if(!initialized)return;
             CurrentConversation=Conversation.None;ConversationLineIndex=0;
+            SelectedResponseIndex=0;ChosenResponseIndex=-1;choiceConfirmHeld=true;
             PlayerOfferedHelp=SharedPurposeEstablished=OrdinaryWaterArrived=OrdinaryWaterIntroduced=PowersShared=false;sharingPending=false;sharingClock=0;if(powerSharing!=null)powerSharing.ResetEffect();
             if(companion!=null)companion.ResetCompanion();
             openingClock=openingFadeClock=recoveryClock=subtitleClock=successClock=0;OpeningLineIndex=0;continuationHeld=skipHeld=true;firstCry=secondCry=successSound=false;SpiritDiscovered=false;RescueCount=0;
@@ -320,13 +361,18 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
             {
                 if(!initialized||Phase!=RescuePhase.CarryingSpirit)return false;
                 Vector3 delta=player.transform.position-pondRestPoint.position;
-                return new Vector2(delta.x,delta.z).sqrMagnitude<=pondPlacementDistance*pondPlacementDistance&&
-                    Mathf.Abs(body.bounds.min.y-pondRestPoint.position.y)<.9f&&CanSee(pondRestPoint.position,Mathf.Max(2.5f,pondPlacementDistance+1.5f),.25f);
+                float horizontalReach=Mathf.Max(.3f,pondPlacementDistance)+body.radius;
+                // Reach from the body, not its feet: a nearby raised pool is within arm's reach.
+                float verticalGap=Mathf.Max(0,body.bounds.min.y-pondRestPoint.position.y,
+                    pondRestPoint.position.y-body.bounds.max.y);
+                return new Vector2(delta.x,delta.z).sqrMagnitude<=horizontalReach*horizontalReach&&
+                    verticalGap<=Mathf.Clamp(pondPlacementVerticalReach,.1f,1f)&&
+                    CanSee(pondRestPoint.position,Mathf.Clamp(pondPlacementDistance+1.5f,2.5f,3.5f),.25f);
             }
         }
         public bool TryInteract()
         {
-            if(!Initialize())return false;
+            if(!Initialize()||ControlsLocked)return false;
             if(CanPickUp){Phase=RescuePhase.CarryingSpirit;SpiritDiscovered=true;voice.Stop();CurrentSubtitle=null;ApplyPresentation();return true;}
             if(CanPlaceAtPond){placeStart=spirit.position;recoveryClock=0;successSound=false;Phase=RescuePhase.Rejuvenating;ApplyPresentation();return true;}
             return false; // Never drop the creature into an arbitrary gap or consume unrelated water.
@@ -383,8 +429,9 @@ ProcessSkipInput(Keyboard.current!=null&&Keyboard.current.enterKey.isPressed,foc
             if(subtitleStyle==null)subtitleStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true,normal={textColor=Color.white}};
             if(promptStyle==null)promptStyle=new GUIStyle(subtitleStyle){fontSize=20};subtitleStyle.fontSize=subtitleFontSize;
             bool awaiting=CurrentConversation!=Conversation.None||(Phase==RescuePhase.Awakening&&AwaitingOpeningAcknowledgement);
-            if(showSubtitles&&!string.IsNullOrEmpty(CurrentSubtitle))dialoguePresentation.Draw(CurrentSubtitle,awaiting,subtitleFontSize,AwaitingAcceptance?"[SPACE] Yes, I\u2019ll help.":null);
-            else if(awaiting)dialoguePresentation.DrawControls(subtitleFontSize,AwaitingAcceptance?"[SPACE] Yes, I\u2019ll help.":null);
+            if(AwaitingAcceptance)dialoguePresentation.DrawChoices(ResponseOptions,SelectedResponseIndex,subtitleFontSize);
+            else if(showSubtitles&&!string.IsNullOrEmpty(CurrentSubtitle))dialoguePresentation.Draw(CurrentSubtitle,awaiting,subtitleFontSize);
+            else if(awaiting)dialoguePresentation.DrawControls(subtitleFontSize);
             if(Phase!=RescuePhase.Awakening&&CurrentConversation==Conversation.None)
             {
                 if(Cursor.lockState!=CursorLockMode.Locked&&(tutorial==null||tutorial.ExternalPresentationSuppressed))Panel("Click to resume",.64f,promptStyle);

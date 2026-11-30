@@ -18,7 +18,7 @@ namespace Aquarius.Prototype.Editor
     Rescue();Need(story.SpiritPartiallyRejuvenated&&story.CurrentConversation==CavernRescueOnboarding.Conversation.SharedPurpose&&story.ControlsLocked&&!story.SharedPurposeEstablished&&!story.companion.IsActive,"Post-rescue conversation did not wait");
     int purposeBeats=story.ConversationLineCount;for(int line=0;line<purposeBeats;line++)
     {
-     Need(story.ConversationLineIndex==line,"Conversation beat mismatch");if(story.powerSharing!=null&&line==purposeBeats-2)Need(story.AwaitingAcceptance&&!story.PlayerOfferedHelp,"Silent acceptance was not explicit");if(story.powerSharing!=null&&line==purposeBeats-1)Need(story.PlayerOfferedHelp&&!story.PowersShared,"Acceptance/power timing wrong");story.Advance(3);Need(story.ConversationLineIndex==line,"Important dialogue timed out");
+     Need(story.ConversationLineIndex==line,"Conversation beat mismatch");if(story.powerSharing!=null&&line==3)Need(story.AwaitingAcceptance&&!story.PlayerOfferedHelp,"Silent acceptance was not explicit");if(story.powerSharing!=null&&line>3)Need(story.PlayerOfferedHelp&&!story.PowersShared,"Acceptance/power timing wrong");story.Advance(3);Need(story.ConversationLineIndex==line,"Important dialogue timed out");
      story.ProcessDialogueInput(false);story.ProcessDialogueInput(true);for(int i=0;i<10;i++)story.ProcessDialogueInput(true);
      if(line<purposeBeats-1)Need(story.ConversationLineIndex==line+1,"Held Space skipped conversation beats");
     }

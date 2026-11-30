@@ -1,3 +1,15 @@
+## Incremental Refinement Queue01 - Task03 (awaiting human playtest)
+
+Task02 approved with beside-pool interaction correction. Forgiving bounded G placement, two highlighted responses (scroll select, LMB/Space confirm), concise spirit introduction and preserved transfer. [Queue, settings and validation](INCREMENTAL_REFINEMENT_QUEUE_01.md). No Task04 or scene/layout changes. No commit/push. Older statuses are historical.
+
+## Incremental Refinement Queue01 - Task02 (awaiting human playtest)
+
+Task01 approved. Rescue placement swapped: spirit below, rejuvenation pool above, existing ceiling trickle realigned. Three concise rescue lines; G and existing continuation retained. [Queue, settings and completion record](INCREMENTAL_REFINEMENT_QUEUE_01.md). Task03 menu remains pending. No commit/push. Older pending statuses are historical.
+
+## Incremental Refinement Queue01 - Task01 (awaiting human playtest)
+
+Ice Construction01 approved. Opening dialogue trimmed only; Space/Enter and getting up preserved. [Full pending queue and completion record](INCREMENTAL_REFINEMENT_QUEUE_01.md). Task02 needs separate approval. No commit/push. Older pending statuses are historical.
+
 ## Ice Construction01 - Continuity & Shape (awaiting human playtest)
 
 Onboarding03 approved. Small cave seam repairs, concise follow hint, smoother progressive ice joins, path-aligned ramps and curvature-controlled banking. Normal traction and existing controls preserved. Reload Valley01; tune Water > Water Ice Surface. [Changes, tuning, measurements and evidence](ICE_CONSTRUCTION_01.md). No commit/push; stop for human approval. Older entries are historical.

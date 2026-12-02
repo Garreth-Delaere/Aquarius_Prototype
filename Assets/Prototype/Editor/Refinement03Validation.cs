@@ -47,7 +47,7 @@ namespace Aquarius.Prototype.Editor
             s.bending.view.transform.LookAt(s.pondRestPoint.position);
             s.Advance(dt);
             Need(s.player.GetComponent<CharacterController>().bounds.min.y < s.pondRestPoint.parent.position.y - .5f, "Fixture climbed onto pool");
-            Need(s.CanPlaceAtPond && s.InteractionPrompt.StartsWith("G - place"), "Beside-pool reach/prompt");
+            Need(s.CanPlaceAtPond && s.InteractionPrompt.StartsWith("E - place"), "Beside-pool reach/prompt");
             var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             try
             {
@@ -57,7 +57,7 @@ namespace Aquarius.Prototype.Editor
                 Need(!s.CanPlaceAtPond && !s.TryInteract(), "Placement through wall");
             }
             finally { UnityEngine.Object.DestroyImmediate(wall); Physics.SyncTransforms(); }
-            Need(s.TryInteract(), "G placement beside pool");
+            Need(s.TryInteract(), "E placement beside pool");
             for (int i = 0; i < Mathf.CeilToInt((s.rejuvenationDuration + .1f) / dt); i++) s.Advance(dt);
             Need(s.SpiritPartiallyRejuvenated && s.RescueCount == 1, "Partial rejuvenation");
         }
@@ -120,7 +120,7 @@ namespace Aquarius.Prototype.Editor
                         s.player.ResetPlayer(); s.Advance(dt);
                         Need(!s.PlayerOfferedHelp && !s.PowersShared && !s.CompanionActivated && s.ChosenResponseIndex == -1 && s.SelectedResponseIndex == 0 &&
                             Vector3.Distance(s.spirit.position, s.spiritHome.position) < .02f, "Reset retained choice/rescue state");
-                        report.AppendLine($"PASS {1 / dt:F0}Hz response{response + 1}: ground beside pool G placement/prompt, wall/distance/elevation rejection, rejuvenation; wheel/arrows/LMB, held/refocus guards, exact introduction; identical objective/transfer/companion, jump/water/interaction blocking and reset. Poses/API input arranged, not human playtesting.");
+                        report.AppendLine($"PASS {1 / dt:F0}Hz response{response + 1}: ground beside pool E placement/prompt, wall/distance/elevation rejection, rejuvenation; wheel/arrows/LMB, held/refocus guards, exact introduction; identical objective/transfer/companion, jump/water/interaction blocking and reset. Poses/API input arranged, not human playtesting.");
                     }
                     finally { UnityEngine.Object.DestroyImmediate(actions); }
                 }

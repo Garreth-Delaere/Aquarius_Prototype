@@ -109,7 +109,7 @@ namespace Aquarius.Prototype
                 portableWater.ProcessStorageInput(portableDrawHeld,portableRefillHeld,dt);
                 if(portableRefillHeld&&portableEnabled)
                 {
-                    if(water.IsHeld){UpdateHeldWaterOffset(dt);water.SetTarget(ManipulationTarget,0);}
+                    if(water.IsHeld){UpdateHeldWaterOffset(dt);water.SetTarget(ManipulationTarget,0,holdDistance);}
                     return; // Returning/refilling never also draws or shoots on this frame.
                 }
             }
@@ -138,8 +138,8 @@ namespace Aquarius.Prototype
                     (Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.WindowsPlayer)) wheel /= 120f;
                 ApplyScrollDepth(wheel);
                 UpdateHeldWaterOffset(dt);
-                water.SetTarget(ManipulationTarget, swipe);
-                hint = "Hold LMB to freeze tail to tip; aim at ice + F to melt";
+                water.SetTarget(ManipulationTarget, swipe,holdDistance);
+                hint = "You can freeze it with LMB. Aim at ice + F to melt.";
                 // F has priority above; acquisition and shooting never consume the same press.
                 if (legacyUtilities && shootPressed && guideHeld && heldAtStart && !bendPressed && water.Projectiles != null)
                     water.Projectiles.TryShoot(new Ray(view.transform.position, view.transform.forward));
@@ -262,7 +262,7 @@ namespace Aquarius.Prototype
             {
                 if(progressiveStyle==null)progressiveStyle=new GUIStyle(GUI.skin.label){fontSize=18,wordWrap=true,normal={textColor=Color.white}};
                 var rect=new Rect(Screen.width-344,Screen.height-90,328,74);GUI.Box(rect,GUIContent.none);
-                GUI.Label(new Rect(rect.x+8,rect.y+5,312,30),"Hold LMB: freeze tail to tip | F: melt",progressiveStyle);
+                GUI.Label(new Rect(rect.x+8,rect.y+5,312,30),"LMB: freeze | F: melt",progressiveStyle);
                 GUI.Label(new Rect(rect.x+8,rect.y+33,312,38),Time.unscaledTime<progressiveMessageUntil?water.PartialFreezeMessage:"Guide the leading liquid",progressiveStyle);
             }
             if (water == null || !showLegacyFeedback) return;

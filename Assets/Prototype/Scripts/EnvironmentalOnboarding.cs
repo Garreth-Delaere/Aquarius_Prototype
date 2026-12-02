@@ -87,6 +87,9 @@ namespace Aquarius.Prototype
             if(windingParkour!=null&&windingParkour.ContainsPlayer){CurrentPrompt=windingParkour.CurrentPrompt;return;}
             if (movementRoom.Contains(at))
             {
+                // The winding cave has already taught movement. Its second room stays quiet;
+                // retain the legacy course prompts only in scenes without that onboarding.
+                if(windingParkour!=null)return;
                 if(expandedParkour&&at.z< -30)
                 {
                     if(at.y< -.35f)CurrentPrompt="Follow the low side ramp back to the takeoff rock";
@@ -111,7 +114,7 @@ namespace Aquarius.Prototype
             if (!bending.water.IsHeld && bending.AimedIce != null && !melted) { CurrentPrompt = "F - melt the ice you are aiming at"; return; }
             if (bending.water.IsHeld)
             {
-                if (at.z >= freezePromptStartZ && !frozen) CurrentPrompt = "Shape a way up, then hold LMB to freeze from the tail";
+                if (at.z >= freezePromptStartZ && !frozen) CurrentPrompt = "You can freeze it with LMB.";
                 else if (!scrolled) CurrentPrompt = "Scroll - push / pull water along your view";
             }
             else if ((!drawn && Vector3.Distance(player.transform.position, puddle.transform.position) < 6f) || bending.AimedWater)

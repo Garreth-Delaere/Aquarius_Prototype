@@ -21,9 +21,12 @@ namespace Aquarius.Prototype.Editor
         static void Setup(string path,int start=160,int capacity=160)
         {
             if(actions!=null)UnityEngine.Object.DestroyImmediate(actions);
-            EditorSceneManager.OpenScene(path);player=UnityEngine.Object.FindFirstObjectByType<FirstPersonMotor>();body=player.GetComponent<CharacterController>();input=player.GetComponent<StreamManipulator>();water=input.water;storage=input.portableWater;
+            EditorSceneManager.OpenScene(path);player=UnityEngine.Object.FindFirstObjectByType<FirstPersonMotor>();body=player.GetComponent<CharacterController>();input=player.GetComponent<StreamManipulator>();water=input.water;storage=input.portableWater;storage.requireGourdPickup=false;storage.gateWithTutorial=true;
             Need(storage!=null,"Storage not installed: "+path);
             typeof(FirstPersonMotor).GetMethod("Awake",Private).Invoke(player,null);actions=(InputActionAsset)typeof(FirstPersonMotor).GetField("actions",Private).GetValue(player);
+            // These fixtures exercise storage in isolation. Shared-key/dialogue priority is
+            // exercised with the narrative enabled by Refinement07Validation.
+            var narrative=player.GetComponent<CavernRescueOnboarding>();if(narrative!=null)narrative.enabled=false;
             water.Initialize();water.ResetWater();storage.startingQuantity=start;storage.maximumCapacity=capacity;storage.Initialize();
         }
         static void Place(Vector3 at)

@@ -34,6 +34,13 @@ namespace Aquarius.Prototype
         [Min(1)] public float gentleResponse = 28f;
         [Min(1)] public float fastResponse = 65f;
         [Min(1)] public float heldDrag = 7f;
+        [Header("Close-range sculpting (medium/far unchanged)")]
+        public bool closeRangeSculpting = true;
+        [Min(.5f)] public float closeRangeFullDistance = 2f;
+        [Min(.6f)] public float closeRangeFadeDistance = 3f;
+        [Range(.05f,1f)] public float closeRangeTailMultiplier = .2f;
+        [Range(.08f,.4f)] public float closeRangeHistorySpacing = .14f;
+        float manipulationDistance = float.PositiveInfinity;
         [Header("Held water motion")]
         [Min(0.1f)] public float followResponsiveness = 4.5f;
         [Min(0.1f)] public float maximumFollowSpeed = 12f;
@@ -210,7 +217,11 @@ namespace Aquarius.Prototype
             if (display != null) display.Show(this);
             return true;
         }
-        public void SetTarget(Vector3 position, float speed) { target = position; swipe = Mathf.Clamp01(speed); }
+        public void SetTarget(Vector3 position, float speed, float guideDistance = float.PositiveInfinity)
+        { target = position; swipe = Mathf.Clamp01(speed); manipulationDistance = guideDistance; }
+        float CloseRangeWeight => !closeRangeSculpting || float.IsInfinity(manipulationDistance) ? 0 :
+            1f-Mathf.SmoothStep(0,1,Mathf.InverseLerp(Mathf.Max(.5f,closeRangeFullDistance),
+                Mathf.Max(closeRangeFullDistance+.1f,closeRangeFadeDistance),manipulationDistance));
         // Storage transfers committed units only; this path never authorizes environmental emission.
         public int AddControlledWater(int requested,Vector3 origin)
         {
@@ -249,7 +260,7 @@ namespace Aquarius.Prototype
                 }
             magnetTimer = 0; gatherCursor = 0;
             IsHeld = drawing = false; selected.Clear(); selectedSet.Clear(); guide.Clear(); distances.Clear();
-            emission = 0; swipe = 0; followVelocity = Vector3.zero; AtLengthLimit = false;
+            emission = 0; swipe = 0; followVelocity = Vector3.zero; manipulationDistance = float.PositiveInfinity; AtLengthLimit = false;
         }
         public void ResetWater()
         {
@@ -719,7 +730,9 @@ namespace Aquarius.Prototype
             // The head records its actual smoothed trajectory. The tail travels along that
             // same curve every second, so only sufficiently fast motion can leave a long wake.
             guide[last] = guidedTarget;
-            if (Vector3.Distance(guide[last - 1], guide[last]) > 0.4f && guide.Count < 100)
+            float close = CloseRangeWeight;
+            float historySpacing = Mathf.Lerp(.4f,Mathf.Clamp(closeRangeHistorySpacing,.08f,.4f),close);
+            if (Vector3.Distance(guide[last - 1], guide[last]) > historySpacing && guide.Count < 100)
                 guide.Add(guidedTarget);
 
             guideLength = 0;
@@ -728,6 +741,10 @@ namespace Aquarius.Prototype
             float restingLength = Mathf.Clamp(compactTrailLength, 0.1f, maximum);
             float catchUp = Mathf.Lerp(Mathf.Max(0, gatheringSpeed), Mathf.Max(0, tailCatchUpSpeed),
                 Mathf.InverseLerp(0.1f, 0.75f, headSpeed));
+            // Angular gestures sweep fewer metres near the camera. Preserve more of that
+            // trajectory while moving, without changing stationary gathering or spring forces.
+            catchUp *= Mathf.Lerp(1,Mathf.Clamp(closeRangeTailMultiplier,.05f,1),
+                close*Mathf.InverseLerp(.15f,.6f,headSpeed));
             float excess = Mathf.Max(Mathf.Max(0, guideLength - maximum),
                 Mathf.Min(catchUp * dt, Mathf.Max(0, guideLength - restingLength)));
             AtLengthLimit = guideLength > maximum;

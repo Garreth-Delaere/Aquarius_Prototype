@@ -50,7 +50,7 @@ namespace Aquarius.Prototype
             "Water Spirit: Take a little of my power."
         };
         static readonly string[] WaterLines={
-            "Water Spirit: This water won't heal me. You can guide it."
+            "Water Spirit: With a bit of my power, you can guide water."
         };
         public FirstPersonMotor player;
         public StreamManipulator bending;
@@ -58,6 +58,7 @@ namespace Aquarius.Prototype
         public FirstPersonHeadBob cameraOwner;
         public EnvironmentalOnboarding tutorial;
         public Transform spirit,spiritHome,pondRestPoint;
+        public WaterGourdPickup gourdPickup;
         public Renderer[] spiritSurfaces;
         public Transform[] eyes;
         public AudioClip shortCry,longCry,recoverySound,cavernAmbience;
@@ -69,7 +70,7 @@ namespace Aquarius.Prototype
         [Min(.1f)] public float gettingUpDuration=.85f;
         [Range(0,1)] public float awakeningCameraDrop=.75f;
         [Header("Rescue interaction")]
-        public Key interactionKey=Key.G;
+        public Key interactionKey=Key.E;
         [Min(.5f)] public float pickupDistance=1.65f;
         [Min(1)] public float discoveryDistance=3.5f;
         [Min(.3f)] public float pondPlacementDistance=1.4f;
@@ -101,6 +102,10 @@ namespace Aquarius.Prototype
         readonly RaycastHit[] hits=new RaycastHit[16];
         float openingClock,recoveryClock,worldClock,cryClock,subtitleClock,successClock;
         int resetVersion;bool initialized,firstCry,secondCry,successSound;
+        bool interactionHeld=true;
+        public bool InteractionPressConsumed { get; private set; }
+        public bool HasInteractionTarget=>isActiveAndEnabled&&!ControlsLocked&&(CanPickUp||CanPlaceAtPond||(gourdPickup!=null&&gourdPickup.CanPickUp));
+        public bool BlocksSharedStorageKey=>isActiveAndEnabled&&(ControlsLocked||InteractionPressConsumed||HasInteractionTarget);
         bool continuationHeld=true,skipHeld=true;float openingFadeClock;
         public float GetUpDuration=>Mathf.Max(.1f,Mathf.Max(gettingUpDuration,openingFadeDuration));
         Vector3 placeStart,baseScale;Quaternion homeRotation;
@@ -144,7 +149,21 @@ namespace Aquarius.Prototype
             if(confirmed)continuationHeld=spaceHeld; // One frame cannot confirm and advance again.
             else ProcessDialogueInput(spaceHeld,focused);
             Advance(Time.unscaledDeltaTime,focused);
-            if(focused&&Cursor.lockState==CursorLockMode.Locked&&Keyboard.current!=null&&interactionKey!=Key.None&&Keyboard.current[interactionKey].wasPressedThisFrame)TryInteract();
+            ProcessInteractionInput(Keyboard.current!=null&&interactionKey!=Key.None&&Keyboard.current[interactionKey].isPressed,
+                focused&&Cursor.lockState==CursorLockMode.Locked);
+        }
+        // The narrative owns a successful environmental press until release, so the same
+        // held E cannot also refill/return water or place a just-picked-up spirit.
+        public bool ProcessInteractionInput(bool held,bool focused=true)
+        {
+            if(!Initialize())return false;
+            if(!focused){interactionHeld=true;InteractionPressConsumed=held;return false;}
+            bool pressed=held&&!interactionHeld;interactionHeld=held;
+            if(!held){InteractionPressConsumed=false;return false;}
+            if(ControlsLocked){InteractionPressConsumed=true;return false;}
+            if(InteractionPressConsumed||!pressed)return false;
+            if(!TryInteract())return false;
+            InteractionPressConsumed=true;UpdatePrompt();return true;
         }
         static int ReadChoiceDirection(Keyboard keyboard)
         {
@@ -211,7 +230,8 @@ namespace Aquarius.Prototype
                 {sharingPending=false;PowersShared=true;if(companion!=null)companion.BeginGuidance();}
             }
             AnimateSpirit(dt);
-            if(companion!=null&&companion.IsActive)companion.Advance(dt,!focused||CurrentConversation!=Conversation.None);
+            if(companion!=null&&companion.IsActive)companion.Advance(dt,!focused||CurrentConversation!=Conversation.None||
+                (tutorial!=null&&tutorial.traversal!=null&&tutorial.traversal.IndependenceHintActive));
             if(focused&&(CurrentConversation!=Conversation.None||sharingPending))
             {
                 Vector3 toward=bending.view.transform.position-spirit.position;toward.y=0;
@@ -348,6 +368,7 @@ namespace Aquarius.Prototype
         {
             if(!initialized)return;
             CurrentConversation=Conversation.None;ConversationLineIndex=0;
+            interactionHeld=true;InteractionPressConsumed=true;
             SelectedResponseIndex=0;ChosenResponseIndex=-1;choiceConfirmHeld=true;
             PlayerOfferedHelp=SharedPurposeEstablished=OrdinaryWaterArrived=OrdinaryWaterIntroduced=PowersShared=false;sharingPending=false;sharingClock=0;if(powerSharing!=null)powerSharing.ResetEffect();
             if(companion!=null)companion.ResetCompanion();
@@ -391,6 +412,7 @@ namespace Aquarius.Prototype
             if(!Initialize()||ControlsLocked)return false;
             if(CanPickUp){Phase=RescuePhase.CarryingSpirit;SpiritDiscovered=true;voice.Stop();CurrentSubtitle=null;ApplyPresentation();return true;}
             if(CanPlaceAtPond){placeStart=spirit.position;recoveryClock=0;successSound=false;Phase=RescuePhase.Rejuvenating;ApplyPresentation();return true;}
+            if(gourdPickup!=null&&gourdPickup.TryCollect()){UpdatePrompt();return true;}
             return false; // Never drop the creature into an arbitrary gap or consume unrelated water.
         }
         void AnimateSpirit(float dt)
@@ -432,10 +454,11 @@ namespace Aquarius.Prototype
         {
             InteractionPrompt=null;
             if(CurrentConversation!=Conversation.None)return;
-            if(stageBEnabled&&SharedPurposeEstablished&&!OrdinaryWaterIntroduced)InteractionPrompt="Follow the spirit to the water.";
             if(Phase==RescuePhase.SeekingSpirit&&SpiritDiscovered)InteractionPrompt=CanPickUp?interactionKey+" - gently pick up the weakened creature":"Move closer to the weakened creature";
             if(Phase==RescuePhase.CarryingSpirit)InteractionPrompt=CanPlaceAtPond?interactionKey+" - place the creature in the glowing pool":"Carry the creature to the glowing pool";
             if(Phase==RescuePhase.Rejuvenating)InteractionPrompt="The creature is beginning to stir...";
+            if(!ControlsLocked&&!CanPickUp&&!CanPlaceAtPond&&gourdPickup!=null&&gourdPickup.CanPickUp)
+                InteractionPrompt=interactionKey+" \u2014 Pick up water gourd.";
         }
         void OnGUI()
         {

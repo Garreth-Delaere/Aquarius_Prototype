@@ -14,7 +14,7 @@ namespace Aquarius.Prototype.Editor
   public static void Unlock(CavernRescueOnboarding story,float dt)
   {
    var motor=story.player;var input=story.bending;var body=motor.GetComponent<CharacterController>();story.SkipOpening();
-   Place(motor,input.view,story.spiritHome.position+new Vector3(.2f,-.2f,-.5f),story.spirit.position,dt);story.Advance(dt);Need(story.TryInteract(),"Actual G pickup failed");
+   Place(motor,input.view,story.spiritHome.position+new Vector3(.2f,-.2f,-.5f),story.spirit.position,dt);story.Advance(dt);Need(story.TryInteract(),"Actual E pickup failed");
    Place(motor,input.view,story.pondRestPoint.position+new Vector3(.8f,-.27f,.4f),story.pondRestPoint.position,dt);story.Advance(dt);Need(story.TryInteract(),"Actual pond placement failed");
    for(int i=0;i<Mathf.CeilToInt((story.rejuvenationDuration+.1f)/dt);i++)story.Advance(dt);
    Need(story.SkipCurrentConversation()&&story.SharedPurposeEstablished,"Shared purpose skip");

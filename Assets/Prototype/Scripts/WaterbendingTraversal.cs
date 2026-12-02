@@ -1,41 +1,101 @@
 using UnityEngine;
 namespace Aquarius.Prototype
 {
- [DefaultExecutionOrder(250)]
- public sealed class WaterbendingTraversal:MonoBehaviour
- {
-  public FirstPersonMotor player;public CavernRescueOnboarding story;public WaterbendingEducation education;public Transform space;
-  public Transform[] companionPoints;
-  public Bounds startArea=new Bounds(new Vector3(10,1,2),new Vector3(8,8,7));
-  public Bounds revealArea=new Bounds(new Vector3(0,4,10.5f),new Vector3(4.5f,4,5));
-  [Min(5)]public float firstHintDelay=15,secondHintDelay=28,ascentHintDelay=20;
-  [Range(18,32)]public int fontSize=24;
-  public bool FirstCrossing {get;private set;}public bool SecondCrossing {get;private set;}public bool Ascended {get;private set;}public bool ExitReached {get;private set;}public bool ValleyObjectiveIntroduced {get;private set;}
-  public string CurrentHint {get;private set;}int resetVersion=-1,stage=-1;float age,revealAge;
-  readonly AdventureDialoguePresentation presentation=new AdventureDialoguePresentation();
-  void LateUpdate(){Evaluate(Time.deltaTime);}
-  public void Evaluate(float dt)
-  {
-   if(player==null||story==null||space==null||dt<=0)return;
-   if(resetVersion!=player.ResetVersion){resetVersion=player.ResetVersion;FirstCrossing=SecondCrossing=Ascended=ExitReached=ValleyObjectiveIntroduced=false;stage=-1;age=revealAge=0;CurrentHint=null;if(story.companion!=null){story.companion.ClearFocus();story.companion.FacingTarget=null;}}
-   if(!story.PowersShared)return;
-   var at=space.InverseTransformPoint(player.transform.position);age+=dt;
-   // Spatial crossing evidence accepts alternate constructions, not a prescribed landing shape.
-   if(at.x>=21&&at.x<=33&&at.z>=-6.5f&&at.z<=20.5f&&at.y>=.15f)FirstCrossing=true;
-   if(FirstCrossing&&at.z>=13&&at.z<=20.5f&&at.x>=20.5f&&at.x<=33&&at.y>=.65f)SecondCrossing=true;
-   if(SecondCrossing&&((at.x>=11.5f&&at.x<=18.5f&&at.z>=13.5f&&at.z<=20&&at.y>=3.4f)||(revealArea.Contains(at)&&at.y>=2.6f)))Ascended=true;
-   if(Ascended&&((revealArea.Contains(at)&&at.y>=2.6f)||(at.z>8&&at.x<2.5f)||(at.z>21&&at.z<70))){ExitReached=true;ValleyObjectiveIntroduced=true;}
-   int next=ExitReached?4:Ascended?3:SecondCrossing?2:FirstCrossing?1:0;
-   if(next!=stage){stage=next;age=0;if(story.companion!=null&&companionPoints!=null&&stage<companionPoints.Length)story.companion.FocusOn(companionPoints[stage]);}
-   CurrentHint=null;
-   if(ExitReached){revealAge+=dt;if(story.companion!=null){story.companion.FacingTarget=revealAge<7?story.fountainGoal:null;if(revealAge>=7)story.companion.ClearFocus();}if(revealAge<7)CurrentHint="Water Spirit: The fountain is on the shorter spire.";return;}
-   if(education!=null&&(!education.Completed||!string.IsNullOrEmpty(education.CurrentHint)))return;
-   if(stage==0&&!startArea.Contains(at)){age=0;return;}
-   float delay=stage==0?firstHintDelay:stage==1?secondHintDelay:ascentHintDelay;
-   if(age>=delay&&(age-delay)%30<7)CurrentHint=stage==0?"Water Spirit: Your ice can carry you.":stage==1?"Water Spirit: Find a way across.":stage==2?"Water Spirit: Build upward.":null;
-  }
-  void OnGUI(){if(story==null||story.ControlsLocked||string.IsNullOrEmpty(CurrentHint)||!string.IsNullOrEmpty(story.bending.water.FreezeMessage))return;int old=GUI.depth;GUI.depth=-89;presentation.Draw(CurrentHint,false,fontSize);GUI.depth=old;}
- }
+    [DefaultExecutionOrder(250)]
+    public sealed class WaterbendingTraversal : MonoBehaviour
+    {
+        public FirstPersonMotor player;
+        public CavernRescueOnboarding story;
+        public WaterbendingEducation education;
+        public Transform space;
+        public Transform[] companionPoints;
+        public Bounds startArea = new Bounds(new Vector3(10,1,.5f),new Vector3(8,8,14));
+        public Bounds revealArea = new Bounds(new Vector3(0,4,10.5f),new Vector3(4.5f,4,5));
+        [HideInInspector] public float firstHintDelay=15,secondHintDelay=28,ascentHintDelay=20;
+        [Range(3,8)] public float independenceHintDuration=5;
+        [Range(1,4)] public float firstInvitationInset=2.5f;
+        [Range(18,32)] public int fontSize=24;
+        public bool FirstCrossing { get; private set; }
+        public bool SecondCrossing { get; private set; }
+        public bool Ascended { get; private set; }
+        public bool ExitReached { get; private set; }
+        public bool ValleyObjectiveIntroduced { get; private set; }
+        public bool InvitedIndependentCrossing { get; private set; }
+        public bool IndependenceHintActive => invitationRemaining>0;
+        public string CurrentHint { get; private set; }
+        int resetVersion=-1,stage=-1;
+        float revealAge,invitationRemaining;
+        readonly AdventureDialoguePresentation presentation=new AdventureDialoguePresentation();
+        void LateUpdate(){Evaluate(Time.deltaTime,Application.isFocused&&Cursor.lockState==CursorLockMode.Locked);}
+        public void Evaluate(float dt,bool presentationAvailable=true)
+        {
+            if(player==null||story==null||space==null||dt<=0)return;
+            var companion=story.companion;
+            if(resetVersion!=player.ResetVersion)
+            {
+                resetVersion=player.ResetVersion;
+                FirstCrossing=SecondCrossing=Ascended=ExitReached=ValleyObjectiveIntroduced=InvitedIndependentCrossing=false;
+                stage=-1;revealAge=invitationRemaining=0;CurrentHint=null;
+                if(companion!=null){companion.CancelLead();companion.ClearFocus();companion.FacingTarget=null;}
+            }
+            CurrentHint=null;
+            if(!story.PowersShared)return;
+            var at=space.InverseTransformPoint(player.transform.position);
+            if(presentationAvailable&&!story.ControlsLocked)invitationRemaining=Mathf.Max(0,invitationRemaining-dt);
+            // Preserve spatial evidence: alternate ice shapes, lanes and elevations are valid.
+            if(at.x>=21&&at.x<=33&&at.z>=-6.5f&&at.z<=20.5f&&at.y>=.15f)FirstCrossing=true;
+            if(FirstCrossing&&at.z>=13&&at.z<=20.5f&&at.x>=20.5f&&at.x<=33&&at.y>=.65f)SecondCrossing=true;
+            if(SecondCrossing&&((at.x>=11.5f&&at.x<=18.5f&&at.z>=13.5f&&at.z<=20&&at.y>=3.4f)||(revealArea.Contains(at)&&at.y>=2.6f)))Ascended=true;
+            if(Ascended&&((revealArea.Contains(at)&&at.y>=2.6f)||(at.z>8&&at.x<2.5f)||(at.z>21&&at.z<70)))
+                {ExitReached=true;ValleyObjectiveIntroduced=true;}
+            int next=ExitReached?4:Ascended?3:SecondCrossing?2:FirstCrossing?1:0;
+            if(next!=stage)
+            {
+                stage=next;
+                if(companion!=null)
+                {
+                    companion.CancelLead();
+                    if(stage>=3&&companionPoints!=null&&companionPoints.Length>4)companion.FocusOn(companionPoints[4]);
+                }
+            }
+            if(companion!=null&&companion.IsActive&&story.OrdinaryWaterIntroduced&&stage<3&&
+                companionPoints!=null&&companionPoints.Length>stage+1)
+            {
+                bool onBank=stage==0?startArea.Contains(at)&&at.y>=-.1f:
+                    stage==1?at.x>=21&&at.x<=33&&at.y>=.15f:at.x>=20.5f&&at.x<=33&&at.y>=.65f;
+                if(onBank)
+                {
+                    if(stage==0&&!InvitedIndependentCrossing&&at.x>=startArea.max.x-firstInvitationInset&&
+                        presentationAvailable&&!story.ControlsLocked)
+                    {InvitedIndependentCrossing=true;invitationRemaining=independenceHintDuration;}
+                    // Show the invitation near the takeoff edge before allowing departure.
+                    // It is nonblocking: water manipulation and movement stay available.
+                    if((stage!=0||InvitedIndependentCrossing)&&!IndependenceHintActive)
+                        companion.LeadTo(companionPoints[stage+1],companionPoints[stage]);
+                }
+                else if(at.y<-.3f)
+                {
+                    // A fall uses the approved nearby follow/recovery system; retrying the bank
+                    // reissues the same destination without repeating the invitation.
+                    companion.CancelLead();companion.ClearFocus();
+                }
+            }
+            if(ExitReached)
+            {
+                invitationRemaining=0;revealAge+=dt;
+                if(companion!=null){companion.FacingTarget=revealAge<7?story.fountainGoal:null;if(revealAge>=7)companion.ClearFocus();}
+                if(revealAge<7)CurrentHint="Water Spirit: The fountain is on the shorter spire.";
+                return;
+            }
+            if(IndependenceHintActive)CurrentHint="Water Spirit: I'll wait for you on the other side.";
+            // Destination placement replaces repeated solution hints; contextual controls remain
+            // owned by WaterbendingEducation. No water is generated or shaped here.
+        }
+        void OnGUI()
+        {
+            if(story==null||story.ControlsLocked||string.IsNullOrEmpty(CurrentHint)||
+                (!IndependenceHintActive&&!string.IsNullOrEmpty(story.bending.water.FreezeMessage)))return;
+            int old=GUI.depth;GUI.depth=-89;presentation.Draw(CurrentHint,false,fontSize);GUI.depth=old;
+        }
+    }
 }
-
-

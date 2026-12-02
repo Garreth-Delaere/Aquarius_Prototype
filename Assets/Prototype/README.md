@@ -1,3 +1,19 @@
+## Incremental Refinement Queue01 - Task08 (awaiting human playtest)
+
+Task07 approved. Physical E-pickup gourd on pre-mouth ledge replaces Valley auto-unlock; HUD/Q/E available after pickup. R retains acquired gourd/remaining water; scene reload resets acquisition. Sandbox storage is immediate. [Queue, placement screenshot, settings and validation](INCREMENTAL_REFINEMENT_QUEUE_01.md). No further phase, commit or push. Older statuses are historical.
+
+## Incremental Refinement Queue01 - Task07 (awaiting human playtest)
+
+Task06 approved. E picks up/places the spirit; contextual consume-until-release priority prevents the same press from also operating storage. Hold E still refills/returns away from targets. [Queue, bindings and validation](INCREMENTAL_REFINEMENT_QUEUE_01.md). No physical gourd pickup or Task08. No commit/push. Older statuses are historical.
+
+## Incremental Refinement Queue01 - Task06 (awaiting human playtest)
+
+Close-range gestures retain longer, finer snake paths below3m; stationary compaction and medium/far behaviour preserved. Concise freeze wording; first-bank invitation is shown before companion departure. [Queue, tuning, comparison and validation](INCREMENTAL_REFINEMENT_QUEUE_01.md). No Task07 or commit/push. Older statuses are historical.
+
+## Incremental Refinement Queue01 - Task05 (awaiting human playtest)
+
+Task04 approved. Reduced parkour instructions, one concise water introduction and companion destination flight/wait at mandatory crossings. Fall recovery and alternate spatial landings preserved. [Queue, settings and validation](INCREMENTAL_REFINEMENT_QUEUE_01.md). Cinematic and water simulation unchanged; Task06 remains pending. No commit/push. Older statuses are historical.
+
 ## Incremental Refinement Queue01 - Task04 (awaiting human playtest)
 
 Task03 approved. W/S response selection, smooth spirit facing and a four-second mystical power transfer with acquisition near3.1s. Water/ice/layout and companion travel preserved. [Queue, tuning and validation](INCREMENTAL_REFINEMENT_QUEUE_01.md). Task05 remains pending; no commit/push. Older statuses are historical.

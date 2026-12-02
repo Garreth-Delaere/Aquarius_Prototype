@@ -202,3 +202,15 @@ Task03: Task02 human approved with placement correction. Capsule-based bounded r
 
 
 Task04 authorized after Task03 approval: W/S choices and conversation-facing correction, four-second pooled mystical power transfer; acquisition/unlock at78%, then nonblocking fade. No Task05 guidance work begun. Awaiting playtest; settings/evidence in INCREMENTAL_REFINEMENT_QUEUE_01.md.
+
+
+Task05 after Task04 approval: specified parkour hints reduced/removed, concise water introduction, lead-to-destination/wait/reunite at mandatory crossings using existing markers/recovery. One initial encouragement; subsequent challenges silent. No water tuning or Task06. Awaiting human approval; details in INCREMENTAL_REFINEMENT_QUEUE_01.md.
+
+
+Task06 authorized: localized close-distance tail/history tuning, preserving stationary compaction and3m+ behaviour; exact LMB explanation/no-low wording; broadened first-bank invitation trigger near edge and display-before-departure. Before/after identical-input comparisons use actual old/new code. Awaiting human approval; Task07 remains pending. See INCREMENTAL_REFINEMENT_QUEUE_01.md.
+
+
+Task07 after full Task06 approval: unified E for spirit pickup/placement, environmental priority plus consume-until-release, contextual storage hint and dialogue/reset edge protection. Close-range water unchanged. No physical gourd pickup; Task08 awaits separate authorization. See INCREMENTAL_REFINEMENT_QUEUE_01.md.
+
+
+Task08 after Task07 approval: static placeholder gourd near cave mouth, intentional E acquisition with shared-input release protection, existing reserve/HUD and brief nonblocking Q/E help. R retains owned gourd/remaining water; fresh scene restores pickup. Sandbox unrestricted. Final component quest/crafting remains banked. Awaiting human approval; see INCREMENTAL_REFINEMENT_QUEUE_01.md.

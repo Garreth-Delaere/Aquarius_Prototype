@@ -23751,10 +23751,11 @@ MonoBehaviour:
   drawingDistance: 2.5
   drawKey: 31
   refillKey: 19
-  gateWithTutorial: 1
+  gateWithTutorial: 0
   allowReturningControlledWater: 1
   showIndicator: 1
   indicatorFontSize: 18
+  requireGourdPickup: 0
 --- !u!114 &955310020
 MonoBehaviour:
   m_ObjectHideFlags: 0

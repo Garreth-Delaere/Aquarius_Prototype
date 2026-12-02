@@ -33,6 +33,22 @@ namespace Aquarius.Prototype
         [Min(0)] public float slideSlopeInfluence=1;
         [Min(.1f)] public float slideExitDeceleration=18;
         [Min(0)] public float slideAirSteering=2;
+        [Header("Frozone01 experiment - active guided construction only")]
+        public bool enableFrozoneMovement=true;
+        [Min(.1f)] public float guidedTractionAcceleration=14;
+        [Min(0)] public float guidedSteepAcceleration=1.5f;
+        [Range(0,60)] public float guidedTractionFalloffStart=10;
+        [Range(15,80)] public float guidedTractionFalloffEnd=48;
+        [Min(0)] public float guidedSlopeInfluence=1.15f;
+        [Tooltip("Blends changes in committed path grade; persistent steep grades still lose traction.")]
+        [Range(.01f,.3f)] public float guidedNormalResponse=.12f;
+        [Min(0)] public float guidedCoastDrag=.8f;
+        [Min(0)] public float guidedSteeringAcceleration=18;
+        [Min(.1f)] public float guidedMaximumSpeed=9;
+        [Min(.1f)] public float guidedExitDeceleration=18;
+        public bool IsFrozoneSliding {get;private set;}
+        public bool RecoveringGuidedTraction=>guidedRecovery;
+        StreamManipulator guidedBending;bool guidedRecovery;Vector3 guidedSurfaceNormal=Vector3.up;
         public bool IsCrouched { get; private set; }
         public bool IsSliding { get; private set; }
         public bool StandingBlocked { get; private set; }
@@ -71,6 +87,7 @@ namespace Aquarius.Prototype
         void Awake()
         {
             controller = GetComponent<CharacterController>();
+            guidedBending=GetComponent<StreamManipulator>();
             InitializeShape();
             ledge = GetComponent<PlayerLedgeClimb>();
             fallDamage = GetComponent<PlayerFallDamage>();
@@ -83,7 +100,7 @@ namespace Aquarius.Prototype
             sprint = actions.FindAction("Player/Sprint", false);
         }
         void OnEnable() { move?.Enable(); jump?.Enable(); sprint?.Enable(); }
-        void OnDisable() { jumpBufferRemaining = 0; move?.Disable(); jump?.Disable(); sprint?.Disable(); }
+        void OnDisable() { IsFrozoneSliding=guidedRecovery=false;jumpBufferRemaining = 0; move?.Disable(); jump?.Disable(); sprint?.Disable(); }
         void OnDestroy() { if (actions != null) Destroy(actions); }
 
         void Update()
@@ -115,7 +132,7 @@ namespace Aquarius.Prototype
             jumpBufferRemaining = Mathf.Max(0, jumpBufferRemaining - dt);
             if (ledge != null && ledge.IsClimbing)
             {
-                IsSliding=false;slideAirborne=false;fallDamage?.CancelFall();
+                IsSliding=IsFrozoneSliding=guidedRecovery=false;slideAirborne=false;fallDamage?.CancelFall();
                 jumpBufferRemaining = 0; // Jump presses during a climb must not bounce off its landing.
                 bool advancing = ledge.Advance(dt);
                 horizontalVelocity = Vector3.zero;
@@ -140,7 +157,19 @@ namespace Aquarius.Prototype
             // use the current probe so one stale grounded frame cannot erase slide momentum.
             if(wasSliding&&!supported)grounded=false;
             var supportIce=GroundIce;bool onIce=supported&&supportIce!=null&&supportIce.IsSolid;
-            bool canSlide=enableIceSliding&&!IsCrouched&&grounded&&(wasSliding||controller.isGrounded||groundedLastMove)&&verticalVelocity<=0&&onIce;
+            bool wasGuided=IsFrozoneSliding;
+            IsFrozoneSliding=enableFrozoneMovement&&!ExternalInputBlocked&&!IsCrouched&&onIce&&grounded&&
+                guidedBending!=null&&guidedBending.IsGuidedInputHeld&&guidedBending.GuidedFrontAvailable;
+            if(IsFrozoneSliding)
+            {
+                Vector3 gradeNormal=normal;
+                if(supportIce.Surface.TryGetPathNormal(controller.bounds.center-Vector3.up*(controller.height*.5f),out var pathNormal))gradeNormal=pathNormal;
+                guidedSurfaceNormal=wasGuided?Vector3.Slerp(guidedSurfaceNormal,gradeNormal,
+                    1-Mathf.Exp(-dt/Mathf.Max(.01f,guidedNormalResponse))).normalized:gradeNormal;
+            }
+            if(wasGuided&&!IsFrozoneSliding)guidedRecovery=true;
+            if(ExternalInputBlocked){IsFrozoneSliding=guidedRecovery=false;}
+            bool canSlide=!IsFrozoneSliding&&enableIceSliding&&!IsCrouched&&grounded&&(wasSliding||controller.isGrounded||groundedLastMove)&&verticalVelocity<=0&&onIce;
             IsSliding=canSlide;
             if(IsSliding&&!wasSliding)horizontalVelocity=Vector3.ClampMagnitude(actualHorizontalVelocity*slideEntryRetention,maximumSlideSpeed);
             if(wasSliding&&!IsSliding){if(!supported||(!controller.isGrounded&&!groundedLastMove))slideAirborne=true;else tractionRecovery=true;}
@@ -148,7 +177,14 @@ namespace Aquarius.Prototype
             if(slideAirborne&&!controller.isGrounded&&!groundedLastMove)grounded=false;
             if (grounded && verticalVelocity <= 0f)
             {
-                if(IsSliding)
+                if(IsFrozoneSliding)
+                    AdvanceGuidedTraction(desired,input,guidedSurfaceNormal,dt);
+                else if(guidedRecovery)
+                {
+                    horizontalVelocity=Vector3.MoveTowards(horizontalVelocity,desired,Mathf.Max(.1f,guidedExitDeceleration)*dt);
+                    if((horizontalVelocity-desired).sqrMagnitude<.0025f)guidedRecovery=false;
+                }
+                else if(IsSliding)
                 {
                     Vector3 downhill=Vector3.ProjectOnPlane(Vector3.down*gravity,normal);downhill.y=0;
                     horizontalVelocity+=downhill*Mathf.Max(0,slideSlopeInfluence)*dt;
@@ -165,8 +201,12 @@ namespace Aquarius.Prototype
                 {horizontalVelocity=Vector3.MoveTowards(horizontalVelocity,desired,Mathf.Max(.1f,slideExitDeceleration)*dt);if((horizontalVelocity-desired).sqrMagnitude<.0025f)tractionRecovery=false;}
                 else horizontalVelocity = desired;
                 verticalVelocity = -2f;
-                if(IsSliding)verticalVelocity=Mathf.Min(-2,-(normal.x*horizontalVelocity.x+normal.z*horizontalVelocity.z)/Mathf.Max(.1f,normal.y)-.5f);
-                if (steep&&!IsSliding)
+                if(IsSliding||IsFrozoneSliding)
+                {
+                    var adhesionNormal=IsFrozoneSliding?guidedSurfaceNormal:normal;
+                    verticalVelocity=Mathf.Min(-2,-(adhesionNormal.x*horizontalVelocity.x+adhesionNormal.z*horizontalVelocity.z)/Mathf.Max(.1f,adhesionNormal.y)-.5f);
+                }
+                if (steep&&!IsSliding&&!IsFrozoneSliding)
                 {
                     Vector3 downhill = Vector3.ProjectOnPlane(Vector3.down, normal).normalized;
                     Vector3 flatDownhill = new Vector3(downhill.x, 0f, downhill.z).normalized;
@@ -177,9 +217,14 @@ namespace Aquarius.Prototype
                 }
                 // Supported steep slopes can also be jumped from. Suppress the sliding
                 // impulse on takeoff so steering can pull the player away from the snag.
-                if (jumpRequested) StartJump(IsSliding?horizontalVelocity:desired);
+                if (jumpRequested) StartJump(IsSliding||IsFrozoneSliding||guidedRecovery?horizontalVelocity:desired);
             }
-            else horizontalVelocity = Vector3.MoveTowards(horizontalVelocity, desired, (slideAirborne?slideAirSteering:airAcceleration) * dt);
+            else
+            {
+                float acceleration=slideAirborne?slideAirSteering:guidedRecovery?Mathf.Min(airAcceleration,guidedExitDeceleration):airAcceleration;
+                horizontalVelocity=Vector3.MoveTowards(horizontalVelocity,desired,Mathf.Max(0,acceleration)*dt);
+                if(guidedRecovery&&(horizontalVelocity-desired).sqrMagnitude<.0025f)guidedRecovery=false;
+            }
             verticalVelocity = Mathf.Max(verticalVelocity - gravity * dt, -35f);
             if(IsSliding)fallDamage?.CancelFall();else fallDamage?.TrackDescent(verticalVelocity);
             Vector3 beforeMove = transform.position;
@@ -189,17 +234,45 @@ namespace Aquarius.Prototype
             // Retain integrated momentum on unobstructed moves: tiny frame displacements
             // can round to zero, especially far from the world origin. A side hit
             // still trims velocity to actual motion so walls cannot accumulate speed.
-            if((IsSliding||slideAirborne)&&(flags&CollisionFlags.Sides)!=0)horizontalVelocity=actualHorizontalVelocity;
+            if((flags&CollisionFlags.Sides)!=0)
+            {
+                // Bound stored momentum on impact without adopting a sideways capsule depenetration as steering.
+                if(IsFrozoneSliding||guidedRecovery)horizontalVelocity=Vector3.ClampMagnitude(horizontalVelocity,actualHorizontalVelocity.magnitude);
+                else if(IsSliding||slideAirborne)horizontalVelocity=actualHorizontalVelocity;
+            }
             if (fallDamage != null && fallDamage.CompleteStep(flags,controller)) { ResetPlayer(); return; }
             if (SprintRequested && grounded) SprintDistance += Vector3.ProjectOnPlane(transform.position - beforeMove, Vector3.up).magnitude;
             if (!grounded && ledge != null && ledge.TryBegin(input, verticalVelocity, timeSinceJump)) jumpBufferRemaining = 0;
             if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;
             // Consume on the landing frame; the upward movement begins on the next simulation step.
             if ((flags & CollisionFlags.Below) != 0 && verticalVelocity <= 0 && jumpBufferRemaining > 0 &&
-                (ledge == null || !ledge.IsClimbing)) StartJump(IsSliding||slideAirborne?horizontalVelocity:desired);
+                (ledge == null || !ledge.IsClimbing)) StartJump(IsSliding||slideAirborne||IsFrozoneSliding||guidedRecovery?horizontalVelocity:desired);
+        }
+        void AdvanceGuidedTraction(Vector3 desired,Vector2 input,Vector3 normal,float dt)
+        {
+            // Reuse banked sliding's projected gravity; ordinary movement never enters this branch.
+            Vector3 downhill=Vector3.ProjectOnPlane(Vector3.down*gravity,normal);downhill.y=0;
+            horizontalVelocity=Vector3.MoveTowards(horizontalVelocity,Vector3.zero,Mathf.Max(0,guidedCoastDrag)*dt);
+            horizontalVelocity+=downhill*Mathf.Max(0,guidedSlopeInfluence)*dt;
+            if(input.sqrMagnitude>.001f)
+            {
+                Vector3 direction=desired.normalized;
+                // Grade along the input direction separates ascent from banking in a curve.
+                float angle=Mathf.Atan2(Mathf.Abs(Vector3.Dot(normal,direction)),Mathf.Max(.17f,normal.y))*Mathf.Rad2Deg;
+                float slip=Mathf.SmoothStep(0,1,Mathf.InverseLerp(guidedTractionFalloffStart,
+                    Mathf.Max(guidedTractionFalloffStart+1,guidedTractionFalloffEnd),angle));
+                float drive=Mathf.Lerp(guidedTractionAcceleration,guidedSteepAcceleration,slip);
+                float along=Vector3.Dot(horizontalVelocity,direction);
+                if(along<desired.magnitude)horizontalVelocity+=direction*Mathf.Min(desired.magnitude-along,Mathf.Max(0,drive)*dt);
+                // Carve laterally without rotating backward downhill momentum into an uphill boost.
+                Vector3 lateral=horizontalVelocity-direction*Vector3.Dot(horizontalVelocity,direction);
+                horizontalVelocity-=Vector3.ClampMagnitude(lateral,Mathf.Max(0,guidedSteeringAcceleration)*dt);
+            }
+            horizontalVelocity=Vector3.ClampMagnitude(horizontalVelocity,Mathf.Max(.1f,guidedMaximumSpeed));
         }
         void StartJump(Vector3 desired)
         {
+            if(IsFrozoneSliding){IsFrozoneSliding=false;guidedRecovery=true;}
             if(IsSliding){slideAirborne=true;IsSliding=false;}
             jumpBufferRemaining = 0; timeSinceJump = 0; JumpCount++;
             verticalVelocity = Mathf.Sqrt(2f * gravity * jumpHeight);
@@ -257,6 +330,7 @@ namespace Aquarius.Prototype
         }
         public void ResetPlayer()
         {
+            IsFrozoneSliding=guidedRecovery=false;guidedBending?.StopGuided();
             fallDamage?.ResetForRespawn();
             ledge?.Cancel(); jumpBufferRemaining = 0; timeSinceJump = 100f; ResetVersion++;
             controller.enabled = false;

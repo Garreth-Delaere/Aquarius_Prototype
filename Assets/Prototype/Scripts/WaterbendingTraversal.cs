@@ -8,6 +8,7 @@ namespace Aquarius.Prototype
         public CavernRescueOnboarding story;
         public WaterbendingEducation education;
         public Transform space;
+        public GuidedTraversalChamber guidedChamber;
         public Transform[] companionPoints;
         public Bounds startArea = new Bounds(new Vector3(10,1,.5f),new Vector3(8,8,14));
         public Bounds revealArea = new Bounds(new Vector3(0,4,10.5f),new Vector3(4.5f,4,5));
@@ -46,7 +47,7 @@ namespace Aquarius.Prototype
             if(at.x>=21&&at.x<=33&&at.z>=-6.5f&&at.z<=20.5f&&at.y>=.15f)FirstCrossing=true;
             if(FirstCrossing&&at.z>=13&&at.z<=20.5f&&at.x>=20.5f&&at.x<=33&&at.y>=.65f)SecondCrossing=true;
             if(SecondCrossing&&((at.x>=11.5f&&at.x<=18.5f&&at.z>=13.5f&&at.z<=20&&at.y>=3.4f)||(revealArea.Contains(at)&&at.y>=2.6f)))Ascended=true;
-            if(Ascended&&((revealArea.Contains(at)&&at.y>=2.6f)||(at.z>8&&at.x<2.5f)||(at.z>21&&at.z<70)))
+            if(Ascended&&(guidedChamber==null||guidedChamber.Completed)&&((revealArea.Contains(at)&&at.y>=2.6f)||(at.z>8&&at.x<2.5f)||(at.z>21&&at.z<70)))
                 {ExitReached=true;ValleyObjectiveIntroduced=true;}
             int next=ExitReached?4:Ascended?3:SecondCrossing?2:FirstCrossing?1:0;
             if(next!=stage)
@@ -55,7 +56,7 @@ namespace Aquarius.Prototype
                 if(companion!=null)
                 {
                     companion.CancelLead();
-                    if(stage>=3&&companionPoints!=null&&companionPoints.Length>4)companion.FocusOn(companionPoints[4]);
+                    if(stage>=3&&(guidedChamber==null||guidedChamber.Completed)&&companionPoints!=null&&companionPoints.Length>4)companion.FocusOn(companionPoints[4]);
                 }
             }
             if(companion!=null&&companion.IsActive&&story.OrdinaryWaterIntroduced&&stage<3&&
@@ -65,12 +66,11 @@ namespace Aquarius.Prototype
                     stage==1?at.x>=21&&at.x<=33&&at.y>=.15f:at.x>=20.5f&&at.x<=33&&at.y>=.65f;
                 if(onBank)
                 {
-                    if(stage==0&&!InvitedIndependentCrossing&&at.x>=startArea.max.x-firstInvitationInset&&
-                        presentationAvailable&&!story.ControlsLocked)
+                    if(stage==1&&!InvitedIndependentCrossing&&presentationAvailable&&!story.ControlsLocked)
                     {InvitedIndependentCrossing=true;invitationRemaining=independenceHintDuration;}
-                    // Show the invitation near the takeoff edge before allowing departure.
-                    // It is nonblocking: water manipulation and movement stay available.
-                    if((stage!=0||InvitedIndependentCrossing)&&!IndependenceHintActive)
+                    // The first bank is approached directly. After landing there, the line accompanies
+                    // departure towards the next gap; no staged staring/waiting period.
+                    if(stage!=1||InvitedIndependentCrossing)
                         companion.LeadTo(companionPoints[stage+1],companionPoints[stage]);
                 }
                 else if(at.y<-.3f)

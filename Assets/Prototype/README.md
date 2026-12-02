@@ -1,3 +1,15 @@
+## Frozone Movement02 — awaiting human playtest
+
+Guided paths extend a continuous curved/banked ribbon with immutable established collision and separate organic edge detail. Three localized onboarding corrections are included. [Settings, recordings, checks and limitations](FROZONE_MOVEMENT_02.md). Frozone01 movement is retained; no spire/environment redesign. Older statuses below are historical.
+
+## Frozone Movement01 — experimental, awaiting human playtest
+
+F-only slope traction, downhill momentum and free guided inclination are available behind reversible Inspector toggles. [Settings, comparison, recording and limitations](FROZONE_MOVEMENT_01.md). Guided Traversal02 core feedback is positive; chamber, transition and valley feedback is banked. No queued environmental work has begun. Older statuses below are historical.
+
+## Guided Traversal02 — awaiting human playtest
+
+Guided Traversal01 is approved. Visible construction feedback, reused freezing audio and a finite-water ascending spire chamber now extend the cave before the existing gourd/exit. [Changes, settings, validation, recording and limitations](GUIDED_TRAVERSAL_02.md). No further valley development, commit or push. Earlier statuses below are historical.
+
 ## Guided Traversal01 - awaiting human playtest
 
 Refinement Queue01 complete/approved. Click LMB completes progressive freezing of held water, otherwise melts aimed ice. Hold F constructs funded guided ice; W/mouse traverse/steer. [Controls, settings, evidence and limitations](GUIDED_TRAVERSAL_01.md). No commit/push; stop for approval. Older control entries are historical.

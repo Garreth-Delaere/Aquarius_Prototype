@@ -217,3 +217,34 @@ Task08 after Task07 approval: static placeholder gourd near cave mouth, intentio
 
 
 Refinement Queue01 Tasks01-08 complete and approved. Banked visual improvement: physical bottom-left reserve gourd model with water extraction/refill animation. Defer general onboarding polish in favour of actual terrain. Guided Traversal01 uses amended LMB complete-freeze/targeted-melt and exclusive held-F funded path generation; awaiting approval. See GUIDED_TRAVERSAL_01.md.
+
+
+## Guided Traversal02 — implementation status
+
+Guided Traversal01 is enthusiastically human-approved. Iteration02 adds visible guided construction feedback and one finite-water cave spire encounter before the existing gourd/valley reveal. See [settings, evidence and limitations](GUIDED_TRAVERSAL_02.md). Scripted feasibility is not human approval. Stop here pending playtest; further valley work remains deferred. The physical gourd HUD and animated extraction/refill remain banked visual ideas.
+
+
+## Frozone Movement01 — feedback and pending queue
+
+Guided Traversal02 core construction received positive human feedback. Banked playtest findings:
+
+- The guided upward inclination clamp prevents attempted steep ascents. Addressed experimentally in Frozone01 through free construction inclination and F-only slope-dependent movement. Human approval pending.
+- The spire chamber does not sufficiently incentivize guided traversal and its water sources deplete. Redesign and replenishing supplies remain pending; no chamber/source edits in this movement iteration.
+- The cave-to-valley transition feels artificially routed. Pending environmental work.
+- The valley lacks meaningful destinations, interactables and environmental life, causing choice paralysis. Pending composition and ecosystem work.
+
+Upcoming iterations, in the requested order; **not implemented**:
+
+1. Spire chamber redesign with replenishing water sources.
+2. Cave-to-valley transition and reveal.
+3. Valley composition, landmarks and environmental direction.
+4. Physical objects that react to waterbending.
+5. Valley ecosystem: vegetation, fruit, birds, fish and winged fantasy mammals.
+6. Spirit Fountain narrative resolution.
+
+Frozone01 is an experiment, not a finalized movement decision. Preserve ordinary/freeform traction; await human playtest before any queued environmental work.
+
+
+## Frozone Movement02 — implementation status
+
+Human-tested Frozone01 movement is retained while guided geometry receives continuous trajectory/frame/banking, coherent seams and separate organic edge decoration. Three localized spirit/onboarding lines are corrected. See [settings, recordings, checks and limitations](FROZONE_MOVEMENT_02.md). Await human playtest approval. The existing spire landing issue and all six environmental iterations listed above remain banked; no chamber, source, reveal or valley redesign was started.

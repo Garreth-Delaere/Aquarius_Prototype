@@ -9,7 +9,7 @@ namespace Aquarius.Prototype
     public sealed class CavernRescueOnboarding : MonoBehaviour
     {
         public enum RescuePhase { Awakening, SeekingSpirit, CarryingSpirit, Rejuvenating, Rescued }
-        public enum Conversation { None, SharedPurpose, OrdinaryWater }
+        public enum Conversation { None, SharedPurpose, OrdinaryWater, GuidedTraversal }
         [Header("Stage B - Valley only")]
         public bool stageBEnabled;
         public WaterSpiritCompanion companion;
@@ -25,7 +25,7 @@ namespace Aquarius.Prototype
         public bool OrdinaryWaterIntroduced { get; private set; }
         public bool CompanionActivated=>companion!=null&&companion.IsActive;
         public string ObjectiveText=>SharedPurposeEstablished?"Help the water spirit reach the Spirit Fountain.":null;
-        public int ConversationLineCount=>CurrentConversation==Conversation.SharedPurpose?PurposeLines.Length:CurrentConversation==Conversation.OrdinaryWater?WaterLines.Length:0;
+        public int ConversationLineCount=>CurrentConversation==Conversation.SharedPurpose?PurposeLines.Length:CurrentConversation==Conversation.OrdinaryWater?WaterLines.Length:CurrentConversation==Conversation.GuidedTraversal?1:0;
         public SpiritPowerSharing powerSharing;
         public bool PowersShared {get;private set;}
         const int ResponseBeat = 3;
@@ -227,11 +227,10 @@ namespace Aquarius.Prototype
                 if(hasEffect)powerSharing.Advance(dt,spirit.position,bending.view.transform.TransformPoint(new Vector3(.1f,-.12f,.65f)));
                 if(!PowersShared&&(hasEffect?powerSharing.AcquisitionReached:sharingClock>=.7f))PowersShared=true;
                 if(sharingClock>=(hasEffect?powerSharing.Duration:.7f))
-                {sharingPending=false;PowersShared=true;if(companion!=null)companion.BeginGuidance();}
+                {sharingPending=false;PowersShared=true;CurrentSubtitle="Water Spirit: Follow me.";subtitleClock=3;if(companion!=null)companion.BeginGuidance();}
             }
             AnimateSpirit(dt);
-            if(companion!=null&&companion.IsActive)companion.Advance(dt,!focused||CurrentConversation!=Conversation.None||
-                (tutorial!=null&&tutorial.traversal!=null&&tutorial.traversal.IndependenceHintActive));
+            if(companion!=null&&companion.IsActive)companion.Advance(dt,!focused||CurrentConversation!=Conversation.None);
             if(focused&&(CurrentConversation!=Conversation.None||sharingPending))
             {
                 Vector3 toward=bending.view.transform.position-spirit.position;toward.y=0;
@@ -288,8 +287,20 @@ namespace Aquarius.Prototype
             ApplyPresentation();
             return true;
         }
+        public bool ShowCompanionRemark(string text,float duration=3)
+        {
+            if(!PowersShared||CurrentConversation!=Conversation.None)return false;
+            CurrentSubtitle="Water Spirit: "+text;subtitleClock=Mathf.Max(.5f,duration);return true;
+        }
+        public const string GuidedTraversalLine="Water Spirit: You're getting the hang of it. Here, I'll show you something else you can do. When holding water, hold F and freeze a path beneath your feet as you go!";
+        public bool BeginGuidedTraversalConversation()
+        {
+            if(!PowersShared||ControlsLocked||CurrentConversation!=Conversation.None)return false;
+            BeginConversation(Conversation.GuidedTraversal);return true;
+        }
         string ConversationText()
         {
+            if(CurrentConversation==Conversation.GuidedTraversal)return GuidedTraversalLine;
             if(AwaitingAcceptance)return null;
             var lines=CurrentConversation==Conversation.SharedPurpose?PurposeLines:WaterLines;
             return lines[Mathf.Clamp(ConversationLineIndex,0,lines.Length-1)];

@@ -106,7 +106,7 @@ namespace Aquarius.Prototype
             var water=bending!=null?bending.water:null;
             if(water!=null&&water.ProgressiveGeometryUpdates!=lastFreezeUpdates)
             {lastFreezeUpdates=water.ProgressiveGeometryUpdates;freezeHang=.13f;crackle.transform.position=water.LastFreezeFront;}
-            bool transforming=captured&&enableFreezingAudio&&bending!=null&&bending.IsFreezingInputHeld&&water!=null&&water.IsHeld&&freezeHang>0;
+            bool transforming=captured&&enableFreezingAudio&&bending!=null&&water!=null&&((bending.IsFreezingInputHeld&&water.IsHeld)||(bending.IsGuidedInputHeld&&bending.GuidedFrontAvailable))&&freezeHang>0;
             if(transforming&&!crackle.isPlaying)crackle.Play();
             crackle.volume=Mathf.Lerp(crackle.volume,transforming?freezingVolume:0,1-Mathf.Exp(-dt/Mathf.Max(.01f,freezingFade)));
             crackle.pitch=1+Mathf.Sin(crackleClock*1.73f)*.035f;

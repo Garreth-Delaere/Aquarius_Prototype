@@ -1,4 +1,8 @@
-**COMPLETE: Tasks01–08 have full human playtest approval. Current work is Guided Traversal01; see GUIDED_TRAVERSAL_01.md. Historical implementation records below retain their original context.**
+Current follow-up: **Frozone Movement02**, awaiting human playtest approval. Continuous guided curvature/banking and three onboarding corrections are implemented; retained momentum physics and the environmental queue are unchanged. See FROZONE_MOVEMENT_02.md. Historical records follow.
+
+Current follow-up: **Frozone Movement01**, an experimental movement iteration awaiting human approval. Guided Traversal02 core construction received positive feedback; its chamber/transition issues and the six environmental iterations are banked in BRAINSTORMING_WORKBENCH.md. See FROZONE_MOVEMENT_01.md for settings, evidence, rollback and the known no-jump landing limitation. Historical queue records follow.
+
+**COMPLETE: Tasks01–08 have full human playtest approval. Guided Traversal01 is also human-approved. Guided Traversal02 is implemented and awaiting human playtest; see GUIDED_TRAVERSAL_02.md. Historical implementation records below retain their original context.**
 
 # Aquarius — Incremental Refinement Queue 01
 

@@ -41,6 +41,23 @@ namespace Aquarius.Prototype
         [Min(0f)] public float hoverFrequency = 0.35f;
         [Tooltip("Surface contact tolerance in metres. Floors, walls and grounded ice connections stop hover.")]
         [Range(0.001f, 0.05f)] public float anchorContactTolerance = 0.02f;
+        [Header("Guided ribbon continuity")]
+        [Range(.1f,.3f)] public float guidedRingSpacing=.18f;
+        [Range(0,90)] public float guidedBankStrength=45;
+        [Range(0,30)] public float guidedMaximumBankAngle=20;
+        [Range(1,60)] public float guidedBankChangePerMetre=18;
+        [Range(0,.2f)] public float guidedWidthVariation=.08f;
+        [Range(0,.1f)] public float guidedEdgeIrregularity=.035f;
+        bool guidedLoft;
+        GuidedIceLoft.Frame guidedFrame;
+        Vector3[] guidedDecoration,guidedDeckNormals;
+        Mesh guidedVisual;
+        public bool UsesGuidedLoft=>guidedLoft;
+        internal GuidedIceLoft.Frame GuidedWorldFrame
+        {
+            get{var f=guidedFrame;f.centre=transform.TransformPoint(f.centre);f.tangent=transform.TransformDirection(f.tangent);f.side=transform.TransformDirection(f.side);return f;}
+        }
+        void StoreGuidedFrame(GuidedIceLoft.Frame f){f.centre=transform.InverseTransformPoint(f.centre);f.tangent=transform.InverseTransformDirection(f.tangent);f.side=transform.InverseTransformDirection(f.side);guidedFrame=f;}
         GameObject iceObject;
         Mesh mesh;
         MeshCollider collision;
@@ -85,6 +102,8 @@ namespace Aquarius.Prototype
 
         public void CopySettingsFrom(WaterIceSurface template)
         {
+            guidedRingSpacing=template.guidedRingSpacing;guidedBankStrength=template.guidedBankStrength;guidedMaximumBankAngle=template.guidedMaximumBankAngle;guidedBankChangePerMetre=template.guidedBankChangePerMetre;
+            guidedWidthVariation=template.guidedWidthVariation;guidedEdgeIrregularity=template.guidedEdgeIrregularity;
             allowUnderfootFreezing = template.allowUnderfootFreezing; maximumUnderfootLift = template.maximumUnderfootLift; underfootClearance = template.underfootClearance;
             hoverAmplitude = template.hoverAmplitude; hoverFrequency = template.hoverFrequency; anchorContactTolerance = template.anchorContactTolerance;
             minimumPlatformWidth=template.minimumPlatformWidth;maximumPlatformWidth=template.maximumPlatformWidth;sideFlare=template.sideFlare;
@@ -99,7 +118,11 @@ namespace Aquarius.Prototype
             => BuildGeometry(drops,radius,ignoredPlayer,false,out reason);
         internal bool BuildCandidate(IReadOnlyList<WaterStream.Droplet> drops,float radius,out string reason)
             => BuildGeometry(drops,radius,null,true,out reason);
-        bool BuildGeometry(IReadOnlyList<WaterStream.Droplet> drops,float radius,Transform ignoredPlayer,bool preview,out string reason)
+        internal bool BuildGuided(IReadOnlyList<WaterStream.Droplet> drops,float radius,Transform player,out string reason,GuidedIceLoft.Frame? seed=null)
+            =>BuildGeometry(drops,radius,player,false,out reason,true,seed);
+        internal bool BuildGuidedCandidate(IReadOnlyList<WaterStream.Droplet> drops,float radius,GuidedIceLoft.Frame seed,out string reason)
+            =>BuildGeometry(drops,radius,null,true,out reason,true,seed);
+        bool BuildGeometry(IReadOnlyList<WaterStream.Droplet> drops,float radius,Transform ignoredPlayer,bool preview,out string reason,bool guided=false,GuidedIceLoft.Frame? seed=null)
         {
             Clear(); reason = null;
             if (drops.Count == 0) { reason = "Draw some water before freezing."; return false; }
@@ -111,7 +134,20 @@ namespace Aquarius.Prototype
             }
             buildCentres.Clear();buildBases.Clear();buildSampleProgress.Clear();
             var vertices = new List<Vector3>(); var triangles = new List<int>();
-            foreach (var group in groups.Values)
+            guidedLoft=guided;
+            if(guided)
+            {
+                var loft=GuidedIceLoft.Build(drops,this,seed);
+                if(!loft.safe){reason=GuidedIceLoft.TightTurn;return false;}
+                if(loft.centres.Count<2){reason="Guide farther before extending ice.";return false;}
+                foreach(var v in loft.vertices)vertices.Add(transform.InverseTransformPoint(v));triangles.AddRange(loft.triangles);
+                foreach(var c in loft.centres)buildCentres.Add(transform.InverseTransformPoint(c));
+                foreach(var b in loft.bases)buildBases.Add(transform.InverseTransformPoint(b));
+                buildSampleProgress.AddRange(loft.progress);guidedDecoration=new Vector3[loft.decoration.Count];
+                guidedDeckNormals=new Vector3[loft.normals.Count];
+                for(int i=0;i<guidedDecoration.Length;i++){guidedDecoration[i]=transform.InverseTransformVector(loft.decoration[i]);guidedDeckNormals[i]=transform.InverseTransformDirection(loft.normals[i]);}StoreGuidedFrame(loft.end);
+            }
+            else foreach (var group in groups.Values)
             {
                 var run = new List<Section>();
                 for (int start = 0; start < group.Count;)
@@ -171,16 +207,18 @@ namespace Aquarius.Prototype
             var player = ignoredPlayer != null ? ignoredPlayer.GetComponent<CharacterController>() : null;
             if (!IcePlayerSupport.Resolve(player, collision, allowUnderfootFreezing, maximumUnderfootLift, underfootClearance, out reason))
             { Clear(); return false; }
+            if(guided)RefreshGuidedVisual();
             return true;
         }
         // Join cross-section rings; remove the internal caps instead of stacking coplanar decks.
         // Old vertex positions remain immutable. Validate the complete resulting collider before commit.
-        internal bool AppendValidated(WaterIceSurface candidate,Transform player,bool connected,out string reason,int contextSamples=0)
+        internal bool AppendValidated(WaterIceSurface candidate,Transform player,bool connected,out string reason,int contextSamples=0,bool guided=false)
         {
             int offset=originalVertices.Length,first=0;
             Vector3 end=sectionCentres[sectionCentres.Length-1];
             Vector3 direction=candidate.sectionCentres[candidate.sectionCentres.Length-1]-end;
-            if(connected&&(contextSamples>0||direction.sqrMagnitude>.0001f))
+            if(guided)first=1;
+            else if(connected&&(contextSamples>0||direction.sqrMagnitude>.0001f))
             {
                 direction.Normalize();
                 while(first<candidate.sectionCentres.Length-1&&
@@ -193,7 +231,7 @@ namespace Aquarius.Prototype
             System.Array.Copy(candidate.originalVertices,skip,vertices,offset,candidate.originalVertices.Length-skip);
             // Blend only the new cross-sections toward the fixed old end frame/width.
             // Already committed vertices are copied exactly and never smoothed retroactively.
-            if(connected)
+            if(connected&&!guided)
             {
                 float distance=0;Vector3 last=end;
                 for(int ring=first;ring<candidate.sectionCentres.Length;ring++)
@@ -225,7 +263,7 @@ namespace Aquarius.Prototype
             for(int i=first;i<candidate.sectionCentres.Length;i++)
             {
                 var centre=candidate.sectionCentres[i];travelled+=Vector3.Distance(lastCentre,centre);lastCentre=centre;centres.Add(centre);
-                float blend=connected?Mathf.SmoothStep(0,1,Mathf.Clamp01(travelled/Mathf.Max(.05f,joinBlendDistance))):1;
+                float blend=connected&&!guided?Mathf.SmoothStep(0,1,Mathf.Clamp01(travelled/Mathf.Max(.05f,joinBlendDistance))):1;
                 bases.Add(centre+Vector3.Lerp(sectionBases[sectionBases.Length-1]-end,candidate.sectionBases[i]-centre,blend));
             }
             var combined=new Mesh{name="Growing frozen water",indexFormat=IndexFormat.UInt32};
@@ -236,9 +274,57 @@ namespace Aquarius.Prototype
             {candidate.collision.enabled=false;candidate.collision.sharedMesh=null;Dispose(combined);return false;}
             var previous=mesh;mesh=combined;originalVertices=vertices;currentVertices=(Vector3[])vertices.Clone();
             sectionCentres=centres.ToArray();sectionBases=bases.ToArray();
+            if(guided)
+            {
+                var decoration=new Vector3[vertices.Length];
+                if(guidedDecoration!=null)System.Array.Copy(guidedDecoration,decoration,offset);
+                System.Array.Copy(candidate.guidedDecoration,skip,decoration,offset,candidate.guidedDecoration.Length-skip);
+                guidedDecoration=decoration;
+                var normals=new Vector3[vertices.Length];
+                if(guidedDeckNormals!=null)System.Array.Copy(guidedDeckNormals,normals,offset);
+                System.Array.Copy(candidate.guidedDeckNormals,skip,normals,offset,candidate.guidedDeckNormals.Length-skip);
+                guidedDeckNormals=normals;StoreGuidedFrame(candidate.GuidedWorldFrame);guidedLoft=true;
+            }
             iceObject.GetComponent<MeshFilter>().sharedMesh=mesh;
             if(targetFilter!=null)targetFilter.sharedMesh=mesh;
             collision.sharedMesh=null;collision.sharedMesh=mesh;candidate.collision.enabled=false;candidate.collision.sharedMesh=null;Dispose(previous);
+            if(guided)RefreshGuidedVisual();
+            return true;
+        }
+        void RefreshGuidedVisual()
+        {
+            if(!guidedLoft||mesh==null||guidedDecoration==null)return;
+            if(guidedVisual==null)guidedVisual=new Mesh{name="Guided frozen stream - decorative underside",indexFormat=IndexFormat.UInt32};
+            var visual=new Vector3[currentVertices.Length];float scale=1-AppliedMeltFraction;
+            for(int i=0;i<visual.Length;i++)visual[i]=currentVertices[i]+guidedDecoration[i]*scale;
+            guidedVisual.Clear();guidedVisual.vertices=visual;guidedVisual.triangles=mesh.triangles;guidedVisual.RecalculateNormals();guidedVisual.RecalculateBounds();
+            // End caps must not create artificial shading ridges across an otherwise continuous deck.
+            var normals=guidedVisual.normals;
+            for(int i=0;i<normals.Length;i++)if(i%8==4||i%8==5)normals[i]=guidedDeckNormals[i];
+            guidedVisual.normals=normals;
+            iceObject.GetComponent<MeshFilter>().sharedMesh=guidedVisual;
+            if(targetFilter!=null)targetFilter.sharedMesh=guidedVisual;
+        }
+        // Traction uses the committed path grade, not a steep bevel at the edge of a banked ribbon.
+        // Collision/support still use the real mesh. Only the currently supporting ice is sampled.
+        public bool TryGetPathNormal(Vector3 worldPoint,out Vector3 normal)
+        {
+            normal=Vector3.up;
+            if(iceObject==null||sectionCentres==null||sectionCentres.Length<2)return false;
+            Vector3 local=iceObject.transform.InverseTransformPoint(worldPoint),tangent=Vector3.zero;
+            float best=float.PositiveInfinity;
+            for(int i=1;i<sectionCentres.Length;i++)
+            {
+                Vector3 a=sectionCentres[i-1],delta=sectionCentres[i]-a;float length=delta.sqrMagnitude;
+                if(length<.00001f||length>ConnectionGap*ConnectionGap)continue;
+                float t=Mathf.Clamp01(Vector3.Dot(local-a,delta)/length);
+                float distance=(local-a-delta*t).sqrMagnitude;
+                if(distance<best){best=distance;tangent=delta;}
+            }
+            tangent=iceObject.transform.TransformVector(tangent).normalized;
+            Vector3 side=Vector3.Cross(Vector3.up,tangent);
+            if(side.sqrMagnitude<.0001f)return false;
+            normal=Vector3.Cross(tangent,side).normalized;
             return true;
         }
         void AddRun(List<Section> run, List<Vector3> vertices, List<int> triangles)
@@ -365,7 +451,7 @@ namespace Aquarius.Prototype
             for(int i=0;i<currentVertices.Length;i++){Vector3 anchor=sectionBases[i/8];currentVertices[i]=anchor+(originalVertices[i]-anchor)*scale;}
             collision.sharedMesh=null;
             mesh.vertices=currentVertices;mesh.RecalculateNormals();mesh.RecalculateBounds();collision.sharedMesh=mesh;
-            AppliedMeltFraction=fraction;MeltUpdateCount++;SetMeltWarning(fraction,0);return true;
+            AppliedMeltFraction=fraction;if(guidedLoft)RefreshGuidedVisual();MeltUpdateCount++;SetMeltWarning(fraction,0);return true;
         }
         public Vector3 MapMeltedPoint(Vector3 originalWorldPoint)
         {
@@ -393,6 +479,7 @@ namespace Aquarius.Prototype
             if(targetFilter!=null)targetFilter.sharedMesh=null;
             if (collision != null) { collision.enabled = false; collision.sharedMesh = null; }
             if (iceObject != null) { iceObject.GetComponent<MeshRenderer>().enabled = false; iceObject.GetComponent<MeshFilter>().sharedMesh = null; }
+            Dispose(guidedVisual);guidedVisual=null;guidedDecoration=guidedDeckNormals=null;guidedLoft=false;guidedFrame=default;
             Dispose(mesh); mesh = null;
             originalVertices=currentVertices=sectionCentres=sectionBases=null;sampleProgress=null;
             buildCentres.Clear();buildBases.Clear();buildSampleProgress.Clear();

@@ -97,12 +97,20 @@ namespace Aquarius.Prototype
         Vector3 guidedEnd,lastGuidedPlayer;
         float guidedClock;
         [Header("Guided traversal - hold F")]
-        [Range(.8f,2.5f)] public float guidedLookAhead=1.6f;
+        [Range(.8f,3.2f)] public float guidedLookAhead=2.65f;
         [Range(.25f,.9f)] public float guidedStep=.55f;
-        [Range(5,25)] public float guidedSlopeLimit=18;
+        [Tooltip("Experimental free aiming. Disable alongside the motor Frozone toggle to restore Guided Traversal02.")]
+        public bool freeGuidedInclination=true;
+        [Tooltip("Maximum slanted reach for steep aiming; bounds segment size without clamping its angle.")]
+        [Range(2.65f,5)] public float guidedMaximumReach=3.5f;
+        [Tooltip("Legacy cap, used only when Free Guided Inclination is disabled.")]
+        [Range(5,25)] public float guidedSlopeLimit=18; // Legacy inclination when free aiming is disabled.
         [Range(6,30)] public int guidedWaterPerSection=12;
         public string GuidedStatus {get;private set;}
         public bool IsGuidedInputHeld {get;private set;}
+        public int GuidedCommitVersion {get;private set;}
+        public Vector3 GuidedFront {get;private set;}
+        public bool GuidedFrontAvailable {get;private set;}
         public void TickGuidedConstruction(float dt)
         {
             if(ExternalInputBlocked||dt<=0){StopGuided();return;}
@@ -111,19 +119,29 @@ namespace Aquarius.Prototype
             if(player==null||capsule==null)return;
             Vector3 feet=new Vector3(transform.position.x,capsule.bounds.min.y,transform.position.z);
             Vector3 forward=Vector3.ProjectOnPlane(view.transform.forward,Vector3.up).normalized;
-            if(forward.sqrMagnitude<.01f)return;
+            if(forward.sqrMagnitude<.0001f)forward=Vector3.ProjectOnPlane(transform.forward,Vector3.up).normalized;
             guidedClock+=dt;if(guidedClock<.08f)return;guidedClock=0;
             if(guidedActive&&Vector3.Distance(feet,lastGuidedPlayer)<guidedStep)return;
             float slope=Mathf.Clamp(view.transform.forward.y/Mathf.Max(.2f,Vector3.ProjectOnPlane(view.transform.forward,Vector3.up).magnitude),-Mathf.Tan(guidedSlopeLimit*Mathf.Deg2Rad),Mathf.Tan(guidedSlopeLimit*Mathf.Deg2Rad));
             float deckOffset=water.GetComponent<WaterIceSurface>().thickness*.3f+.025f;
-            Vector3 end=feet+forward*guidedLookAhead+Vector3.up*(slope*guidedLookAhead-deckOffset);
+            // Retain the approved horizontal lead on gentle grades, then bound total ray length near vertical.
+            // Direction follows the look ray throughout; this is a distance budget, not an angle cap.
+            float flatAim=Vector3.ProjectOnPlane(view.transform.forward,Vector3.up).magnitude;
+            float rayDistance=Mathf.Min(Mathf.Max(guidedLookAhead,guidedMaximumReach),guidedLookAhead/Mathf.Max(.001f,flatAim));
+            Vector3 end=freeGuidedInclination?feet+view.transform.forward.normalized*rayDistance-Vector3.up*deckOffset:
+                feet+forward*guidedLookAhead+Vector3.up*(slope*guidedLookAhead-deckOffset);
             Vector3 start=guidedActive?guidedEnd:feet-forward*.35f-Vector3.up*.18f;
-            if(Vector3.Distance(start,end)>3f){StopGuided();return;}
-            if(water.TryGuidedSection(start,end,guidedWaterPerSection,portableWater,out string reason))
-            {guidedActive=true;guidedEnd=end;lastGuidedPlayer=feet;GuidedStatus="Guided path - hold F";}
-            else GuidedStatus=reason;
+            if(Vector3.Distance(start,end)>Mathf.Max(3f,(freeGuidedInclination?Mathf.Max(guidedLookAhead,guidedMaximumReach):guidedLookAhead)+1)){StopGuided();return;}
+            if(water.TryGuidedSection(start,end,guidedWaterPerSection,portableWater,out string reason,view.transform.forward))
+            {guidedActive=true;guidedEnd=water.GuidedGeometryFront;lastGuidedPlayer=feet;GuidedFront=guidedEnd;GuidedFrontAvailable=true;GuidedCommitVersion++;GuidedStatus="Guided path - hold F";}
+            else
+            {
+                GuidedFrontAvailable=water.GuidedReuseWaiting;
+                if(GuidedFrontAvailable){guidedActive=true;guidedEnd=water.GuidedGeometryFront;GuidedFront=guidedEnd;lastGuidedPlayer=feet;}
+                GuidedStatus=reason;
+            }
         }
-        public void StopGuided(){IsGuidedInputHeld=false;guidedActive=false;guidedClock=0;water.EndGuidedConstruction();}
+        public void StopGuided(){IsGuidedInputHeld=false;GuidedFrontAvailable=false;guidedActive=false;guidedClock=0;water.EndGuidedConstruction();}
         // Shared sculpting step; native LMB/F arbitration is handled above. Explicit melt flag remains for editor compatibility.
         public void ProcessGameplayInput(bool bendHeld,bool bendPressed,bool meltPressed,Vector2 pointerDelta,float wheel,float dt,
             bool freezeHeld,bool portableDrawHeld=false,bool portableRefillHeld=false)

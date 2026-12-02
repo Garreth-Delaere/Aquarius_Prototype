@@ -13123,6 +13123,7 @@ GameObject:
   - component: {fileID: 955310021}
   - component: {fileID: 955310022}
   - component: {fileID: 955310023}
+  - component: {fileID: 955310024}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -13255,14 +13256,15 @@ MonoBehaviour:
   - {fileID: 910000000088}
   water: {fileID: 19624481}
   view: {fileID: 1287747888}
+  portableWater: {fileID: 955310001}
+  partialFreezeKey: 17
+  showProgressiveFreezeHint: 1
+  iceTargetOutlineMaterial: {fileID: 2100000, guid: 10ed32a7841f4f5f966c9ab746f9d8b1, type: 2}
   reach: 6
   fastSwipePixelsPerSecond: 1500
   scrollSensitivity: 0.6
   minimumManipulationDistance: 1
   maximumManipulationDistance: 10
-  showLegacyFeedback: 0
-  useCloseDepthSafety: 1
-  closeDepthSafetyDistance: 1.65
   useHeldWaterOffset: 1
   heldWaterHorizontalOffset: 0.9
   heldWaterVerticalOffset: -0.55
@@ -13270,10 +13272,13 @@ MonoBehaviour:
   offsetObstacleRadius: 0.3
   offsetDownFadeStart: 35
   offsetDownFadeEnd: 65
-  portableWater: {fileID: 955310001}
-  partialFreezeKey: 17
-  showProgressiveFreezeHint: 1
-  iceTargetOutlineMaterial: {fileID: 2100000, guid: 10ed32a7841f4f5f966c9ab746f9d8b1, type: 2}
+  showLegacyFeedback: 0
+  useCloseDepthSafety: 1
+  closeDepthSafetyDistance: 1.65
+  guidedLookAhead: 2.65
+  guidedStep: 0.55
+  guidedSlopeLimit: 18
+  guidedWaterPerSection: 12
 --- !u!114 &955310000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23837,6 +23842,27 @@ MonoBehaviour:
   shakeAmplitude: 0.45
   shakeFrequency: 11.5
   bendingImpactMultiplier: 0.7
+--- !u!114 &955310024
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955309994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b490be7c5d54c06a25028a57b56eac5, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.GuidedConstructionFeedback
+  bending: {fileID: 955309999}
+  waterMaterial: {fileID: 2100000, guid: d7748dc7c51dced47894ba7ec83ba95d, type: 2}
+  iceMaterial: {fileID: 2100000, guid: 1568062000a809e4db112f95292b3270, type: 2}
+  moteMesh: {fileID: 4300000, guid: 94d552d8c86fdbf44a0435857c02226b, type: 2}
+  maximumMotes: 24
+  motesPerSecond: 32
+  flowLifetime: 0.45
+  moteSize: 0.065
+  frontLinger: 0.28
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

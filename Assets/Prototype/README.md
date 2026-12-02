@@ -1,3 +1,7 @@
+## Guided Traversal01 - awaiting human playtest
+
+Refinement Queue01 complete/approved. Click LMB completes progressive freezing of held water, otherwise melts aimed ice. Hold F constructs funded guided ice; W/mouse traverse/steer. [Controls, settings, evidence and limitations](GUIDED_TRAVERSAL_01.md). No commit/push; stop for approval. Older control entries are historical.
+
 ## Incremental Refinement Queue01 - Task08 (awaiting human playtest)
 
 Task07 approved. Physical E-pickup gourd on pre-mouth ledge replaces Valley auto-unlock; HUD/Q/E available after pickup. R retains acquired gourd/remaining water; scene reload resets acquisition. Sandbox storage is immediate. [Queue, placement screenshot, settings and validation](INCREMENTAL_REFINEMENT_QUEUE_01.md). No further phase, commit or push. Older statuses are historical.

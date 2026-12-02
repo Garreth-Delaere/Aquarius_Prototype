@@ -65,18 +65,66 @@ namespace Aquarius.Prototype
         void LateUpdate()
         {
             if (water == null || view == null || Mouse.current == null) return;
-            if(ExternalInputBlocked){IsFreezingInputHeld=false;UpdateIceHighlight(null);water.Release();portableWater?.CancelInput();return;}
+            if(ExternalInputBlocked){completeFreeze=false;StopGuided();IsFreezingInputHeld=false;UpdateIceHighlight(null);water.Release();portableWater?.CancelInput();return;}
             bool captured = Application.isFocused && Cursor.lockState == CursorLockMode.Locked;
-            if (!captured) { IsFreezingInputHeld=false;UpdateIceHighlight(null);water.Release(); portableWater?.CancelInput(); ResetHeldWaterOffset(); wasCaptured = false; return; }
+            if (!captured) { completeFreeze=false;StopGuided();IsFreezingInputHeld=false;UpdateIceHighlight(null);water.Release(); portableWater?.CancelInput(); ResetHeldWaterOffset(); wasCaptured = false; return; }
             if (!wasCaptured) { wasCaptured = true; return; }
-            if (Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame) { IsFreezingInputHeld=false;UpdateIceHighlight(null);water.ResetWater(); ResetSourceDraws(); ResetHeldWaterOffset(); return; }
-            if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) { IsFreezingInputHeld=false;UpdateIceHighlight(null);water.Release(); ResetHeldWaterOffset(); return; }
-            ProcessGameplayInput(Mouse.current.rightButton.isPressed,Mouse.current.rightButton.wasPressedThisFrame,
-                Keyboard.current!=null&&Keyboard.current.fKey.wasPressedThisFrame,
+            if (Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame) { completeFreeze=false;StopGuided();IsFreezingInputHeld=false;UpdateIceHighlight(null);water.ResetWater(); ResetSourceDraws(); ResetHeldWaterOffset(); return; }
+            if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) { completeFreeze=false;StopGuided(); IsFreezingInputHeld=false;UpdateIceHighlight(null);water.Release(); ResetHeldWaterOffset(); return; }
+            bool fHeld=Keyboard.current!=null&&Keyboard.current.fKey.isPressed;
+            IsGuidedInputHeld=fHeld&&!completeFreeze;
+            if(fHeld&&!completeFreeze){IsFreezingInputHeld=false;TickGuidedConstruction(Time.unscaledDeltaTime);return;}
+            if(guidedActive){guidedActive=false;water.EndGuidedConstruction();}
+            bool click=Mouse.current.leftButton.wasPressedThisFrame;
+            if(click){ProcessPrimaryClick();if(!completeFreeze)return;}
+            if(completeFreeze&&!water.IsHeld)completeFreeze=false;
+            ProcessGameplayInput(Mouse.current.rightButton.isPressed||completeFreeze,Mouse.current.rightButton.wasPressedThisFrame,
+                false,
                 Mouse.current.delta.ReadValue(),Mouse.current.scroll.ReadValue().y,Time.unscaledDeltaTime,
-                Mouse.current.leftButton.isPressed,portableWater!=null&&portableWater.DrawKeyHeld,portableWater!=null&&portableWater.RefillKeyHeld);
+                completeFreeze,!completeFreeze&&portableWater!=null&&portableWater.DrawKeyHeld,!completeFreeze&&portableWater!=null&&portableWater.RefillKeyHeld);
         }
-        // All native controls use this entry. F only melts; LMB never fires a projectile.
+        public bool CompleteFreezeActive=>completeFreeze&&water!=null&&water.IsHeld;
+        public void ProcessPrimaryClick()
+        {
+            if(ExternalInputBlocked||water==null)return;
+            if(!water.IsHeld)completeFreeze=false;
+            if(water.IsHeld){completeFreeze=true;return;}
+            if(completeFreeze)return;
+            var aimed=FindIce(new Ray(view.transform.position,view.transform.forward));
+            if(aimed!=null&&water.Melt(aimed)){MeltCount++;UpdateIceHighlight(null);}
+        }
+        bool completeFreeze,guidedActive;
+        Vector3 guidedEnd,lastGuidedPlayer;
+        float guidedClock;
+        [Header("Guided traversal - hold F")]
+        [Range(.8f,2.5f)] public float guidedLookAhead=1.6f;
+        [Range(.25f,.9f)] public float guidedStep=.55f;
+        [Range(5,25)] public float guidedSlopeLimit=18;
+        [Range(6,30)] public int guidedWaterPerSection=12;
+        public string GuidedStatus {get;private set;}
+        public bool IsGuidedInputHeld {get;private set;}
+        public void TickGuidedConstruction(float dt)
+        {
+            if(ExternalInputBlocked||dt<=0){StopGuided();return;}
+            IsGuidedInputHeld=true;
+            var player=GetComponent<FirstPersonMotor>();var capsule=GetComponent<CharacterController>();
+            if(player==null||capsule==null)return;
+            Vector3 feet=new Vector3(transform.position.x,capsule.bounds.min.y,transform.position.z);
+            Vector3 forward=Vector3.ProjectOnPlane(view.transform.forward,Vector3.up).normalized;
+            if(forward.sqrMagnitude<.01f)return;
+            guidedClock+=dt;if(guidedClock<.08f)return;guidedClock=0;
+            if(guidedActive&&Vector3.Distance(feet,lastGuidedPlayer)<guidedStep)return;
+            float slope=Mathf.Clamp(view.transform.forward.y/Mathf.Max(.2f,Vector3.ProjectOnPlane(view.transform.forward,Vector3.up).magnitude),-Mathf.Tan(guidedSlopeLimit*Mathf.Deg2Rad),Mathf.Tan(guidedSlopeLimit*Mathf.Deg2Rad));
+            float deckOffset=water.GetComponent<WaterIceSurface>().thickness*.3f+.025f;
+            Vector3 end=feet+forward*guidedLookAhead+Vector3.up*(slope*guidedLookAhead-deckOffset);
+            Vector3 start=guidedActive?guidedEnd:feet-forward*.35f-Vector3.up*.18f;
+            if(Vector3.Distance(start,end)>3f){StopGuided();return;}
+            if(water.TryGuidedSection(start,end,guidedWaterPerSection,portableWater,out string reason))
+            {guidedActive=true;guidedEnd=end;lastGuidedPlayer=feet;GuidedStatus="Guided path - hold F";}
+            else GuidedStatus=reason;
+        }
+        public void StopGuided(){IsGuidedInputHeld=false;guidedActive=false;guidedClock=0;water.EndGuidedConstruction();}
+        // Shared sculpting step; native LMB/F arbitration is handled above. Explicit melt flag remains for editor compatibility.
         public void ProcessGameplayInput(bool bendHeld,bool bendPressed,bool meltPressed,Vector2 pointerDelta,float wheel,float dt,
             bool freezeHeld,bool portableDrawHeld=false,bool portableRefillHeld=false)
         {if(ExternalInputBlocked){IsFreezingInputHeld=false;water.Release();portableWater?.CancelInput();return;}IsFreezingInputHeld=freezeHeld&&!meltPressed&&!portableRefillHeld;ProcessBendingInput(bendHeld,bendPressed,meltPressed,pointerDelta,wheel,dt,false,portableDrawHeld,portableRefillHeld,false,freezeHeld,false);}
@@ -120,7 +168,7 @@ namespace Aquarius.Prototype
                 bool foundSource = TryFindSource(ray, out WaterSource aimedSource, out sourceDistance);
                 AimedWater = foundWater || foundSource;
                 bool pickup = foundWater && (!foundSource || waterDistance <= sourceDistance);
-                hint = pickup ? "Hold RMB to bend fallen water" : aimedIce != null ? "F melts the aimed ice structure" : foundSource ? (aimedSource.DrawsRemaining > 0 ? (aimedSource.infiniteSupply ? "Hold RMB to draw water | Infinite supply" : "Hold RMB to draw water | Draws left: " + aimedSource.DrawsRemaining) : "Basin empty - reuse loose water or find another supply") : "Aim at water to bend, or ice to melt";
+                hint = pickup ? "Hold RMB to bend fallen water" : aimedIce != null ? "Click LMB to melt the aimed ice" : foundSource ? (aimedSource.DrawsRemaining > 0 ? (aimedSource.infiniteSupply ? "Hold RMB to draw water | Infinite supply" : "Hold RMB to draw water | Draws left: " + aimedSource.DrawsRemaining) : "Basin empty - reuse loose water or find another supply") : "Aim at water to bend, or ice to melt";
                 if (bendPressed)
                 {
                     swipe = 0;
@@ -139,7 +187,7 @@ namespace Aquarius.Prototype
                 ApplyScrollDepth(wheel);
                 UpdateHeldWaterOffset(dt);
                 water.SetTarget(ManipulationTarget, swipe,holdDistance);
-                hint = "You can freeze it with LMB. Aim at ice + F to melt.";
+                hint = "You can freeze it with LMB. Aim at ice + LMB to melt.";
                 // F has priority above; acquisition and shooting never consume the same press.
                 if (legacyUtilities && shootPressed && guideHeld && heldAtStart && !bendPressed && water.Projectiles != null)
                     water.Projectiles.TryShoot(new Ray(view.transform.position, view.transform.forward));
@@ -253,16 +301,22 @@ namespace Aquarius.Prototype
             for (int i = 0; i < count; i++) if (!hits[i].transform.IsChildOf(transform)) return true;
             return false;
         }
-        void OnDisable() { IsFreezingInputHeld=false;UpdateIceHighlight(null);if (water != null) water.Release(); portableWater?.CancelInput(); ResetHeldWaterOffset(); }
+        void OnDisable() { completeFreeze=false;if(water!=null)StopGuided();IsFreezingInputHeld=false;UpdateIceHighlight(null);if (water != null) water.Release(); portableWater?.CancelInput(); ResetHeldWaterOffset(); }
         GUIStyle feedbackStyle;
         void OnGUI()
         {
+            if(IsGuidedInputHeld)
+            {
+                if(progressiveStyle==null)progressiveStyle=new GUIStyle(GUI.skin.label){fontSize=18,wordWrap=true};
+                var statusBox=new Rect(Screen.width-344,Screen.height*.5f-28,328,56);
+                GUI.Box(statusBox,GUIContent.none);GUI.Label(new Rect(statusBox.x+8,statusBox.y+6,312,44),GuidedStatus??"Guided construction",progressiveStyle);
+            }
             if(water!=null&&water.enableProgressiveFreezing&&showProgressiveFreezeHint&&
                 (water.IsHeld||Time.unscaledTime<progressiveMessageUntil))
             {
                 if(progressiveStyle==null)progressiveStyle=new GUIStyle(GUI.skin.label){fontSize=18,wordWrap=true,normal={textColor=Color.white}};
                 var rect=new Rect(Screen.width-344,Screen.height-90,328,74);GUI.Box(rect,GUIContent.none);
-                GUI.Label(new Rect(rect.x+8,rect.y+5,312,30),"LMB: freeze | F: melt",progressiveStyle);
+                GUI.Label(new Rect(rect.x+8,rect.y+5,312,30),"Click LMB: freeze / melt | Hold F: path",progressiveStyle);
                 GUI.Label(new Rect(rect.x+8,rect.y+33,312,38),Time.unscaledTime<progressiveMessageUntil?water.PartialFreezeMessage:"Guide the leading liquid",progressiveStyle);
             }
             if (water == null || !showLegacyFeedback) return;

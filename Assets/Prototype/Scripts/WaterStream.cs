@@ -272,7 +272,7 @@ namespace Aquarius.Prototype
         public bool FreezeHeld()
         {
             if (!IsHeld || selected.Count == 0)
-            { FreezeMessage = "Hold water to freeze it, or aim at ice and press F to melt that structure."; return false; }
+            { FreezeMessage = "Hold water to freeze it, or aim at ice and click LMB to melt that structure."; return false; }
             if (ice == null) Initialize();
             var snapshot = new List<Droplet>(selected.Count);
             foreach (int index in selected) snapshot.Add(droplets[index]);
@@ -284,6 +284,24 @@ namespace Aquarius.Prototype
             if (display != null) display.Show(this);
             return true;
         }
+        FrozenWaterStructure guidedIce;
+        public bool TryGuidedSection(Vector3 from,Vector3 to,int quantity,PortableWaterStorage reserve,out string reason)
+        {
+            reason=null;int held=IsHeld?SelectedCount:0,stored=reserve!=null&&reserve.Available&&!reserve.AwaitingAcquisitionInputRelease?reserve.StoredQuantity:0;
+            if(quantity<1||held+stored<quantity){reason="No water available";return false;}
+            if(ice==null)Initialize();
+            if(guidedIce!=null&&(!frozen.Contains(guidedIce)||!guidedIce.IsSolid||guidedIce.Surface.AppliedMeltFraction>0||guidedIce.Snapshot.Count+quantity>maximumGrowingIceQuantity))guidedIce=null;
+            if(guidedIce==null&&PartialStructureCount>=maximumPartialStructures){reason="Ice structure limit";return false;}
+            var drops=new List<Droplet>(quantity);
+            for(int i=0;i<quantity;i++)drops.Add(new Droplet{position=Vector3.Lerp(from,to,i/(float)Mathf.Max(1,quantity-1)),shapeId=currentShapeId});
+            bool accepted=guidedIce==null?BuildFrozenSnapshot(drops,true,out guidedIce):guidedIce.AppendFrozen(drops,true,out reason);
+            if(!accepted){reason=reason??FreezeMessage;return false;}
+            int take=Mathf.Min(held,quantity);StopSourceEmission();
+            if(take>0)ConsumeControlledWater(take);
+            if(quantity>take)reserve.SpendForConstruction(quantity-take);
+            guidedIce.name="Guided traversal ice";return true;
+        }
+        public void EndGuidedConstruction(){guidedIce=null;}
         bool BuildFrozenSnapshot(List<Droplet> snapshot,bool progressive,out FrozenWaterStructure structure)
         {
             if(ice==null)Initialize();
@@ -314,7 +332,7 @@ namespace Aquarius.Prototype
             if(growingIce!=null&&(!frozen.Contains(growingIce)||!growingIce.IsSolid||growingIce.Surface.AppliedMeltFraction>0||
                 growingIce.Snapshot.Count>=Mathf.Clamp(maximumGrowingIceQuantity,160,640)))growingIce=null;
             if(growingIce==null&&PartialStructureCount>=Mathf.Clamp(maximumPartialStructures,1,24))
-            {PartialFreezeMessage="Ice limit - aim at an earlier structure and press F to melt it";freezeCredit=0;return 0;}
+            {PartialFreezeMessage="Ice limit - aim at an earlier structure and click LMB to melt it";freezeCredit=0;return 0;}
             float gap=ice.ConnectionGap;
             int coherent=1;
             for(int i=selected.Count-2;i>=selected.Count-quantity;i--)

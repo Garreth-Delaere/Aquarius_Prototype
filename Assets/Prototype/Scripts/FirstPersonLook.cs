@@ -47,7 +47,7 @@ namespace Aquarius.Prototype
             if (controlsStyle == null) controlsStyle = new GUIStyle(GUI.skin.label)
             { wordWrap = true, normal = { textColor = Color.white } };
             controlsStyle.fontSize = controlsFontSize;
-            const string controls = "\u2022 WASD \u2014 move\n\u2022 Hold Left Shift \u2014 sprint\n\u2022 Hold Left Ctrl \u2014 crouch / slide on ice\n\u2022 Mouse \u2014 look\n\u2022 Space \u2014 jump\n\u2022 Hold RMB \u2014 draw / guide water\n\u2022 Scroll \u2014 push / pull water\n\u2022 Hold LMB \u2014 freeze (release to pause)\n\u2022 Aim at ice + F \u2014 melt\n\u2022 R \u2014 return to start\n\u2022 Esc \u2014 release cursor";
+            const string controls = "\u2022 WASD \u2014 move\n\u2022 Hold Left Shift \u2014 sprint\n\u2022 Hold Left Ctrl \u2014 crouch / slide on ice\n\u2022 Mouse \u2014 look\n\u2022 Space \u2014 jump\n\u2022 Hold RMB \u2014 draw / guide water\n\u2022 Scroll \u2014 push / pull water\n\u2022 Click LMB \u2014 freeze held water / melt aimed ice\n\u2022 Hold F \u2014 guided ice path\n\u2022 R \u2014 return to start\n\u2022 Esc \u2014 release cursor";
             float width = Mathf.Min(460, Screen.width - 32);
             float height = controlsStyle.CalcHeight(new GUIContent(controls), width);
             GUI.Box(new Rect(8, 8, width + 16, height + 16), GUIContent.none);

@@ -147,6 +147,8 @@ namespace Aquarius.Prototype
             Status=StoredQuantity==0?"Empty - guiding water":"Drawing";
         }
 
+        internal void SpendForConstruction(int quantity)
+        {StoredQuantity-=quantity;CancelInput();IdleStatus();}
         void ReturnControlled(float dt)
         {
             refillSource=null;sourceAllowance=0;refillCredit=0;

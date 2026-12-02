@@ -110,13 +110,13 @@ namespace Aquarius.Prototype
         {
             switch(CurrentLesson)
             {
-                case Lesson.Draw:return bending.water.BudgetFull&&!bending.water.IsHeld?"Water limit reached. Aim at ice and press F.":"Hold RMB over water to draw and guide it.";
+                case Lesson.Draw:return bending.water.BudgetFull&&!bending.water.IsHeld?"Water limit reached. Aim at ice and click LMB.":"Hold RMB over water to draw and guide it.";
                 case Lesson.Sculpt:return bending.water.IsHeld?"Guide water with your mouse and movement.":"Hold RMB over water.";
                 case Lesson.Distance:return "Scroll to bring water closer or push it away.";
                 case Lesson.Freeze:return "You can freeze it with LMB.";
                 case Lesson.StandOnIce:return bending.water.FrozenCount==0?"Draw and freeze another shape.":"Step or jump onto your ice.";
-                case Lesson.Melt:return bending.water.FrozenCount==0?"Draw and freeze a small shape.":"Aim at ice and press F to melt it.";
-                case Lesson.TemporaryIce:return "Ice melts over time.";
+                case Lesson.Melt:return bending.water.FrozenCount==0?"Draw and freeze a small shape.":"Aim at ice and click LMB to melt it.";
+                case Lesson.TemporaryIce:return "Don't forget that your ice will melt over time.";
                 default:return null;
             }
         }

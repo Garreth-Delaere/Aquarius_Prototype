@@ -214,3 +214,6 @@ Task07 after full Task06 approval: unified E for spirit pickup/placement, enviro
 
 
 Task08 after Task07 approval: static placeholder gourd near cave mouth, intentional E acquisition with shared-input release protection, existing reserve/HUD and brief nonblocking Q/E help. R retains owned gourd/remaining water; fresh scene restores pickup. Sandbox unrestricted. Final component quest/crafting remains banked. Awaiting human approval; see INCREMENTAL_REFINEMENT_QUEUE_01.md.
+
+
+Refinement Queue01 Tasks01-08 complete and approved. Banked visual improvement: physical bottom-left reserve gourd model with water extraction/refill animation. Defer general onboarding polish in favour of actual terrain. Guided Traversal01 uses amended LMB complete-freeze/targeted-melt and exclusive held-F funded path generation; awaiting approval. See GUIDED_TRAVERSAL_01.md.

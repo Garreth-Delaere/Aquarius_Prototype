@@ -1,3 +1,5 @@
+**COMPLETE: Tasks01–08 have full human playtest approval. Current work is Guided Traversal01; see GUIDED_TRAVERSAL_01.md. Historical implementation records below retain their original context.**
+
 # Aquarius — Incremental Refinement Queue 01
 
 ## Development workflow
@@ -137,7 +139,7 @@ This is an important narrative moment, not merely a mechanical unlock.
 
 ## Task 05 — Companion guidance and player independence
 
-Status: Implemented; awaiting human playtest approval.
+Status: Complete — human playtest approved.
 
 Replace the current introductory prompts guiding the player towards water with the following line:
 
@@ -230,7 +232,7 @@ Do not introduce a general-purpose interaction framework unless genuinely necess
 
 ## Task 08 — Physical gourd introduction
 
-Status: Implemented; awaiting human playtest approval.
+Status: Complete — human playtest approved.
 
 Refer to screenshot 3.
 

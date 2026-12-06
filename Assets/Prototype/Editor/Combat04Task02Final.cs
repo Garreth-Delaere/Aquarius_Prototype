@@ -1,0 +1,38 @@
+using System;using System.Linq;using System.IO;using System.Collections.Generic;using UnityEditor;using UnityEditor.SceneManagement;using UnityEngine;
+namespace Aquarius.Prototype.Editor {
+ public static class Combat04Task02Final {
+ public const string O="Builds/Combat04Task02Final",Folder="Assets/Prototype/Combat04Task02Final";
+ public static void Inspect(){EditorSceneManager.OpenScene(ValleySceneBuilder.ScenePath);Physics.SyncTransforms();Directory.CreateDirectory(O);var s=UnityEngine.Object.FindFirstObjectByType<CavernRescueOnboarding>();var f=s.tutorial.tutorialSpace;string report="Goal="+s.fountainGoal.position+" reveal="+s.tutorial.traversal.revealArea+"\n";
+ foreach(var r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r=>r.name.Contains("Fountain")))report+=r.name+" pos="+r.transform.position+" scale="+r.transform.localScale+" bounds="+r.bounds+" material="+AssetDatabase.GetAssetPath(r.sharedMaterial)+"\n";
+ var c=new GameObject("Temporary fountain evidence camera").AddComponent<Camera>();c.fieldOfView=65;c.farClipPlane=350;c.transform.SetPositionAndRotation(f.TransformPoint(new Vector3(7,12.95f,55.1f)),f.rotation);
+ foreach(float h in new[]{.38f,2f,3.5f,5f}){var point=s.fountainGoal.position+Vector3.up*h;var delta=point-c.transform.position;report+="target="+point+" viewport="+c.WorldToViewportPoint(point)+" hits="+string.Join(";",Physics.RaycastAll(c.transform.position,delta.normalized,delta.magnitude,~0,QueryTriggerInteraction.Ignore).OrderBy(x=>x.distance).Select(x=>x.collider.name))+"\n";}
+ File.WriteAllText(O+"/inspection.txt",report);Narrative01Evidence.Capture(c,O+"/fountain-before.png");UnityEngine.Object.DestroyImmediate(c.gameObject);
+ }
+ public static void Apply(){var scene=EditorSceneManager.OpenScene(ValleySceneBuilder.ScenePath);Directory.CreateDirectory(O);if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets/Prototype","Combat04Task02Final");var ids=new List<string>();void Track(UnityEngine.Object o)=>ids.Add(GlobalObjectId.GetGlobalObjectIdSlow(o).targetObjectId.ToString());
+ var night=UnityEngine.Object.FindFirstObjectByType<ValleyNightGuidance>();night.bodyFillTint=new Color(.65f,.45f,.25f);Track(night);
+ var water=GameObject.Find("Spirit Fountain bright water").GetComponent<Renderer>();var glow=AssetDatabase.LoadAssetAtPath<Material>(Folder+"/Fountain luminous cyan.mat");if(glow==null){glow=new Material(water.sharedMaterial);glow.name="Fountain luminous cyan - local readability";AssetDatabase.CreateAsset(glow,Folder+"/Fountain luminous cyan.mat");}glow.SetColor("_BaseColor",new Color(.35f,2.4f,3.2f));EditorUtility.SetDirty(glow);water.sharedMaterial=glow;Track(water);
+ var crown=GameObject.Find("Fountain flowing crown - distant silhouette");crown.transform.localScale=Vector3.one*1.35f;crown.GetComponent<Renderer>().sharedMaterial=glow;Track(crown.transform);Track(crown.GetComponent<Renderer>());
+ EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllLines(O+"/changed.txt",ids);
+ }
+ static void Check(bool yes,string message){File.AppendAllText(O+"/validation.txt",(yes?"PASS ":"FAIL ")+message+"\n");if(!yes)throw new Exception(message);}
+ public static void AuthorAndCheck(){Apply();ValidateAndCapture();}
+ public static void ValidateAndCapture(){Directory.CreateDirectory(O);File.WriteAllText(O+"/validation.txt","Focused view/collision and material-state fixtures. No new keyboard test: full skip is human-validated and unchanged.\n");
+ var s=Frozone03Validation.SetupChamber();var t=s.tutorial.traversal;var f=s.tutorial.tutorialSpace;var c=s.bending.view;typeof(CavernRescueOnboarding).GetProperty("PowersShared").SetValue(s,true);t.Evaluate(.016f);t.guidedChamber.CompleteForTutorialSkip();typeof(WaterbendingTraversal).GetProperty("Ascended").SetValue(t,true);typeof(WaterbendingTraversal).GetProperty("ExitReached").SetValue(t,true);
+ void View(Vector3 local,bool atFountain){c.transform.position=f.TransformPoint(local);c.transform.rotation=atFountain?Quaternion.LookRotation(s.fountainGoal.position+Vector3.up*3-c.transform.position):f.rotation*Quaternion.Euler(0,180,0);Physics.SyncTransforms();}
+ View(new Vector3(7,12,43.5f),true);t.Evaluate(.3f);Check(t.CurrentHint==null,"no fountain declaration while cave walls occlude it");
+ View(new Vector3(7,12.95f,55.1f),false);t.Evaluate(.3f);Check(t.CurrentHint==null,"no declaration while looking away");
+ View(new Vector3(7,12.95f,55.1f),true);c.transform.rotation=f.rotation;t.Evaluate(.3f);Check(t.CurrentHint=="Water Spirit: There it is! We need to get to that glowing fountain!","exact new line on visible destination");
+ var point=s.fountainGoal.position+Vector3.up*3;Check(!Physics.Linecast(c.transform.position,point,~0,QueryTriggerInteraction.Ignore),"fountain has unobstructed line of sight from mouth");
+ var a=UnityEngine.Object.FindFirstObjectByType<ValleyAtmosphere>();foreach(float dusk in new[]{0f,1}){a.Apply(dusk);foreach(var ps in UnityEngine.Object.FindObjectsByType<ParticleSystem>(FindObjectsSortMode.None).Where(x=>x.name=="Fountain falling water"))ps.Simulate(3,true,true,true);Narrative01Evidence.Capture(c,O+(dusk==0?"/fountain-day.png":"/fountain-night.png"));}
+ t.Evaluate(10,false);Check(t.CurrentHint!=null,"reveal line is not spent while presentation is unavailable");t.Evaluate(8);t.Evaluate(.3f);Check(t.CurrentHint==null,"one-shot declaration expires without repetition");s.player.ResetPlayer();t.Evaluate(.016f);Check(!t.ExitReached&&t.CurrentHint==null,"reset clears reveal state");
+ s.enabled=true;Check(s.SkipFullTutorial(),"unchanged full-skip setup remains functional");View(new Vector3(7,12.95f,55.1f),true);c.transform.rotation=f.rotation;t.Evaluate(.3f);Check(t.CurrentHint==null,"completed full tutorial skip does not restart reveal dialogue");
+ var night=a.nightGuidance;a.Apply(0);var originals=night.enemyBodies.Select(r=>r.sharedMaterial.GetColor("_BaseColor")).ToArray();a.Apply(1);Check(night.enemyBodies.Select((r,i)=>r.sharedMaterial.GetColor("_BaseColor")==originals[i]).All(x=>x),"original body palette preserved by material fill");
+ Check(night.enemyBodies.All(r=>{var e=r.sharedMaterial.GetColor("_EmissionColor");return e.r>e.g&&e.g>e.b&&e.b>0;}),"night fill is warm brown, not cool grey-blue");
+ var enemy=s.player.GetComponent<CombatSurvival>().encounter.population[0];enemy.gameObject.SetActive(true);enemy.Initialize();var block=new MaterialPropertyBlock();var body=night.enemyBodies.First(r=>r.transform.IsChildOf(enemy.model));body.GetPropertyBlock(block);var originalTint=block.GetColor("_BaseColor");var flash=new Color(.65f,.8f,.78f);enemy.appearance.Tint(flash);a.Apply(.8f);body.GetPropertyBlock(block);Check(block.GetColor("_BaseColor")==flash,"damage/impact tint survives night material updates");enemy.appearance.Tint(originalTint);
+ Check(s.player.GetComponent<CombatSurvival>().encounter.population.All(g=>g.model.GetComponentsInChildren<Renderer>(true).Where(r=>r.name.StartsWith("Glaring eyes")).All(r=>r.sharedMaterial.GetColor("_BaseColor").r>1)),"red eyes preserved on all variations");
+ var cc=enemy.GetComponent<CharacterController>();cc.enabled=false;enemy.transform.SetPositionAndRotation(new Vector3(24,.15f,-18),Quaternion.Euler(0,180,0));cc.enabled=true;c.transform.position=new Vector3(24,1.8f,-23);c.transform.LookAt(new Vector3(24,1,-18));foreach(float dusk in new[]{0f,1}){a.Apply(dusk);Narrative01Evidence.Capture(c,O+(dusk==0?"/withered-day.png":"/withered-night.png"));}
+ Check(night.waterLights.Length==3&&night.waterLights.All(l=>l.shadows==UnityEngine.LightShadows.None)&&night.crystals.Length==24,"approved crystal guidance and bounded lighting preserved");
+ }
+
+ }
+}

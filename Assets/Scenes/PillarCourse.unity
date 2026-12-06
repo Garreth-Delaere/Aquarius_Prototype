@@ -329,9 +329,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 07045df291af9d240955ed6ed76f99ad, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.WaterDropletRenderer
   material: {fileID: 2100000, guid: 7eed6ffd55a5ac349a8aa5ed0dddb933, type: 2}
+  visualSizeMultiplier: 1.3
   meshDetail: 1
   useMetaballSurface: 0
 --- !u!199 &19624483
@@ -13124,6 +13125,7 @@ GameObject:
   - component: {fileID: 955310022}
   - component: {fileID: 955310023}
   - component: {fileID: 955310024}
+  - component: {fileID: 955310025}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -13141,13 +13143,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f26c0d94c9a256343bbb28e8e3e9cef3, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.FirstPersonMotor
   inputActions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   walkingSpeed: 3
   sprintSpeed: 5.5
   jumpHeight: 1
   jumpBufferDuration: 0.15
+  coyoteTime: 0.12
   gravity: 18
   slopeLimit: 55
   stepHeight: 0.2
@@ -13157,6 +13160,8 @@ MonoBehaviour:
   crouchingHeight: 1.05
   crouchingSpeed: 1.5
   crouchTransitionSpeed: 5
+  enableIceSliding: 0
+  iceDriveAcceleration: 4
   iceSlideDeceleration: 1.8
   slideEntryRetention: 0.95
   slideSteering: 1.2
@@ -13165,6 +13170,19 @@ MonoBehaviour:
   slideSlopeInfluence: 1
   slideExitDeceleration: 18
   slideAirSteering: 2
+  enableFrozoneMovement: 0
+  guidedTractionAcceleration: 14
+  guidedSteepAcceleration: 1.5
+  guidedTractionFalloffStart: 10
+  guidedTractionFalloffEnd: 48
+  guidedClimbThreshold: 65
+  guidedSlipTransition: 8
+  guidedSlopeInfluence: 1.15
+  guidedNormalResponse: 0.12
+  guidedCoastDrag: 0.8
+  guidedSteeringAcceleration: 18
+  guidedMaximumSpeed: 9
+  guidedExitDeceleration: 18
 --- !u!114 &955309996
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13233,7 +13251,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 303590638179ef44db42cefa74ec5701, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.StreamManipulator
   source: {fileID: 949958365}
   additionalSources:
@@ -13275,9 +13293,14 @@ MonoBehaviour:
   showLegacyFeedback: 0
   useCloseDepthSafety: 1
   closeDepthSafetyDistance: 1.65
+  enableGuidedConstruction: 0
   guidedLookAhead: 2.65
   guidedStep: 0.55
+  freeGuidedInclination: 1
+  guidedMaximumReach: 3.5
   guidedSlopeLimit: 18
+  guidedDistanceCost: 1
+  guidedWaterPerMetre: 4
   guidedWaterPerSection: 12
 --- !u!114 &955310000
 MonoBehaviour:
@@ -23849,7 +23872,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 955309994}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2b490be7c5d54c06a25028a57b56eac5, type: 3}
   m_Name:
@@ -23923,3 +23946,19 @@ SceneRoots:
   - {fileID: 1609040809}
   - {fileID: 850473037}
   - {fileID: 1433368917}
+--- !u!114 &955310025
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955309994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73e149f633b3b4947a0bd959469cf0a9, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.WaterGameFeel
+  hitstopDuration: 0.045
+  cameraImpulse: 0.055
+  impactVolume: 0.65
+  particleMaterial: {fileID: 2100000, guid: 618d974b2cb39c743b03884baad20b09, type: 2}

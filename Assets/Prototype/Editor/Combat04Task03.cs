@@ -1,0 +1,40 @@
+using System;using System.Linq;using System.IO;using System.Collections.Generic;using UnityEditor;using UnityEditor.SceneManagement;using UnityEngine;
+namespace Aquarius.Prototype.Editor {
+ public static class Combat04Task03 {
+ public const string O="Builds/Combat04Task03",Folder="Assets/Prototype/Combat04Task03",RootName="Combat04 Task03 - physical onboarding and encounter feedback";
+ public static void Inspect(){EditorSceneManager.OpenScene(ValleySceneBuilder.ScenePath);Physics.SyncTransforms();Directory.CreateDirectory(O);var s=UnityEngine.Object.FindFirstObjectByType<CavernRescueOnboarding>();var f=s.tutorial.tutorialSpace;string t="frame="+f.position+" spirit="+f.InverseTransformPoint(s.spiritHome.position)+"\n";
+ foreach(var c in UnityEngine.Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)){var p=f.InverseTransformPoint(c.bounds.center);if(p.z> -40&&p.z< -8&&Mathf.Abs(p.x)<16)t+=c.name+" centre="+p+" size="+c.bounds.size+"\n";}
+ File.WriteAllText(O+"/cave-inspection.txt",t);
+ }
+ public static void Apply(){var scene=EditorSceneManager.OpenScene(ValleySceneBuilder.ScenePath);if(GameObject.Find(RootName)!=null)throw new Exception("Already authored");Directory.CreateDirectory(O);if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets/Prototype","Combat04Task03");var root=new GameObject(RootName).transform;var changes=new HashSet<string>();void Track(UnityEngine.Object o)=>changes.Add(GlobalObjectId.GetGlobalObjectIdSlow(o).targetObjectId.ToString());
+ var story=UnityEngine.Object.FindFirstObjectByType<CavernRescueOnboarding>();var e=story.player.GetComponent<CombatSurvival>().encounter;var sounds=root.gameObject.AddComponent<WitheredSoundscape>();var remains=root.gameObject.AddComponent<WitheredRemains>();remains.sounds=sounds;e.soundscape=sounds;e.remains=remains;e.maximumActive=12;e.arrivalsPerBatch=2;e.offscreenSpeedMultiplier=.6f;e.pursuitSpeedResponsiveness=3;e.closeThreatDistance=3.5f;Track(e);
+ var dust=new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));dust.SetColor("_BaseColor",Color.white);AssetDatabase.CreateAsset(dust,Folder+"/Dry impact dust.mat");sounds.dustMaterial=dust;sounds.branchMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/Combat02/Dry bark.mat");var chip=new Mesh{vertices=new[]{Vector3.up*.5f,Vector3.down*.5f,Vector3.left*.5f,Vector3.right*.5f,Vector3.forward*.5f,Vector3.back*.5f},triangles=new[]{0,2,4,0,4,3,0,3,5,0,5,2,1,4,2,1,3,4,1,5,3,1,2,5}};chip.RecalculateNormals();chip.name="Shared low-poly wood splinter";AssetDatabase.CreateAsset(chip,Folder+"/Shared splinter.asset");remains.splinterMesh=chip;
+ var pool=e.population.ToList();while(pool.Count<12){var g=UnityEngine.Object.Instantiate(pool[0],root);g.name="Withered "+(pool.Count+1);g.gameObject.SetActive(false);pool.Add(g);}e.population=pool.ToArray();
+ var health=new Material(Shader.Find("Universal Render Pipeline/Unlit"));health.SetColor("_BaseColor",new Color(.35f,.83f,.48f));AssetDatabase.CreateAsset(health,Folder+"/Remaining health.mat");var trail=new Material(health);trail.SetColor("_BaseColor",new Color(.95f,.48f,.12f));AssetDatabase.CreateAsset(trail,Folder+"/Delayed damage.mat");
+ foreach(var g in pool){g.landingRecoveryDuration=.95f;Track(g);var a=g.appearance;var bar=a.healthBar;bar.localPosition=Vector3.up*2.25f;bar.localScale=Vector3.one*.75f;Track(bar);a.healthBarRange=14;Track(a);a.healthFill.GetComponent<Renderer>().sharedMaterial=health;Track(a.healthFill.GetComponent<Renderer>());a.healthFill.localPosition=new Vector3(0,0,-.012f);Track(a.healthFill);
+  var background=bar.Find("Health background");background.localPosition=new Vector3(0,0,.012f);Track(background);
+  var delayed=UnityEngine.Object.Instantiate(a.healthFill,bar);delayed.name="Delayed damage trail";delayed.localPosition=new Vector3(0,0,-.006f);delayed.GetComponent<Renderer>().sharedMaterial=trail;a.damageTrail=delayed;
+ }
+ var night=UnityEngine.Object.FindFirstObjectByType<ValleyNightGuidance>();night.enemyBodies=pool.SelectMany(g=>g.model.GetComponentsInChildren<Renderer>(true)).Where(r=>r.sharedMaterial!=null&&r.sharedMaterial.shader.name=="Universal Render Pipeline/Lit").ToArray();Track(night);
+ var starts=e.entryStarts.ToList();var crests=e.entryCrests.ToList();var ends=e.entryLandings.ToList();
+ Vector3 Ground(Vector3 p){if(Physics.Raycast(p+Vector3.up*100,Vector3.down,out var hit,180,~0,QueryTriggerInteraction.Ignore))return hit.point;return p;}
+ Transform Point(string n,Vector3 p){var t=new GameObject(n).transform;t.SetParent(root,false);t.position=p;return t;}
+ foreach(var at in new[]{new Vector3(-35,0,9),new Vector3(37,0,22),new Vector3(8,0,36)}){var end=Ground(at);ends.Add(Point("Desperate arrival landing "+ends.Count,end));starts.Add(Point("Cliff departure "+starts.Count,end));crests.Add(Point("Cliff fall lip "+crests.Count,end));}
+ for(int i=0;i<ends.Count;i++){Vector3 outwards=Mathf.Abs(ends[i].position.x)>20?Vector3.right*Mathf.Sign(ends[i].position.x):Vector3.forward;var start=Ground(ends[i].position+outwards*12);start.y=Mathf.Max(start.y+.3f,ends[i].position.y+14);var crest=Ground(ends[i].position+outwards*5);crest.y=Mathf.Max(crest.y+.3f,ends[i].position.y+9);starts[i].position=start;crests[i].position=crest;Track(starts[i]);Track(crests[i]);}
+ e.entryStarts=starts.ToArray();e.entryCrests=crests.ToArray();e.entryLandings=ends.ToArray();
+ // The narrow portal is 2.45m tall. The loose rock fills it, then rolls into the wider descent.
+ var frame=story.tutorial.tutorialSpace;var way=new[]{new Vector3(0,1.75f,-35.5f),new Vector3(0,1.5f,-33.5f),new Vector3(-3,.1f,-31)};var path=new List<Vector3>();
+ for(int segment=0;segment<2;segment++)for(int k=0;k<=8;k++){if(segment==1&&k==0)continue;var at=Vector3.Lerp(way[segment],way[segment+1],k/8f);var world=frame.TransformPoint(at);if(Physics.Raycast(world+Vector3.up*.6f,Vector3.down,out var hit,4,~0,QueryTriggerInteraction.Ignore))world.y=hit.point.y;path.Add(world+Vector3.up*1.15f);}
+ var rockObject=new GameObject("Loose portal boulder - shove before rescue");rockObject.transform.SetParent(root,false);rockObject.transform.position=path[0];rockObject.AddComponent<Rigidbody>();rockObject.AddComponent<BoxCollider>().size=new Vector3(4.2f,2.3f,1);
+ var rock=rockObject.AddComponent<ShoveableRock>();rock.story=story;rock.sounds=sounds;rock.track=path.ToArray();rock.clearDistance=3.3f;
+ var shape=new GameObject("Warm loose stone - visually distinct");shape.transform.SetParent(rockObject.transform,false);var template=GameObject.Find("West observation nook").GetComponent<MeshFilter>().sharedMesh;var mf=shape.AddComponent<MeshFilter>();mf.sharedMesh=template;var scale=new Vector3(4.2f/template.bounds.size.x,2.3f/template.bounds.size.y,1/template.bounds.size.z);shape.transform.localScale=scale;shape.transform.localPosition=-Vector3.Scale(template.bounds.center,scale);
+ var material=new Material(AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/Valley/Readability02/CourseRockDetail.mat"));material.SetColor("_BaseColor",new Color(.5f,.38f,.23f));AssetDatabase.CreateAsset(material,Folder+"/Loose ochre stone.mat");shape.AddComponent<MeshRenderer>().sharedMaterial=material;
+ var defence=story.player.GetComponent<PlayerDefence>();defence.tutorialRock=rock;defence.shoveContactTime=.075f;defence.shoveRetractionTime=.27f;Track(defence);
+ EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();File.WriteAllLines(O+"/changed.txt",changes);File.WriteAllText(O+"/authoring.txt","12 fixed enemies; 24 bounded recognizable corpse slots; 8 shared spatial voices; 6 perimeter routes; one guided inertial portal rock. No original appearance assets modified.\n");
+ }
+
+ public static void TuneRock(){var scene=EditorSceneManager.OpenScene(ValleySceneBuilder.ScenePath);var rock=UnityEngine.Object.FindFirstObjectByType<ShoveableRock>();rock.shoveImpulse=60;rock.drag=1.4f;EditorSceneManager.MarkSceneDirty(scene);EditorSceneManager.SaveScene(scene);}
+ public static void TuneAndCheck(){TuneRock();Combat04Task03Validation.Run();}
+
+ }
+}

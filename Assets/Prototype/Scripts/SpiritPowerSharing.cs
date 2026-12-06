@@ -110,6 +110,13 @@ namespace Aquarius.Prototype
             else { particles.Play(); buildupAudio.UnPause(); acquisitionAudio.UnPause(); }
         }
 
+        // Native introduction skip: mark acquisition once without allocating or playing the cinematic.
+        public void CompleteImmediately()
+        {
+            if(!AcquisitionReached)AcquisitionCount++;
+            played=true;IsActive=false;AcquisitionReached=true;paused=false;clock=Duration;
+            ClearVisuals();if(acquisitionAudio!=null)acquisitionAudio.Stop();
+        }
         public void ResetEffect()
         {
             IsActive = AcquisitionReached = played = paused = false;

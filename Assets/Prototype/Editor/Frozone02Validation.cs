@@ -25,6 +25,7 @@ namespace Aquarius.Prototype.Editor
   public static void Case(int mode,float dt)
   {
    var s=Setup();var m=s.player;var b=s.bending;var w=b.water;float duration=mode==4?14:mode==5?6:mode==7?4:3;
+   if(mode==4)w.GetComponent<WaterIceSurface>().maximumRingsPerRun=128; // Force bounded mesh continuation independently of the cheaper water cost.
    int initial=w.SelectedCount+b.portableWater.StoredQuantity;var old=new Dictionary<FrozenWaterStructure,Vector3[]>();float peak=0;int waiting=0,version=b.GuidedCommitVersion;
    for(int i=0;i<Mathf.CeilToInt(duration/dt);i++)
    {

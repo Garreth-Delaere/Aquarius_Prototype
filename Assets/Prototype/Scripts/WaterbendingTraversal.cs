@@ -11,6 +11,7 @@ namespace Aquarius.Prototype
         public GuidedTraversalChamber guidedChamber;
         public Transform[] companionPoints;
         public Bounds startArea = new Bounds(new Vector3(10,1,.5f),new Vector3(8,8,14));
+        public bool requireRevealArea=false;
         public Bounds revealArea = new Bounds(new Vector3(0,4,10.5f),new Vector3(4.5f,4,5));
         [HideInInspector] public float firstHintDelay=15,secondHintDelay=28,ascentHintDelay=20;
         [Range(3,8)] public float independenceHintDuration=5;
@@ -25,8 +26,10 @@ namespace Aquarius.Prototype
         public bool IndependenceHintActive => invitationRemaining>0;
         public string CurrentHint { get; private set; }
         int resetVersion=-1,stage=-1;
-        float revealAge,invitationRemaining;
+        float revealAge,invitationRemaining,fountainCheckClock;
+        bool fountainSeen;
         readonly AdventureDialoguePresentation presentation=new AdventureDialoguePresentation();
+        public void CompleteForTutorialSkip(){resetVersion=player.ResetVersion;FirstCrossing=SecondCrossing=Ascended=ExitReached=ValleyObjectiveIntroduced=InvitedIndependentCrossing=true;stage=4;revealAge=8;invitationRemaining=0;CurrentHint=null;guidedChamber?.CompleteForTutorialSkip();}
         void LateUpdate(){Evaluate(Time.deltaTime,Application.isFocused&&Cursor.lockState==CursorLockMode.Locked);}
         public void Evaluate(float dt,bool presentationAvailable=true)
         {
@@ -36,7 +39,7 @@ namespace Aquarius.Prototype
             {
                 resetVersion=player.ResetVersion;
                 FirstCrossing=SecondCrossing=Ascended=ExitReached=ValleyObjectiveIntroduced=InvitedIndependentCrossing=false;
-                stage=-1;revealAge=invitationRemaining=0;CurrentHint=null;
+                stage=-1;revealAge=invitationRemaining=fountainCheckClock=0;fountainSeen=false;CurrentHint=null;
                 if(companion!=null){companion.CancelLead();companion.ClearFocus();companion.FacingTarget=null;}
             }
             CurrentHint=null;
@@ -47,7 +50,7 @@ namespace Aquarius.Prototype
             if(at.x>=21&&at.x<=33&&at.z>=-6.5f&&at.z<=20.5f&&at.y>=.15f)FirstCrossing=true;
             if(FirstCrossing&&at.z>=13&&at.z<=20.5f&&at.x>=20.5f&&at.x<=33&&at.y>=.65f)SecondCrossing=true;
             if(SecondCrossing&&((at.x>=11.5f&&at.x<=18.5f&&at.z>=13.5f&&at.z<=20&&at.y>=3.4f)||(revealArea.Contains(at)&&at.y>=2.6f)))Ascended=true;
-            if(Ascended&&(guidedChamber==null||guidedChamber.Completed)&&((revealArea.Contains(at)&&at.y>=2.6f)||(at.z>8&&at.x<2.5f)||(at.z>21&&at.z<70)))
+            if(Ascended&&(guidedChamber==null||guidedChamber.Completed)&&(requireRevealArea?revealArea.Contains(at):((revealArea.Contains(at)&&at.y>=2.6f)||(at.z>8&&at.x<2.5f)||(at.z>21&&at.z<70))))
                 {ExitReached=true;ValleyObjectiveIntroduced=true;}
             int next=ExitReached?4:Ascended?3:SecondCrossing?2:FirstCrossing?1:0;
             if(next!=stage)
@@ -82,19 +85,36 @@ namespace Aquarius.Prototype
             }
             if(ExitReached)
             {
-                invitationRemaining=0;revealAge+=dt;
-                if(companion!=null){companion.FacingTarget=revealAge<7?story.fountainGoal:null;if(revealAge>=7)companion.ClearFocus();}
-                if(revealAge<7)CurrentHint="Water Spirit: The fountain is on the shorter spire.";
+                invitationRemaining=0;
+                // Wait for the actual destination to be in view, rather than spending the line
+                // while the player is still behind cave walls. No forced camera rotation.
+                if(!fountainSeen&&!story.FullTutorialSkipped&&presentationAvailable&&!story.ControlsLocked){
+                    fountainCheckClock-=dt;
+                    if(fountainCheckClock<=0){fountainCheckClock=.25f;if(FountainInView()){fountainSeen=true;revealAge=0;}}
+                }
+                if(fountainSeen){
+                    if(presentationAvailable&&!story.ControlsLocked)revealAge+=dt;
+                    if(companion!=null){companion.FacingTarget=revealAge<7?story.fountainGoal:null;if(revealAge>=7)companion.ClearFocus();}
+                    if(revealAge<7)CurrentHint="Water Spirit: There it is! We need to get to that glowing fountain!";
+                }
                 return;
             }
             if(IndependenceHintActive)CurrentHint="Water Spirit: I'll wait for you on the other side.";
             // Destination placement replaces repeated solution hints; contextual controls remain
             // owned by WaterbendingEducation. No water is generated or shaped here.
         }
+        bool FountainInView()
+        {
+            var camera=story.bending.view;if(camera==null||story.fountainGoal==null)return false;
+            var target=story.fountainGoal.position+Vector3.up*3;
+            var p=camera.WorldToViewportPoint(target);
+            return p.z>0&&p.x>.05f&&p.x<.95f&&p.y>.05f&&p.y<.95f&&
+                !Physics.Linecast(camera.transform.position,target,~0,QueryTriggerInteraction.Ignore);
+        }
         void OnGUI()
         {
             if(story==null||story.ControlsLocked||string.IsNullOrEmpty(CurrentHint)||
-                (!IndependenceHintActive&&!string.IsNullOrEmpty(story.bending.water.FreezeMessage)))return;
+                (!IndependenceHintActive&&!(fountainSeen&&revealAge<7)&&!string.IsNullOrEmpty(story.bending.water.FreezeMessage)))return;
             int old=GUI.depth;GUI.depth=-89;presentation.Draw(CurrentHint,false,fontSize);GUI.depth=old;
         }
     }

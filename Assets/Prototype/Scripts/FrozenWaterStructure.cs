@@ -35,11 +35,11 @@ namespace Aquarius.Prototype
 
         public bool Build(WaterStream owner,List<WaterStream.Droplet> drops,WaterIceSurface template,out string reason)
             =>Build(owner,drops,template,out reason,false,null);
-        internal bool Build(WaterStream owner, List<WaterStream.Droplet> drops, WaterIceSurface template, out string reason,bool guided,GuidedIceLoft.Frame? guidedSeed=null)
+        internal bool Build(WaterStream owner, List<WaterStream.Droplet> drops, WaterIceSurface template, out string reason,bool guided,GuidedIceLoft.Frame? guidedSeed=null,List<WaterStream.Droplet> guidedGeometry=null)
         {
             Owner = owner; snapshot.AddRange(drops);
             Surface = gameObject.AddComponent<WaterIceSurface>(); Surface.CopySettingsFrom(template);
-            if (!(guided?Surface.BuildGuided(snapshot,owner.dropletRadius,owner.ignoredPlayer,out reason,guidedSeed):Surface.Build(snapshot, owner.dropletRadius, owner.ignoredPlayer, out reason))) return false;
+            if (!(guided?Surface.BuildGuided(guidedGeometry??snapshot,owner.dropletRadius,owner.ignoredPlayer,out reason,guidedSeed):Surface.Build(snapshot, owner.dropletRadius, owner.ignoredPlayer, out reason))) return false;
             restPosition = hoverCentre = transform.position; hoverTime = 0;
             Age = 0; Lifetime = owner.GetFrozenLifetime(Surface.Collision.bounds.center);
             UsesGradualMelting=owner.gradualIceMelting;MeltingDuration=owner.GetFrozenMeltingDuration(Surface.Collision.bounds.center);StableDuration=Lifetime-MeltingDuration;
@@ -47,7 +47,7 @@ namespace Aquarius.Prototype
             CheckAnchoring();
             return true;
         }
-        internal bool AppendFrozen(List<WaterStream.Droplet> drops,bool connected,out string reason,bool guided=false)
+        internal bool AppendFrozen(List<WaterStream.Droplet> drops,bool connected,out string reason,bool guided=false,List<WaterStream.Droplet> guidedGeometry=null)
         {
             reason=null;
             if(!IsSolid||Surface.AppliedMeltFraction>0){reason="This ice has started melting";return false;}
@@ -71,7 +71,7 @@ namespace Aquarius.Prototype
             var candidate=growthCandidate;candidate.CopySettingsFrom(Surface);
             try
             {
-                if(!(guided?candidate.BuildGuidedCandidate(drops,Owner.dropletRadius,Surface.GuidedWorldFrame,out reason):candidate.BuildCandidate(joined,Owner.dropletRadius,out reason)))return false;
+                if(!(guided?candidate.BuildGuidedCandidate(guidedGeometry??drops,Owner.dropletRadius,Surface.GuidedWorldFrame,out reason):candidate.BuildCandidate(joined,Owner.dropletRadius,out reason)))return false;
                 if(!Surface.AppendValidated(candidate,Owner.ignoredPlayer,connected,out reason,boundary,guided))return false;
                 foreach(var value in drops){var d=value;d.position-=Displacement;snapshot.Add(d);}
                 contactVertices=Surface.ContactVertices;contactTimer=0;

@@ -1,5 +1,7 @@
 # Aquarius Prototype
 
+Current iteration: [Combat04 Task04B — knockdown and recovery](Assets/Prototype/COMBAT_04_TASK_04B.md), implemented and awaiting human approval. Task04A is approved. Strong/accumulated liquid force and two timely physical shoves can topple Withered; fixed recovery, prone water/freezing contact and brief re-knockdown protection create breathing room. Approved balance, controls and visual identity remain preserved. No Task04C or ranged enemies.
+
 Latest local playtest: stronger floating-ice bobbing and stationary floor/wall-connected ice. The gradient attempt was reverted after visible rendering artifacts; the original water renderer is restored. See `Assets/Prototype/READABILITY_AND_CONNECTED_ICE.md`.
 Latest local playtest: gentle ice bobbing, a smaller spherical resting cloud, and closer fast-gesture head tracking. See `Assets/Prototype/WATER_FEEL_POLISH.md` for tuning and three separate checks.
 Current feel iteration: slow guidance gathers a short water shape; quick gestures leave a stretched, curved stream that can be frozen during motion. See `Assets/Prototype/FOLLOWING_STREAM_TAIL.md` for tuning and the focused playtest.
@@ -10,24 +12,26 @@ A first-person Unity prototype exploring water sculpting and freezing as travers
 1. Install **Unity 6000.3.26f1** through Unity Hub.
 2. Clone this repository and add its root folder as a project in Unity Hub.
 3. Open it and let Unity restore packages and import assets.
-4. Select **Aquarius > Open Pillar Course**, or open `Assets/Scenes/PillarCourse.unity`.
+4. Open `Assets/Scenes/Valley01.unity` for the current prototype. `PillarCourse.unity` remains the sandbox.
 5. Press Play.
 
 The project uses the existing Universal Render Pipeline and Unity Input System. No extra fluid-simulation package is required.
 
 ## Controls
 
-- WASD: walk
-- Mouse: look / guide held water
-- Space: jump (with midair steering)
-- Hold LMB over a source or released water: bend water
-- Mouse wheel while bending: push/pull along camera forward
-- F while bending: freeze the held stream
-- Aim at ice and press F: melt that structure
-- Release LMB: drop liquid water
-- R: reset the player
-- Backspace: clear water and ice
-- Escape: release the cursor
+- WASD: move; Left Shift: sprint; Left Ctrl: crouch.
+- Mouse: look and guide water; Space: jump (buffer and coyote grace).
+- Hold RMB over a source or loose water: draw/pick up and guide it.
+- Mouse wheel: adjust bending depth.
+- LMB: initiate complete progressive freezing of held water; otherwise melt targeted ice.
+- During dialogue: tap Space for the next line; hold Space for one second to skip the conversation. Hold Enter for one second anywhere in onboarding to skip the entire tutorial.
+- F: physical shove in Valley01; no damage or water cost. Guided construction remains archived.
+- Shift + A/D/S + Space: grounded sidestep/backstep after the defence unlock; forward W (including W+A/D) remains a sprint jump. No invulnerability.
+- H: toggle the learned-controls reference in Valley01.
+- E: contextual interaction/pickup; hold E away from interaction targets to refill/return water.
+- Hold Q: draw/guide water from an acquired gourd.
+- Release guiding input: drop liquid water.
+- R: reset player; Backspace: clear water/ice; Escape: release cursor.
 
 ## Current playtest
 

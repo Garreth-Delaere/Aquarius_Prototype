@@ -11,6 +11,8 @@ namespace Aquarius.Prototype
         [Min(0.1f)] public float sprintSpeed = 5.5f;
         [Min(0f)] public float jumpHeight = 1f;
         [Min(0f)] public float jumpBufferDuration = .15f;
+        [Range(0,.25f)] public float coyoteTime=.12f;
+        float coyoteRemaining;bool coyoteEligible;
         [Min(0.1f)] public float gravity = 18f;
         [Range(0f, 80f)] public float slopeLimit = 55f;
         [Min(0f)] public float stepHeight = 0.2f;
@@ -34,11 +36,13 @@ namespace Aquarius.Prototype
         [Min(.1f)] public float slideExitDeceleration=18;
         [Min(0)] public float slideAirSteering=2;
         [Header("Frozone01 experiment - active guided construction only")]
-        public bool enableFrozoneMovement=true;
+        public bool enableFrozoneMovement=false;
         [Min(.1f)] public float guidedTractionAcceleration=14;
         [Min(0)] public float guidedSteepAcceleration=1.5f;
-        [Range(0,60)] public float guidedTractionFalloffStart=10;
-        [Range(15,80)] public float guidedTractionFalloffEnd=48;
+        [HideInInspector] public float guidedTractionFalloffStart=10; // Historical tuning, replaced by climb threshold.
+        [HideInInspector] public float guidedTractionFalloffEnd=48;
+        [Range(20,75)] public float guidedClimbThreshold=65;
+        [Range(2,20)] public float guidedSlipTransition=8;
         [Min(0)] public float guidedSlopeInfluence=1.15f;
         [Tooltip("Blends changes in committed path grade; persistent steep grades still lose traction.")]
         [Range(.01f,.3f)] public float guidedNormalResponse=.12f;
@@ -72,7 +76,11 @@ namespace Aquarius.Prototype
         float timeSinceJump = 100f;
         PlayerLedgeClimb ledge;
         PlayerFallDamage fallDamage;
-        public bool ExternalInputBlocked { get; set; }
+        bool externalInputBlocked;
+        CombatSurvival combat;
+        PlayerDefence defence;
+        Vector3 combatImpulse;
+        public bool ExternalInputBlocked { get => externalInputBlocked || (combat != null && combat.IsDead); set => externalInputBlocked=value; }
         public bool SprintRequested { get; private set; }
         public float HorizontalSpeed=>horizontalVelocity.magnitude;
         public float DownwardSpeed => Mathf.Max(0,-verticalVelocity);
@@ -87,6 +95,7 @@ namespace Aquarius.Prototype
         void Awake()
         {
             controller = GetComponent<CharacterController>();
+            combat = GetComponent<CombatSurvival>();defence=GetComponent<PlayerDefence>();
             guidedBending=GetComponent<StreamManipulator>();
             InitializeShape();
             ledge = GetComponent<PlayerLedgeClimb>();
@@ -115,7 +124,14 @@ namespace Aquarius.Prototype
         // Separate input sampling from movement so traversal can also be checked in the editor.
         public void SimulateMovement(Vector2 input, bool jumpPressed, float dt, bool sprintHeld = false,bool crouchHeld=false,bool jumpHeld=false)
         {
-            if (dt <= 0) return;
+            if(jumpPressed&&defence!=null&&!ExternalInputBlocked&&!jumpNeedsRelease&&defence.ConsumeDodgeJump(input,sprintHeld)){jumpPressed=false;jumpBufferRemaining=0;}
+            if(defence!=null&&defence.IsDodging){jumpPressed=false;jumpBufferRemaining=0;}
+            if (dt <= 0)
+            {
+                // Keep a press made during brief hitstop; dialogue and climb input guards still own it.
+                if(jumpPressed&&!ExternalInputBlocked&&!jumpNeedsRelease&&!IsClimbing)jumpBufferRemaining=Mathf.Max(jumpBufferRemaining,jumpBufferDuration);
+                return;
+            }
             if(jumpNeedsRelease)
             {
                 if(!jumpHeld&&!jumpPressed)jumpNeedsRelease=false;
@@ -152,16 +168,24 @@ namespace Aquarius.Prototype
             bool supported = FindGround(out Vector3 normal) && verticalVelocity <= 0f;
             bool steep = supported && Vector3.Angle(normal, Vector3.up) > slopeLimit + 0.5f;
             bool grounded = controller.isGrounded || supported;
+            bool coyoteAvailable=coyoteEligible&&coyoteRemaining>0; // Input is sampled at the beginning of this step.
+            if(grounded&&verticalVelocity<=0){coyoteRemaining=coyoteTime;coyoteEligible=true;}else coyoteRemaining=Mathf.Max(0,coyoteRemaining-dt);
             bool wasSliding=IsSliding;
             // CharacterController.isGrounded describes the previous Move. At an ice edge
             // use the current probe so one stale grounded frame cannot erase slide momentum.
             if(wasSliding&&!supported)grounded=false;
             var supportIce=GroundIce;bool onIce=supported&&supportIce!=null&&supportIce.IsSolid;
+            // Ice gets enough collision tolerance for the movement model to decide when grip fails.
+            // Ordinary terrain keeps its existing capsule slope limit.
+            float ordinaryLimit=onIce?Mathf.Max(slopeLimit,guidedClimbThreshold+2):slopeLimit;
+            controller.slopeLimit=ordinaryLimit;
+            steep=supported&&Vector3.Angle(normal,Vector3.up)>ordinaryLimit+.5f;
             bool wasGuided=IsFrozoneSliding;
             IsFrozoneSliding=enableFrozoneMovement&&!ExternalInputBlocked&&!IsCrouched&&onIce&&grounded&&
                 guidedBending!=null&&guidedBending.IsGuidedInputHeld&&guidedBending.GuidedFrontAvailable;
             if(IsFrozoneSliding)
             {
+                controller.slopeLimit=Mathf.Clamp(guidedClimbThreshold+guidedSlipTransition+10,ordinaryLimit,89);
                 Vector3 gradeNormal=normal;
                 if(supportIce.Surface.TryGetPathNormal(controller.bounds.center-Vector3.up*(controller.height*.5f),out var pathNormal))gradeNormal=pathNormal;
                 guidedSurfaceNormal=wasGuided?Vector3.Slerp(guidedSurfaceNormal,gradeNormal,
@@ -223,12 +247,15 @@ namespace Aquarius.Prototype
             {
                 float acceleration=slideAirborne?slideAirSteering:guidedRecovery?Mathf.Min(airAcceleration,guidedExitDeceleration):airAcceleration;
                 horizontalVelocity=Vector3.MoveTowards(horizontalVelocity,desired,Mathf.Max(0,acceleration)*dt);
+                if(jumpRequested&&coyoteAvailable)StartJump(desired);
                 if(guidedRecovery&&(horizontalVelocity-desired).sqrMagnitude<.0025f)guidedRecovery=false;
             }
             verticalVelocity = Mathf.Max(verticalVelocity - gravity * dt, -35f);
             if(IsSliding)fallDamage?.CancelFall();else fallDamage?.TrackDescent(verticalVelocity);
             Vector3 beforeMove = transform.position;
-            CollisionFlags flags = controller.Move((horizontalVelocity + Vector3.up * verticalVelocity) * dt);
+            Vector3 planar=horizontalVelocity;if(defence!=null&&defence.DodgeVelocityForStep(dt,out var dodgeVelocity))planar=dodgeVelocity;
+            CollisionFlags flags = controller.Move((planar + Vector3.up * verticalVelocity + combatImpulse) * dt);
+            combatImpulse=Vector3.MoveTowards(combatImpulse,Vector3.zero,12*dt);
             groundedLastMove=(flags&CollisionFlags.Below)!=0;
             actualHorizontalVelocity=Vector3.ProjectOnPlane(transform.position-beforeMove,Vector3.up)/dt;
             // Retain integrated momentum on unobstructed moves: tiny frame displacements
@@ -259,8 +286,8 @@ namespace Aquarius.Prototype
                 Vector3 direction=desired.normalized;
                 // Grade along the input direction separates ascent from banking in a curve.
                 float angle=Mathf.Atan2(Mathf.Abs(Vector3.Dot(normal,direction)),Mathf.Max(.17f,normal.y))*Mathf.Rad2Deg;
-                float slip=Mathf.SmoothStep(0,1,Mathf.InverseLerp(guidedTractionFalloffStart,
-                    Mathf.Max(guidedTractionFalloffStart+1,guidedTractionFalloffEnd),angle));
+                float slip=Mathf.SmoothStep(0,1,Mathf.InverseLerp(guidedClimbThreshold,
+                    guidedClimbThreshold+Mathf.Max(1,guidedSlipTransition),angle));
                 float drive=Mathf.Lerp(guidedTractionAcceleration,guidedSteepAcceleration,slip);
                 float along=Vector3.Dot(horizontalVelocity,direction);
                 if(along<desired.magnitude)horizontalVelocity+=direction*Mathf.Min(desired.magnitude-along,Mathf.Max(0,drive)*dt);
@@ -274,6 +301,7 @@ namespace Aquarius.Prototype
         {
             if(IsFrozoneSliding){IsFrozoneSliding=false;guidedRecovery=true;}
             if(IsSliding){slideAirborne=true;IsSliding=false;}
+            defence?.CancelDodge();coyoteRemaining=0;coyoteEligible=false;
             jumpBufferRemaining = 0; timeSinceJump = 0; JumpCount++;
             verticalVelocity = Mathf.Sqrt(2f * gravity * jumpHeight);
             horizontalVelocity = desired;
@@ -282,13 +310,17 @@ namespace Aquarius.Prototype
         {
             // Probe only just below the capsule; ignore the player's own collider.
             Vector3 bottom = transform.TransformPoint(controller.center) - Vector3.up * (controller.height * 0.5f - controller.radius);
-            int count = Physics.SphereCastNonAlloc(bottom + Vector3.up * 0.05f, controller.radius * 0.85f,
-                Vector3.down, groundHits, 0.05f + controller.radius * 0.15f + 0.08f, ~0, QueryTriggerInteraction.Ignore);
+            // Lift the same probe when guiding: its start must be outside steep ice, not overlapping it.
+            float probeLift=guidedBending!=null&&guidedBending.IsGuidedInputHeld?controller.radius:0;
+            int count = Physics.SphereCastNonAlloc(bottom + Vector3.up * (0.05f+probeLift), controller.radius * 0.85f,
+                Vector3.down, groundHits, 0.05f + probeLift + controller.radius * 0.15f + (probeLift>0?.14f:.08f), ~0, QueryTriggerInteraction.Ignore);
             normal = Vector3.up;GroundCollider=null;
             float nearest = float.PositiveInfinity;
             for (int i = 0; i < count; i++)
             {
                 if (groundHits[i].collider == controller || groundHits[i].normal.y < 0.17f || groundHits[i].distance >= nearest) continue;
+                // Extra six centimetres only applies to ice contact, never to ordinary terrain.
+                if(probeLift>0&&groundHits[i].distance>0.05f+probeLift+controller.radius*.15f+.08f&&groundHits[i].collider.GetComponentInParent<FrozenWaterStructure>()==null)continue;
                 nearest = groundHits[i].distance;GroundCollider=groundHits[i].collider;
                 normal = groundHits[i].normal;
             }
@@ -330,17 +362,35 @@ namespace Aquarius.Prototype
         }
         public void ResetPlayer()
         {
+            coyoteRemaining=0;coyoteEligible=false;
             IsFrozoneSliding=guidedRecovery=false;guidedBending?.StopGuided();
             fallDamage?.ResetForRespawn();
             ledge?.Cancel(); jumpBufferRemaining = 0; timeSinceJump = 100f; ResetVersion++;
             controller.enabled = false;
             transform.SetPositionAndRotation(spawnPosition, spawnRotation);
             horizontalVelocity = actualHorizontalVelocity = Vector3.zero;
+            combatImpulse=Vector3.zero;
             IsCrouched=IsSliding=StandingBlocked=slideAirborne=tractionRecovery=SprintRequested=groundedLastMove=false;
             if(shapeInitialized){controller.height=standingHeight;controller.center=standingCenter;}
             verticalVelocity = 0f;
             controller.enabled = true;
             GetComponent<FirstPersonLook>()?.ResetPitch();
+        }
+        // Combat revival deliberately does not increment ResetVersion: narrative and acquisition survive.
+        public void ReviveAt(Transform point)
+        {
+            if(controller==null)controller=GetComponent<CharacterController>();
+            ledge?.Cancel();defence?.CancelDodge();guidedBending?.StopGuided();fallDamage?.ResetForRespawn();
+            controller.enabled=false;transform.SetPositionAndRotation(point.position,point.rotation);
+            horizontalVelocity=actualHorizontalVelocity=combatImpulse=Vector3.zero;verticalVelocity=0;
+            IsCrouched=IsSliding=IsFrozoneSliding=guidedRecovery=slideAirborne=tractionRecovery=SprintRequested=groundedLastMove=false;
+            if(shapeInitialized){controller.height=standingHeight;controller.center=standingCenter;}
+            jumpBufferRemaining=coyoteRemaining=0;coyoteEligible=false;timeSinceJump=100;
+            controller.enabled=true;RequireJumpRelease();GetComponent<FirstPersonLook>()?.ResetPitch();
+        }
+        public void ReceiveCombatImpulse(Vector3 impulse)
+        {
+            ledge?.Cancel();combatImpulse=Vector3.ClampMagnitude(Vector3.ProjectOnPlane(impulse,Vector3.up),4);
         }
     }
 }

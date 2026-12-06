@@ -14,6 +14,7 @@ namespace Aquarius.Prototype
         // Keep the existing code-facing API; legacy serialized infiniteSupply fields no longer impose limits.
         public bool infiniteSupply { get => !limitDraws; set => limitDraws = !value; }
         public bool ellipticalSurface = false;
+        public Collider visualPickingProxy; // Optional waterfall selection; never solid gameplay geometry.
         [Tooltip("Use actual triangles for a terrain-fitted water surface. Other sources retain the fast plane test.")]
         public bool useSurfaceMeshPicking = false;
         Mesh cachedPickMesh;
@@ -80,11 +81,13 @@ namespace Aquarius.Prototype
             Transform surface = waterSurfaceRenderer != null ? waterSurfaceRenderer.transform : transform;
             Vector3 normal = surface.worldToLocalMatrix.transpose.MultiplyVector(Vector3.up).normalized;
             // Reuse the actual visible footprint and its scaled/moved selection plane.
-            return normal.sqrMagnitude > 0.0001f && TryPick(new Ray(position + normal * 0.15f, -normal), 0.3f, out _);
+            return normal.sqrMagnitude > 0.0001f && TryPickInternal(new Ray(position + normal * 0.15f, -normal), 0.3f, false, out _);
         }
-        public bool TryPick(Ray ray, float reach, out float distance)
+        public bool TryPick(Ray ray, float reach, out float distance)=>TryPickInternal(ray,reach,true,out distance);
+        bool TryPickInternal(Ray ray,float reach,bool includeProxy,out float distance)
         {
             distance = 0;
+            if(includeProxy&&visualPickingProxy!=null&&visualPickingProxy.Raycast(ray,out var proxyHit,reach)){distance=proxyHit.distance;return true;}
             FindSurfaceRenderer();
             Transform surface = transform;
             Vector3 centre = Vector3.zero;

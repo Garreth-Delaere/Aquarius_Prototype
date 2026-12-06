@@ -94,7 +94,9 @@ namespace Aquarius.Prototype
         public void DrawControls(int requestedFont=24,string continueLabel=null)
         {
             Styles(requestedFont);Rect box=ControlsRect(new Vector2(Screen.width,Screen.height));if(continueLabel!=null&&continueLabel.Contains("\n")){box.y-=12;box.height+=24;}Background(box,new Color(.025f,.035f,.05f,.65f));
-            GUI.Label(new Rect(box.x+10,box.y+5,box.width-20,box.height-10),(continueLabel??"[SPACE] Continue")+"\n[ENTER] Skip",controlsStyle);
+            string content=continueLabel??"[SPACE] Continue";if(!content.Contains("[ENTER]"))content+="\n[ENTER] Skip";
+            if(continueLabel!=null&&continueLabel.Contains("hold 1s"))controlsStyle.fontSize=Mathf.Min(14,controlsStyle.fontSize);
+            GUI.Label(new Rect(box.x+10,box.y+5,box.width-20,box.height-10),content,controlsStyle);
         }
         static void Background(Rect box,Color color)
         {var previous=GUI.color;GUI.color=color;GUI.DrawTexture(box,Texture2D.whiteTexture);GUI.color=previous;}

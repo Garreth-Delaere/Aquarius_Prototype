@@ -1,3 +1,75 @@
+Current focus: **Combat03 — The Valley Awakens implemented; awaiting human playtest approval.** Combat02 is approved for progression. See [settings, validation and recording](COMBAT_03.md).
+
+Onboarding now requires actual extension and retraction, with H replacing the permanent learned-controls stack. The ordinary lake offers peaceful arrival and sanctuary; departure starts readable dusk, soil emergence and bounded recurring pursuit. Nine pooled Withered share identical stats with four cosmetic silhouettes and red eyes. F provides a zero-damage shove; Left Alt + A/S/D provides a grounded collision-respecting dodge without immunity. The ascent is spaced farther into the existing valley with two intermediate landings and selectable waterfalls. Local cave seams and the legacy fountain-basin collider are repaired.
+
+Death revival preserves abilities, gourd and quantities and uses a shorter repeated atmosphere sequence. Frozone stays archived. Umi's name remains hidden in runtime dialogue/UI; the lake is not established as spirit water.
+
+Pending, requiring separate approval: human tuning of dusk/readability, pressure, defensive feel and freehand ascent; future enemy stat/class variation, ranged enemies and ice cover; further encounter composition and the Spirit Fountain resolution/name reveal. Bosses, additional species, new water powers and regional restoration are not implemented. Earlier numbered Combat03 variation entries are historical; this approved Combat03 brief concerns cosmetic variation only.
+
+---
+
+Current focus: **Combat 02 — The Withered & Survival implemented; awaiting human playtest approval.** Combat 01 is human-approved. See [settings, validation and evidence](COMBAT_02.md) and the [active GDD/worldbuilding](GAME_DESIGN_DOCUMENT.md).
+
+The Withered replace the fire-ghoul identity. Aggregated liquid impacts now cause 5–15 damage alongside velocity knockback; the actual progressive freeze front remains decisive at 100 damage. Six pooled regular enemies arrive over three perimeter ridges, use an anticipated melee strike, and pressure the player until death or the fountain. Combat-only player HP and spirit revival preserve powers, gourd and quantity at the elevated lake overlook. Ordinary falls stay forgiving. The photographed spire-exit surfaces receive local closed backs/caps; no cave redesign.
+
+Official narrative: magical dehydration creates the desperate Withered; ordinary water differs from restorative spirit water; collective spirit restoration is the long-term hope. The companion is **Umi**, but the player learns his name only after the future fountain rejuvenation. No runtime name reveal or fountain story is implemented here.
+
+Pending and requiring separate approval: **Combat 03 — Enemy Variation** (small/large/ranged, knockback resistance, ice cover); **Combat 04 — Valley Encounters** (placement, contested water, pressure/recovery and traversal balancing); **Spirit Fountain narrative resolution** (rejuvenation and Umi introduction). Continental exploration, spirit unification, regional restoration and rejuvenated-Withered encounters remain long-term narrative concepts, not implementation tasks. Frozone, bosses, extra abilities and companion health remain excluded.
+
+This supersedes earlier Combat 01 no-liquid-damage balance and the Combat 02 backlog entry; older records below remain development history.
+
+---
+
+Current focus: **Combat 01 — Fundamental Interaction implemented; awaiting human playtest approval.** See [changes, tuning, tests and recording](COMBAT_01.md).
+
+The SCAMPER decision is now selected: liquid creates opportunities through velocity-dependent displacement; newly progressive-frozen ice capitalizes on them. Two regular valley ghouls form the small test encounter. The Stage B HUD/crystal/skipping corrections and the confirmed cliff-rim intrusion at the spire exit are addressed. Freeform water, ordinary movement and ice traction remain; Frozone stays archived.
+
+Upcoming, each requiring separate authorization after playtesting: **Combat 02 — Threat and Survival** (attacks, player combat damage/death, spirit revival at elevated entrance and repeatable leap/encounter loop); **Combat 03 — Enemy Variation** (small/large/ranged, resistance and ice cover); **Combat 04 — Valley Encounters** (placement, contested water, pressure/recovery and traversal balance). None of these is implemented. Fountain resolution remains later.
+
+This entry supersedes the older combat-on-hold and Stage C/D sequencing below. Older entries are retained as development history.
+
+---
+
+Current focus: **Stage B refinements implemented; awaiting human playtest approval.** Stage B was human-tested; see [refinements, settings and screenshots](STAGE_B_REFINEMENTS.md).
+
+Unified instructional cards now transition into persistent learned controls; motivated crystal lighting and spirit-pool glow replace broad fills; cosmetic ceiling drops are fewer/larger; pickup reach is2m; obsolete chamber gaps and the mouth floor seam are repaired. Existing valley/water/ice/movement/ghoul mechanics remain.
+
+**Combat development is ON HOLD.** Use SCAMPER to reassess how waterbending interacts with hostile creatures; direct water-contact damage is under review. Preserve the existing ghoul prototype until the revised concept is selected. Stage C requires both that design decision and new authorization. Stage D Fountain resolution remains later. Frozone stays archived. Older entries below are historical.
+
+---
+
+Current focus: **Core Gameplay Refocus01 — Stage B implemented; awaiting human playtest approval.** Stage A approved. See [Stage B settings, route and evidence](CORE_GAMEPLAY_REFOCUS_STAGE_B.md).
+
+Restored rescue conversation without response selection; added midway spire water; repaired20 single-sided cave meshes; authored the lake-to-Fountain ascent and four deliberate outdoor water stops. Existing ghouls were repositioned; no attacks, player damage/death/revival or Fountain resolution were added.
+
+Next, only after approval: C — Combat and Survival (threatening enemies, player damage/death, cliff revival and encounter reset); D — combat feedback and final Spirit Fountain rejuvenation/completion. Frozone and other archived scope remain inactive. Earlier status entries below are historical.
+
+---
+
+Current focus: **Core Gameplay Refocus01 — Stage A implemented; awaiting human playtest approval.**
+
+Frozone is archived and disabled. Freeform sculpting, progressive freezing, ordinary traction, gourd and the existing power transfer remain active. The first crossing side crevice is closed; the final spire room now has four rock landings for staged freeform ascent and water reuse. See [Stage A report](CORE_GAMEPLAY_REFOCUS_01.md).
+
+Active queue, each requiring separate approval: B — readable valley ascent and water placement; C — threatening enemy attacks, player damage/death and cliff revival with encounter reset; D — combat feedback and functional Spirit Fountain resolution. None implemented by Stage A.
+
+Archived: Frozone/guided construction, vertical pillars, surfing, floating islands, gourd crafting, ecosystem, new abilities and optional quests. The physical gourd HUD/flow visual remains banked. Earlier status entries below are historical.
+
+---
+
+Current implementation: **Game Feel01 & Valley Encounter01 — ready for human playtest.** All four authorized stages implemented and checked. See [settings, recordings, tests and limitations](GAME_FEEL_01.md). No subsequent implementation is authorized until approval. Deferred items remain banked below; prior status entries are historical.
+
+## Game Feel01 & Valley Encounter01 — authorized sequence
+
+Frozone03/Spire02 are sufficiently functional to proceed outdoors. Human feedback: downhill momentum is enjoyable; ascent remains less intuitive;3 units/metre is too economical; climbing should be more forgiving. Further playtests must establish guided traversal's role. No major movement redesign is authorized here.
+
+Current sequence: A natural embedded cave/direct valley reveal and safe lake leap; B two inexpensive fire ghouls reacting to held water; C manual-melt feedback, coyote time, visual droplet size, companion spacing and prominent mechanic cues; D localized slope/cost tuning with a held-only spire check. Validate each stage. Await human approval after this iteration.
+
+Deferred: directly-downward F builds a rising pillar (preserve ordinary downhill paths); downhill-first slide onboarding; ghoul attacks/anticipation and player damage/recovery; enemy compositions; water projectiles; gesture-powered attacks; environmental fires/knockback and lasting reactions. Valley: Fountain resolution and landmarks, reactive physical objects, primitive vegetation/berries/fruit, small winged mammals, birds, pond fish, winged deer at water, decorative waterfalls, environmental storytelling and exploration rewards. Physical gourd HUD and visible extraction/refill remain banked.
+
+Game feel is part of feature development. Preserve the full32-point lecture notes if supplied; they are not attached to this brief. Available principles: low HP/small victories, strong recoil/knockback, short decisive hitstop, bass/layered sound, large readable effects, variation, satisfying defeat motion, lingering traces, clear anticipation, and brief prominent action-driven instructions. Do not invent the missing lecture text.
+
+Current iteration: **Frozone Movement03 & Spire Chamber02 implemented; awaiting human playtest approval.**60° climbing threshold, gradual slip,3 units/m guided construction, larger held-only spire ascent and one replenishing puddle. See [settings and evidence](FROZONE_MOVEMENT_03.md). Chamber redesign queue item implemented; transition/reveal, valley composition, physical objects, ecosystem and Fountain resolution remain pending. Historical notes below.
+
 # Brainstorming workbench â€” after the pillar-course playtest
 
 ## Assessment priority
@@ -248,3 +320,13 @@ Frozone01 is an experiment, not a finalized movement decision. Preserve ordinary
 ## Frozone Movement02 — implementation status
 
 Human-tested Frozone01 movement is retained while guided geometry receives continuous trajectory/frame/banking, coherent seams and separate organic edge decoration. Three localized spirit/onboarding lines are corrected. See [settings, recordings, checks and limitations](FROZONE_MOVEMENT_02.md). Await human playtest approval. The existing spire landing issue and all six environmental iterations listed above remain banked; no chamber, source, reveal or valley redesign was started.
+
+
+## Combat04 — approved queue, Task01 implementation
+
+Combat03 approved by human playtesting. Current work is limited to photographed cavern joins and cave-mouth lake alignment. [Five-task queue](INCREMENTAL_REFINEMENT_QUEUE_01.md#combat-04--valley-refinement-queue--2026-12-06). Nightfall, spirit warning/water-knockback/freezing advice, pursuit/shove/dodge refinements and functional/ranged variants remain unimplemented pending sequential approval. Bank a cliff waterfall feeding the lake; no waterfall built in Task01. Preserve unnamed water spirit until the Fountain, archived Frozone and approved water mechanics. [Task01 evidence and test notes](COMBAT_04_TASK_01.md).
+
+
+## Combat04 Task02 — nightfall and tutorial skip
+
+Task01 human-approved. Task02 implements night sky, restrained water landmark crystals, Withered body readability, nonblocking spirit warning and water-knockback/freezing advice. The approved addendum adds a one-second full tutorial Enter hold with safe mouth placement, powers/gourd/H reference/quest completion and peaceful encounter preservation. [Settings, evidence and validation](COMBAT_04_TASK_02.md). Await human approval; Task03 pursuit/shove/dodge changes and all enemy variants remain pending. No new player ability; Frozone stays archived.

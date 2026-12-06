@@ -53,6 +53,7 @@ namespace Aquarius.Prototype
         Vector3[] guidedDecoration,guidedDeckNormals;
         Mesh guidedVisual;
         public bool UsesGuidedLoft=>guidedLoft;
+        public int GuidedRingCount=>sectionCentres!=null?sectionCentres.Length:0;
         internal GuidedIceLoft.Frame GuidedWorldFrame
         {
             get{var f=guidedFrame;f.centre=transform.TransformPoint(f.centre);f.tangent=transform.TransformDirection(f.tangent);f.side=transform.TransformDirection(f.side);return f;}

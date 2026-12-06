@@ -1,0 +1,27 @@
+using System;using System.Linq;using System.IO;using System.Collections.Generic;using UnityEditor;using UnityEditor.SceneManagement;using UnityEngine;
+namespace Aquarius.Prototype.Editor {public static class CoreRefocus01Builder {
+public const string O="Builds/CoreRefocus01",Folder="Assets/Prototype/CoreRefocus01";
+public static void Inspect(){EditorSceneManager.OpenScene(ValleySceneBuilder.ScenePath);Directory.CreateDirectory(O);var s=UnityEngine.Object.FindFirstObjectByType<CavernRescueOnboarding>();var f=s.tutorial.tutorialSpace;string report="";foreach(var c in UnityEngine.Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)){var b=c.bounds;var at=f.InverseTransformPoint(b.center);if(at.x>4&&at.x<37&&at.z> -12&&at.z<22&&b.size.magnitude<65)report+=c.name+" local="+at+" size="+b.size+"\n";}File.WriteAllText(O+"/crevice-inspection.txt",report);}
+static Transform root,frame;static Material rock;static List<string> changed=new List<string>();
+static void Track(UnityEngine.Object o){changed.Add(GlobalObjectId.GetGlobalObjectIdSlow(o).targetObjectId.ToString());}
+public static void Apply(){var scene=EditorSceneManager.OpenScene(ValleySceneBuilder.ScenePath);Directory.CreateDirectory(O);if(GameObject.Find("Core Refocus01 - Freeform ascent")!=null)throw new Exception("Already installed");if(!AssetDatabase.IsValidFolder(Folder))AssetDatabase.CreateFolder("Assets/Prototype","CoreRefocus01");
+var story=UnityEngine.Object.FindFirstObjectByType<CavernRescueOnboarding>();frame=story.tutorial.tutorialSpace;root=new GameObject("Core Refocus01 - Freeform ascent").transform;root.SetPositionAndRotation(frame.position,frame.rotation);rock=AssetDatabase.LoadAssetAtPath<Material>("Assets/Prototype/Valley/Readability02/CourseRockDetail.mat");
+var body=story.player;DisableGuided(body);Track(body);Track(story.bending);var cues=body.GetComponent<MechanicCues>();cues.keyFontSize=30;Track(cues);story.education.prominentKeySize=30;Track(story.education);
+var ch=story.tutorial.traversal.guidedChamber;ch.freeformChallenge=true;ch.arrivalArea=new Bounds(new Vector3(9,12.2f,46),new Vector3(5.5f,4.5f,4.5f));ch.destination.position=frame.TransformPoint(new Vector3(8,12.1f,47.3f));Track(ch.destination);Track(ch);
+// Broad landings around the existing spire. Ice may be melted and reused safely from each rock.
+Rock("Crossing01 northwest seam - coherent rock closure",new Vector3(4.9f,5.5f,5.9f),new Vector3(4.2f,9.3f,2.2f),0);
+Rock("Crossing01 northeast seam - coherent rock closure",new Vector3(20.75f,5.8f,5.75f),new Vector3(1.8f,9.6f,2),0);
+Rock("Ascent01 - jumping shoulder",new Vector3(22,3.8f,31),new Vector3(5.2f,2.4f,4.2f),11);
+Rock("Ascent02 - east rest ledge",new Vector3(25,5.6f,38),new Vector3(4.5f,4,4.8f),-8);
+Rock("Ascent03 - north rest ledge",new Vector3(20,7.4f,46),new Vector3(5.2f,5.8f,4.3f),13);
+Rock("Ascent04 - upper west shoulder",new Vector3(9,10.3f,46),new Vector3(4.6f,8.7f,4.3f),-11);
+ch.flightWaypoints=new[]{Mark("Spirit indicates east ledge",new Vector3(25,7.2f,38)),Mark("Spirit indicates north ledge",new Vector3(20,9,46)),Mark("Spirit indicates upper west",new Vector3(9,11.9f,46))};
+EditorSceneManager.SaveScene(scene);AssetDatabase.SaveAssets();Track(root);Track(root.gameObject);File.WriteAllLines(O+"/changed-valley.txt",changed);
+scene=EditorSceneManager.OpenScene("Assets/Scenes/PillarCourse.unity");changed.Clear();body=UnityEngine.Object.FindFirstObjectByType<FirstPersonMotor>();DisableGuided(body);Track(body);Track(body.GetComponent<StreamManipulator>());EditorSceneManager.SaveScene(scene);File.WriteAllLines(O+"/changed-sandbox.txt",changed);
+}
+static void DisableGuided(FirstPersonMotor m){m.enableFrozoneMovement=false;m.enableIceSliding=false;var b=m.GetComponent<StreamManipulator>();b.enableGuidedConstruction=false;var fx=m.GetComponent<GuidedConstructionFeedback>();if(fx!=null){fx.enabled=false;Track(fx);}}
+static Transform Mark(string name,Vector3 at){var t=new GameObject(name).transform;t.SetParent(root,false);t.localPosition=at;return t;}
+static void Rock(string name,Vector3 top,Vector3 size,float yaw){var mesh=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Prototype/GameFeel01/MouthRockUV.asset");if(mesh==null)mesh=AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Prototype/Valley/BlockoutRock.asset");var go=new GameObject(name);go.transform.SetParent(root,false);var scale=new Vector3(size.x/mesh.bounds.size.x,size.y/mesh.bounds.size.y,size.z/mesh.bounds.size.z);go.transform.localRotation=Quaternion.Euler(0,yaw,0);go.transform.localScale=scale;go.transform.localPosition=top-Vector3.up*size.y*.5f-go.transform.localRotation*Vector3.Scale(mesh.bounds.center,scale);go.AddComponent<MeshFilter>().sharedMesh=mesh;go.AddComponent<MeshRenderer>().sharedMaterial=rock;go.AddComponent<MeshCollider>().sharedMesh=mesh;go.isStatic=true;}
+public static void CreviceViews(){EditorSceneManager.OpenScene(ValleySceneBuilder.ScenePath);Directory.CreateDirectory(O);var s=UnityEngine.Object.FindFirstObjectByType<CavernRescueOnboarding>();var f=s.tutorial.tutorialSpace;int i=0;foreach(var p in new[]{new Vector3(3.8f,1.7f,-7),new Vector3(-2.8f,1.7f,-7),new Vector3(-5.3f,1.7f,-6.8f),new Vector3(3.8f,1.7f,-5)}){var c=new GameObject("Temporary crevice inspection").AddComponent<Camera>();c.fieldOfView=s.bending.view.fieldOfView;c.farClipPlane=300;c.transform.position=f.TransformPoint(p);c.transform.rotation=f.rotation;Narrative01Evidence.Capture(c,O+"/crevice-"+(i++)+".png");UnityEngine.Object.DestroyImmediate(c.gameObject);}}
+
+}}

@@ -196,7 +196,7 @@ namespace Aquarius.Prototype
             Color previous=GUI.color;GUI.color=new Color(.12f,.18f,.22f);GUI.DrawTexture(new Rect(x,y+29,width,9),Texture2D.whiteTexture);
             GUI.color=new Color(.15f,.8f,1);GUI.DrawTexture(new Rect(x,y+29,width*StoredQuantity/Capacity,9),Texture2D.whiteTexture);GUI.color=previous;
             GUI.Label(new Rect(x,y+44,width,28),drawKey+" draw / guide   "+RefillControlHint,label);
-            if(PickupInstructionsVisible)
+            if(PickupInstructionsVisible&&(player==null||player.GetComponent<MechanicCues>()==null))
             {
                 var box=new Rect(x-8,y-92,Mathf.Min(440,Screen.width-24),80);GUI.Box(box,GUIContent.none);
                 if(pickupHintStyle==null)pickupHintStyle=new GUIStyle(label){wordWrap=true};pickupHintStyle.fontSize=indicatorFontSize;

@@ -14,7 +14,8 @@ namespace Aquarius.Prototype
         [Header("Progressive freezing")]
         [HideInInspector] public Key partialFreezeKey=Key.C; // Historical data only; no native key binding.
         public bool showProgressiveFreezeHint=true;
-        public bool ExternalInputBlocked { get; set; }
+        bool externalInputBlocked;
+        public bool ExternalInputBlocked { get => externalInputBlocked || (portableWater!=null&&portableWater.GetComponent<CombatSurvival>()!=null&&portableWater.GetComponent<CombatSurvival>().IsDead); set => externalInputBlocked=value; }
         public Material iceTargetOutlineMaterial;
         public bool IsFreezingInputHeld { get; private set; }
         void UpdateIceHighlight(FrozenWaterStructure target)
@@ -23,7 +24,7 @@ namespace Aquarius.Prototype
             AimedIce=target;
             if(AimedIce!=null)AimedIce.Surface.SetTargetHighlight(true,iceTargetOutlineMaterial);
         }
-        float progressiveMessageUntil;
+
         GUIStyle progressiveStyle;
         [Min(1)] public float reach = 6f;
         [Min(100)] public float fastSwipePixelsPerSecond = 1500f;
@@ -71,7 +72,7 @@ namespace Aquarius.Prototype
             if (!wasCaptured) { wasCaptured = true; return; }
             if (Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame) { completeFreeze=false;StopGuided();IsFreezingInputHeld=false;UpdateIceHighlight(null);water.ResetWater(); ResetSourceDraws(); ResetHeldWaterOffset(); return; }
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) { completeFreeze=false;StopGuided(); IsFreezingInputHeld=false;UpdateIceHighlight(null);water.Release(); ResetHeldWaterOffset(); return; }
-            bool fHeld=Keyboard.current!=null&&Keyboard.current.fKey.isPressed;
+            bool fHeld=enableGuidedConstruction&&Keyboard.current!=null&&Keyboard.current.fKey.isPressed;
             IsGuidedInputHeld=fHeld&&!completeFreeze;
             if(fHeld&&!completeFreeze){IsFreezingInputHeld=false;TickGuidedConstruction(Time.unscaledDeltaTime);return;}
             if(guidedActive){guidedActive=false;water.EndGuidedConstruction();}
@@ -91,12 +92,19 @@ namespace Aquarius.Prototype
             if(water.IsHeld){completeFreeze=true;return;}
             if(completeFreeze)return;
             var aimed=FindIce(new Ray(view.transform.position,view.transform.forward));
-            if(aimed!=null&&water.Melt(aimed)){MeltCount++;UpdateIceHighlight(null);}
+            if(aimed!=null)MeltWithFeedback(aimed);
+        }
+        bool MeltWithFeedback(FrozenWaterStructure target)
+        {
+            var at=target.Surface.Collision.bounds.center;
+            if(!water.Melt(target))return false;
+            MeltCount++;UpdateIceHighlight(null);GetComponent<WaterGameFeel>()?.Emit(WaterGameFeel.Impact.Melt,at);return true;
         }
         bool completeFreeze,guidedActive;
         Vector3 guidedEnd,lastGuidedPlayer;
         float guidedClock;
-        [Header("Guided traversal - hold F")]
+        [Header("Archived guided traversal - disabled in active gameplay")]
+        [HideInInspector] public bool enableGuidedConstruction=false;
         [Range(.8f,3.2f)] public float guidedLookAhead=2.65f;
         [Range(.25f,.9f)] public float guidedStep=.55f;
         [Tooltip("Experimental free aiming. Disable alongside the motor Frozone toggle to restore Guided Traversal02.")]
@@ -105,6 +113,9 @@ namespace Aquarius.Prototype
         [Range(2.65f,5)] public float guidedMaximumReach=3.5f;
         [Tooltip("Legacy cap, used only when Free Guided Inclination is disabled.")]
         [Range(5,25)] public float guidedSlopeLimit=18; // Legacy inclination when free aiming is disabled.
+        [Tooltip("Use distance-based charging. Disable for the historical per-section comparison.")]
+        public bool guidedDistanceCost=true;
+        [Range(.5f,12)] public float guidedWaterPerMetre=4;
         [Range(6,30)] public int guidedWaterPerSection=12;
         public string GuidedStatus {get;private set;}
         public bool IsGuidedInputHeld {get;private set;}
@@ -113,7 +124,7 @@ namespace Aquarius.Prototype
         public bool GuidedFrontAvailable {get;private set;}
         public void TickGuidedConstruction(float dt)
         {
-            if(ExternalInputBlocked||dt<=0){StopGuided();return;}
+            if(!enableGuidedConstruction||ExternalInputBlocked||dt<=0){StopGuided();return;}
             IsGuidedInputHeld=true;
             var player=GetComponent<FirstPersonMotor>();var capsule=GetComponent<CharacterController>();
             if(player==null||capsule==null)return;
@@ -132,7 +143,7 @@ namespace Aquarius.Prototype
                 feet+forward*guidedLookAhead+Vector3.up*(slope*guidedLookAhead-deckOffset);
             Vector3 start=guidedActive?guidedEnd:feet-forward*.35f-Vector3.up*.18f;
             if(Vector3.Distance(start,end)>Mathf.Max(3f,(freeGuidedInclination?Mathf.Max(guidedLookAhead,guidedMaximumReach):guidedLookAhead)+1)){StopGuided();return;}
-            if(water.TryGuidedSection(start,end,guidedWaterPerSection,portableWater,out string reason,view.transform.forward))
+            if(water.TryGuidedSection(start,end,guidedWaterPerSection,portableWater,out string reason,view.transform.forward,guidedDistanceCost?guidedWaterPerMetre:0))
             {guidedActive=true;guidedEnd=water.GuidedGeometryFront;lastGuidedPlayer=feet;GuidedFront=guidedEnd;GuidedFrontAvailable=true;GuidedCommitVersion++;GuidedStatus="Guided path - hold F";}
             else
             {
@@ -162,7 +173,7 @@ namespace Aquarius.Prototype
             if (freezePressed)
             {
                 if (legacyUtilities&&water.IsHeld) { if (water.FreezeHeld()) FreezeCount++; }
-                else if (aimedIce != null) { if (water.Melt(aimedIce)) {MeltCount++;UpdateIceHighlight(null);} }
+                else if (aimedIce != null) { MeltWithFeedback(aimedIce); }
                 else if(legacyUtilities)water.FreezeHeld(); // Whole-freeze utility is not bound in gameplay.
                 return;
             }
@@ -213,7 +224,7 @@ namespace Aquarius.Prototype
             if(continuousFreezeHeld.GetValueOrDefault())
             {
                 if(water.AdvanceProgressiveFreeze(true,dt)>0)FreezeCount++;
-                progressiveMessageUntil=Time.unscaledTime+1.5f;
+
             }
         }
         public bool PreparePortableDraw(float distance,out Vector3 origin)
@@ -329,14 +340,6 @@ namespace Aquarius.Prototype
                 var statusBox=new Rect(Screen.width-344,Screen.height*.5f-28,328,56);
                 GUI.Box(statusBox,GUIContent.none);GUI.Label(new Rect(statusBox.x+8,statusBox.y+6,312,44),GuidedStatus??"Guided construction",progressiveStyle);
             }
-            if(water!=null&&water.enableProgressiveFreezing&&showProgressiveFreezeHint&&
-                (water.IsHeld||Time.unscaledTime<progressiveMessageUntil))
-            {
-                if(progressiveStyle==null)progressiveStyle=new GUIStyle(GUI.skin.label){fontSize=18,wordWrap=true,normal={textColor=Color.white}};
-                var rect=new Rect(Screen.width-344,Screen.height-90,328,74);GUI.Box(rect,GUIContent.none);
-                GUI.Label(new Rect(rect.x+8,rect.y+5,312,30),"Click LMB: freeze / melt | Hold F: path",progressiveStyle);
-                GUI.Label(new Rect(rect.x+8,rect.y+33,312,38),Time.unscaledTime<progressiveMessageUntil?water.PartialFreezeMessage:"Guide the leading liquid",progressiveStyle);
-            }
             if (water == null || !showLegacyFeedback) return;
             if (feedbackStyle == null) feedbackStyle = new GUIStyle(GUI.skin.label)
             { fontSize = 20, wordWrap = true, normal = { textColor = Color.white } };
@@ -350,3 +353,4 @@ namespace Aquarius.Prototype
         }
     }
 }
+

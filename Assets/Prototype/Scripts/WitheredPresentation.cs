@@ -1,0 +1,89 @@
+using UnityEngine;
+
+namespace Aquarius.Prototype
+{
+    // Five inexpensive articulated mesh pieces; no Animator, per-frame mesh rebuilding or added lights.
+    public sealed class WitheredPresentation : MonoBehaviour
+    {
+        public FireGhoul enemy;
+        public Transform torso,leftArm,rightArm,leftLeg,rightLeg;
+        public Transform healthBar,healthFill,damageTrail;
+        [Header("Compact health feedback")]
+        [Min(2)] public float healthBarRange=14;
+        [Min(.05f)] public float trailDelay=.32f,trailDrain=1.5f,healthResponsiveness=22;
+        public float DisplayedHealth {get;private set;}
+        public float TrailingHealth {get;private set;}
+        float lastHealth=-1,damageFlash,trailWait,deadBarAge;
+        Renderer fillRenderer;MaterialPropertyBlock healthBlock;
+        public void ResetPresentation(){lastHealth=-1;deadBarAge=damageFlash=trailWait=0;age=0;stepPositionReady=false;steppedDistance=0;}
+        [Header("Melee sound and stride")]
+        [Range(.5f,1.5f)] public float soundPitch = 1;
+        [Range(.5f,1.5f)] public float impactWeight = 1;
+        [Range(.5f,1.6f)] public float strideRate = 1;
+        [Range(0,1)] public float footstepVolume;
+        [Min(.3f)] public float footstepDistance = 1.15f;
+        Vector3 lastStepPosition;
+        float steppedDistance;
+        bool stepPositionReady;
+        public void PlayDamage(WitheredSoundscape.Sound kind,float strength=1)
+        {
+            enemy.encounter?.soundscape?.Play(kind,transform.position+Vector3.up,
+                strength*impactWeight,soundPitch);
+        }
+        public Camera view;
+        [Range(6,28)] public float hunchedAngle=12;
+        [Range(0,1)] public float voiceVolume=.22f;
+        Renderer[] bark;
+        CharacterController body;
+        MaterialPropertyBlock block;
+        float age,voiceClock;bool ready;Color lastTint=new Color(-1,-1,-1);
+        public bool BarVisible=>healthBar!=null&&healthBar.gameObject.activeSelf;
+        void Awake(){Initialize();}
+        public void Initialize()
+        {
+            if(ready||enemy==null)return;ready=true;body=enemy.GetComponent<CharacterController>();block=new MaterialPropertyBlock();bark=enemy.model.GetComponentsInChildren<Renderer>();
+            healthBlock=new MaterialPropertyBlock();if(healthFill!=null)fillRenderer=healthFill.GetComponent<Renderer>();voiceClock=Random.Range(2,5);
+        }
+        void LateUpdate(){Animate(Time.deltaTime);}
+        public void Animate(float dt)
+        {
+            Initialize();if(!ready)return;age+=dt;bool dead=enemy.Defeated;
+            UpdateHealth(dt,dead);
+            if(dead)return;
+            float moving=enemy.Active&&!enemy.AttackAnticipating&&!enemy.IsRecoveringFromFall?1:0;float stride=Mathf.Sin(age*8.5f*strideRate)*moving;float attack=enemy.AttackPose;
+            float down=enemy.KnockdownPose;
+            float collapse=Mathf.Max(enemy.LandingPose,down*.65f);
+            torso.localRotation=Quaternion.Euler(enemy.LandingPose*60+(hunchedAngle+Mathf.Sin(age*2.7f)*2+attack*15)*(1-down),Mathf.Sin(age*4)*2*(1-down),Mathf.Sin(age*7)*moving*3);
+            leftArm.localRotation=Quaternion.Euler(stride*26-attack*70-collapse*65,0,-12-attack*14-down*18);rightArm.localRotation=Quaternion.Euler(-stride*32-attack*95-collapse*75,0,9+attack*12+down*18);
+            leftLeg.localRotation=Quaternion.Euler(-stride*25+down*12,0,-3-down*8);rightLeg.localRotation=Quaternion.Euler(stride*30-down*9,0,5+down*9);
+            // Distance-triggered footsteps avoid idle/airborne sound and require no ground ray.
+            var delta = stepPositionReady ? Vector3.ProjectOnPlane(transform.position-lastStepPosition,Vector3.up).magnitude : 0;
+            lastStepPosition=transform.position;stepPositionReady=true;
+            if(moving>0&&!enemy.Arriving&&body.isGrounded&&delta<1)
+            {
+                steppedDistance+=delta;
+                if(footstepVolume>0&&steppedDistance>=footstepDistance)
+                {
+                    steppedDistance%=footstepDistance;
+                    enemy.encounter?.soundscape?.Play(WitheredSoundscape.Sound.Stone,transform.position,footstepVolume,soundPitch);
+                }
+            }
+            voiceClock-=dt;if(enemy.Active&&!enemy.Arriving&&voiceClock<=0){voiceClock=Random.Range(3.2f,6);enemy.encounter?.soundscape?.Play(Random.value<.55f?WitheredSoundscape.Sound.Moan:WitheredSoundscape.Sound.Breath,transform.position+Vector3.up,Mathf.Clamp01(voiceVolume*2.5f),soundPitch);}
+        }
+        void UpdateHealth(float dt,bool dead){
+            float f=Mathf.Clamp01(enemy.RemainingHealth/Mathf.Max(1,enemy.health));
+            if(lastHealth<0||f>lastHealth){DisplayedHealth=TrailingHealth=f;trailWait=damageFlash=deadBarAge=0;}
+            else if(f<lastHealth){damageFlash=.18f;trailWait=trailDelay;}
+            lastHealth=f;damageFlash=Mathf.Max(0,damageFlash-dt);trailWait=Mathf.Max(0,trailWait-dt);if(dead)deadBarAge+=dt;
+            DisplayedHealth=Mathf.Lerp(DisplayedHealth,f,1-Mathf.Exp(-healthResponsiveness*dt));if(trailWait<=0)TrailingHealth=Mathf.MoveTowards(TrailingHealth,f,dt*(dead?4:trailDrain));TrailingHealth=Mathf.Max(TrailingHealth,DisplayedHealth);
+            if(healthBar==null||view==null)return;var vp=view.WorldToViewportPoint(healthBar.position);bool show=!enemy.Arriving&&(enemy.Active||f<1)&&(!dead||deadBarAge<.6f)&&vp.z>0&&vp.x>0&&vp.x<1&&vp.y>0&&vp.y<1&&Vector3.Distance(view.transform.position,transform.position)<healthBarRange;
+            healthBar.gameObject.SetActive(show);if(!show)return;healthBar.rotation=view.transform.rotation;
+            healthFill.localScale=new Vector3(DisplayedHealth,.09f,1);healthFill.localPosition=new Vector3((DisplayedHealth-1)*.5f,0,-.012f);
+            if(damageTrail!=null){damageTrail.localScale=new Vector3(TrailingHealth,.09f,1);damageTrail.localPosition=new Vector3((TrailingHealth-1)*.5f,0,-.006f);}
+            if(fillRenderer!=null){fillRenderer.GetPropertyBlock(healthBlock);healthBlock.SetColor("_BaseColor",Color.Lerp(new Color(.35f,.83f,.48f),Color.white,damageFlash/.18f));fillRenderer.SetPropertyBlock(healthBlock);}
+        }
+        public void Tint(Color color){Initialize();if(!ready||lastTint==color)return;lastTint=color;foreach(var r in bark){if(r.name.Contains("eyes"))continue;r.GetPropertyBlock(block);block.SetColor("_BaseColor",color);r.SetPropertyBlock(block);}}
+
+    }
+}
+

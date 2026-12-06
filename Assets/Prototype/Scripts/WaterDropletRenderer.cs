@@ -7,6 +7,7 @@ namespace Aquarius.Prototype
     public sealed class WaterDropletRenderer : MonoBehaviour
     {
         public Material material;
+        [Range(.5f,2)] public float visualSizeMultiplier=1.3f;
         [Range(0, 1)] public int meshDetail = 1;
         [Header("Liquid surface experiment")]
         public bool useMetaballSurface = false;
@@ -69,7 +70,7 @@ namespace Aquarius.Prototype
             {
                 var drop = stream.Droplets[i];
                 float returning = Mathf.Clamp01(drop.basinReturn);
-                float diameter = stream.dropletRadius * 2f * stream.DropletVisibility(drop);
+                float diameter = stream.dropletRadius * 2f * visualSizeMultiplier * stream.DropletVisibility(drop);
                 float speed = drop.velocity.magnitude;
                 buffer[i] = new ParticleSystem.Particle
                 {

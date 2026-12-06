@@ -48,7 +48,8 @@ namespace Aquarius.Prototype
         string lastFeedback;
         PlayerLedgeClimb ledge;
         GUIStyle style;
-        void Start() { ResetLessons(); }
+        void Start() { if(resetVersion!=player.ResetVersion)ResetLessons(); }
+        public void CompleteForTutorialSkip(){ResetLessons();Finished=true;CurrentPrompt=null;}
         public void ResetLessons()
         {
             if (player == null || bending == null) return;
@@ -130,11 +131,14 @@ namespace Aquarius.Prototype
         void OnGUI()
         {
             if(ExternalPresentationSuppressed)return;
+            var cues=player!=null?player.GetComponent<MechanicCues>():null;
+            if(cues!=null&&Cursor.lockState==CursorLockMode.Locked&&CurrentPrompt!=null&&
+                (CurrentPrompt.Contains("WASD")||CurrentPrompt.Contains("Shift")))return;
             if (style == null) style = new GUIStyle(GUI.skin.label) { wordWrap = true, alignment = TextAnchor.MiddleCenter, normal = { textColor = Color.white } };
             style.fontSize = fontSize;
-            bool help = Keyboard.current != null && Keyboard.current.hKey.isPressed;
+            bool help = cues==null&&Keyboard.current != null && Keyboard.current.hKey.isPressed;
             string text = help ? "R - return to tutorial start\nBackspace - clear water / ice for a fresh attempt\nEsc - release cursor\nClick - capture cursor" :
-                Cursor.lockState != CursorLockMode.Locked ? "Click to resume | Hold H for reset / cursor help" : CurrentPrompt;
+                Cursor.lockState != CursorLockMode.Locked ? "Click to resume | H — controls" : CurrentPrompt;
             if (string.IsNullOrEmpty(text)) return;
             float width = Mathf.Min(700, Screen.width - 48);
             float height = style.CalcHeight(new GUIContent(text), width);

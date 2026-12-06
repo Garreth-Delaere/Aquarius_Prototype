@@ -1,3 +1,65 @@
+Current focus: **Combat03 — The Valley Awakens implemented; awaiting human playtest approval.** Combat02 is approved for progression. See [settings, validation and recording](COMBAT_03.md).
+
+Onboarding now requires actual extension and retraction, with H replacing the permanent learned-controls stack. The ordinary lake offers peaceful arrival and sanctuary; departure starts readable dusk, soil emergence and bounded recurring pursuit. Nine pooled Withered share identical stats with four cosmetic silhouettes and red eyes. F provides a zero-damage shove; Left Alt + A/S/D provides a grounded collision-respecting dodge without immunity. The ascent is spaced farther into the existing valley with two intermediate landings and selectable waterfalls. Local cave seams and the legacy fountain-basin collider are repaired.
+
+Death revival preserves abilities, gourd and quantities and uses a shorter repeated atmosphere sequence. Frozone stays archived. Umi's name remains hidden in runtime dialogue/UI; the lake is not established as spirit water.
+
+Pending, requiring separate approval: human tuning of dusk/readability, pressure, defensive feel and freehand ascent; future enemy stat/class variation, ranged enemies and ice cover; further encounter composition and the Spirit Fountain resolution/name reveal. Bosses, additional species, new water powers and regional restoration are not implemented. Earlier numbered Combat03 variation entries are historical; this approved Combat03 brief concerns cosmetic variation only.
+
+---
+
+Current focus: **Combat 02 — The Withered & Survival implemented; awaiting human playtest approval.** Combat 01 is human-approved. See [settings, validation and evidence](COMBAT_02.md) and the [active GDD/worldbuilding](GAME_DESIGN_DOCUMENT.md).
+
+The Withered replace the fire-ghoul identity. Aggregated liquid impacts now cause 5–15 damage alongside velocity knockback; the actual progressive freeze front remains decisive at 100 damage. Six pooled regular enemies arrive over three perimeter ridges, use an anticipated melee strike, and pressure the player until death or the fountain. Combat-only player HP and spirit revival preserve powers, gourd and quantity at the elevated lake overlook. Ordinary falls stay forgiving. The photographed spire-exit surfaces receive local closed backs/caps; no cave redesign.
+
+Official narrative: magical dehydration creates the desperate Withered; ordinary water differs from restorative spirit water; collective spirit restoration is the long-term hope. The companion is **Umi**, but the player learns his name only after the future fountain rejuvenation. No runtime name reveal or fountain story is implemented here.
+
+Pending and requiring separate approval: **Combat 03 — Enemy Variation** (small/large/ranged, knockback resistance, ice cover); **Combat 04 — Valley Encounters** (placement, contested water, pressure/recovery and traversal balancing); **Spirit Fountain narrative resolution** (rejuvenation and Umi introduction). Continental exploration, spirit unification, regional restoration and rejuvenated-Withered encounters remain long-term narrative concepts, not implementation tasks. Frozone, bosses, extra abilities and companion health remain excluded.
+
+This supersedes earlier Combat 01 no-liquid-damage balance and the Combat 02 backlog entry; older records below remain development history.
+
+---
+
+Current focus: **Combat 01 — Fundamental Interaction implemented; awaiting human playtest approval.** See [changes, tuning, tests and recording](COMBAT_01.md).
+
+The SCAMPER decision is now selected: liquid creates opportunities through velocity-dependent displacement; newly progressive-frozen ice capitalizes on them. Two regular valley ghouls form the small test encounter. The Stage B HUD/crystal/skipping corrections and the confirmed cliff-rim intrusion at the spire exit are addressed. Freeform water, ordinary movement and ice traction remain; Frozone stays archived.
+
+Upcoming, each requiring separate authorization after playtesting: **Combat 02 — Threat and Survival** (attacks, player combat damage/death, spirit revival at elevated entrance and repeatable leap/encounter loop); **Combat 03 — Enemy Variation** (small/large/ranged, resistance and ice cover); **Combat 04 — Valley Encounters** (placement, contested water, pressure/recovery and traversal balance). None of these is implemented. Fountain resolution remains later.
+
+This entry supersedes the older combat-on-hold and Stage C/D sequencing below. Older entries are retained as development history.
+
+---
+
+Current focus: **Stage B refinements implemented; awaiting human playtest approval.** Stage B was human-tested; see [refinements, settings and screenshots](STAGE_B_REFINEMENTS.md).
+
+Unified instructional cards now transition into persistent learned controls; motivated crystal lighting and spirit-pool glow replace broad fills; cosmetic ceiling drops are fewer/larger; pickup reach is2m; obsolete chamber gaps and the mouth floor seam are repaired. Existing valley/water/ice/movement/ghoul mechanics remain.
+
+**Combat development is ON HOLD.** Use SCAMPER to reassess how waterbending interacts with hostile creatures; direct water-contact damage is under review. Preserve the existing ghoul prototype until the revised concept is selected. Stage C requires both that design decision and new authorization. Stage D Fountain resolution remains later. Frozone stays archived. Older entries below are historical.
+
+---
+
+Current focus: **Core Gameplay Refocus01 — Stage B implemented; awaiting human playtest approval.** Stage A approved. See [Stage B settings, route and evidence](CORE_GAMEPLAY_REFOCUS_STAGE_B.md).
+
+Restored rescue conversation without response selection; added midway spire water; repaired20 single-sided cave meshes; authored the lake-to-Fountain ascent and four deliberate outdoor water stops. Existing ghouls were repositioned; no attacks, player damage/death/revival or Fountain resolution were added.
+
+Next, only after approval: C — Combat and Survival (threatening enemies, player damage/death, cliff revival and encounter reset); D — combat feedback and final Spirit Fountain rejuvenation/completion. Frozone and other archived scope remain inactive. Earlier status entries below are historical.
+
+---
+
+Current focus: **Core Gameplay Refocus01 — Stage A implemented; awaiting human playtest approval.**
+
+Frozone is archived and disabled. Freeform sculpting, progressive freezing, ordinary traction, gourd and the existing power transfer remain active. The first crossing side crevice is closed; the final spire room now has four rock landings for staged freeform ascent and water reuse. See [Stage A report](CORE_GAMEPLAY_REFOCUS_01.md).
+
+Active queue, each requiring separate approval: B — readable valley ascent and water placement; C — threatening enemy attacks, player damage/death and cliff revival with encounter reset; D — combat feedback and functional Spirit Fountain resolution. None implemented by Stage A.
+
+Archived: Frozone/guided construction, vertical pillars, surfing, floating islands, gourd crafting, ecosystem, new abilities and optional quests. The physical gourd HUD/flow visual remains banked. Earlier status entries below are historical.
+
+---
+
+Current implementation: **Game Feel01 & Valley Encounter01 — ready for human playtest.** All four authorized stages implemented and checked. See [settings, recordings, tests and limitations](GAME_FEEL_01.md). No subsequent implementation is authorized until approval. Deferred items remain banked below; prior status entries are historical.
+
+Current iteration: **Frozone Movement03 & Spire Chamber02 implemented; awaiting human playtest approval.**60° climbing threshold, gradual slip,3 units/m guided construction, larger held-only spire ascent and one replenishing puddle. See [settings and evidence](FROZONE_MOVEMENT_03.md). Chamber redesign queue item implemented; transition/reveal, valley composition, physical objects, ecosystem and Fountain resolution remain pending. Historical notes below.
+
 Current follow-up: **Frozone Movement02**, awaiting human playtest approval. Continuous guided curvature/banking and three onboarding corrections are implemented; retained momentum physics and the environmental queue are unchanged. See FROZONE_MOVEMENT_02.md. Historical records follow.
 
 Current follow-up: **Frozone Movement01**, an experimental movement iteration awaiting human approval. Guided Traversal02 core construction received positive feedback; its chamber/transition issues and the six environmental iterations are banked in BRAINSTORMING_WORKBENCH.md. See FROZONE_MOVEMENT_01.md for settings, evidence, rollback and the known no-jump landing limitation. Historical queue records follow.
@@ -420,3 +482,68 @@ Validation: initial30/60/144Hz tests passed for no pre-pickup storage/HUD or exi
 Human test: reload Valley01; verify HUD/Q/E reserve actions stay unavailable before pickup even after overlooking it and exiting. Return to the gourd, look at it and press E. Keep E/Q held through pickup to check release protection, then test drawing/return/refill. Spend water and press R: ownership and remaining quantity should remain, with no respawn/top-up. Reload the scene for a fresh acquisition. Check prop visibility and brief controls without disrupting the valley reveal. This first iteration deliberately uses a static non-colliding prop and no held model/final artwork.
 
 No commit/push. Stop and await human playtest approval before further work. The future three-component gourd quest remains banked.
+
+
+## Combat 04 & Valley Refinement Queue — 2026-12-06
+
+Combat03 received human playtest approval. Execute the following sequentially with human approval after each task. Task01 and Task02 (including full tutorial skip and final identity corrections) are human-approved. **Task04A is human-approved; Task04B knockdown/recovery is implemented, awaiting human approval.** Frozone stays archived; no new player abilities. Preserve approved mechanics and unrelated changes; no commit or push.
+
+1. **Cavern & lake corrections — human-approved.** Close the photographed final-cavern openings with visible coherent rock and matching collision; inspect both sides and surrounding floor/wall/ceiling joins. Centre the lake on the mouth and bring it nearer the cliff, retaining source/sanctuary/encounter references. Validate ordinary motor approaches and jumps; provide matched before/after evidence. Bank the cliff-to-lake waterfall without building it. See [implementation and focused validation](COMBAT_04_TASK_01.md).
+2. **Nightfall & environmental guidance — human-approved.** Before first emergence, nonblocking unnamed spirit warning: “Oh no... I was afraid this was going to happen...” Include the user's additional request: briefly explain water knockback and the Withered's vulnerability to freezing. Keep Umi's name hidden until the Fountain. Extend dusk to recognizable night with inexpensive stars/crescent moon, fading sunlight and readable ambient lighting. Place subdued daytime crystals by useful water/gathering sites, fading to emissive nighttime guidance and restrained shadow-free local illumination. Preserve red eyes and readable enemy bodies/attack anticipation. Compare matching day/night viewpoints; check warning/emergence order and water visibility.
+3. **Combat feel & pursuit — human-approved.** Increase bounded, configurable simultaneous population; smoothly reduce offscreen pursuit to an initial configurable 50–70%, preserving anticipation/recovery and meaningful danger. Make shove extension/contact/feedback snappier with slower natural retraction and existing cooldown. Replace Left Alt dodge with Shift+A/D/S+Space sidestep/backstep; Shift+W+Space remains ordinary sprint jump. Define diagonal priority; one press cannot dodge and jump. Preserve grounded/collision/cooldown restrictions and update H/cards. Test mixed pursuit, rear approaches, shove and all jumps/dodges; allow gathering and traversal escape.
+4. **Combat04A enemy diversity — implemented, awaiting human playtest approval.** Add functional small (faster, frailer, easily pushed, short readable tell) and large (slower, sturdier, push resistant, pronounced tells/recovery) variants using existing architecture. Preserve vegetation identity and shared water/freezing/ice relationships; avoid damage sponges. Reuse effects/assets with distinct rhythms, recoil/impact/death feedback. Test isolated and mixed encounters for distinct waterbending decisions.
+5. **Combat04B ranged Withered — pending authorization.** Sparse experimental thorn/root ranged variant: maintain distance, visible anticipation, dodgeable projectile and recovery. Existing solid ice blocks projectiles with impact feedback; no shield ability/construction mode. Avoid excessive frequency, unavoidable/offscreen attacks and invalidating vertical escape. Test projectile/ice collision and mixed groups; archive if it does not strengthen gameplay.
+
+After this queue: Spirit Fountain/full rejuvenation, Umi's introduction/chapter conclusion, valley balancing, cliff-to-lake waterfall/environmental storytelling, wildlife/vegetation/water-responsive props, final human playtesting/performance/experience refinement. Apply responsive controls, anticipation, readable reactions, audiovisual cohesion, small victories and danger/recovery rhythm throughout. Validation stays focused and proportionate; stop at every approval boundary.
+
+
+### Task02 addendum — full tutorial skip
+
+Hold Enter for one second anywhere in the onboarding cavern, including the opening; subtle hold prompt/progress, immediate safe cave-mouth placement facing the valley, all current waterbending powers, physical gourd acquisition with the standard fresh reserve, completed onboarding objectives/H learned controls, nearby spirit and main quest. Clear dialogue, cinematic/carry/lesson triggers; preserve Space individual dialogue skipping and peaceful lake arrival → nightfall → enemy emergence. Include skip-stage/focus/reset/resource checks in Task02. [Task02 delivery and settings](COMBAT_04_TASK_02.md). Stop for human playtest approval before Task03. No pursuit/population/shove/dodge/variant work in Task02.
+
+
+### Task02 final corrections — awaiting human approval
+
+Full tutorial skip is human-validated; no skip changes. Implemented the new visible-fountain cue, localized fountain glow/readability, restored brown Withered night fill and temporary input diagnostic removal. Preserve night atmosphere/crystals/combat advice. [Final correction record](COMBAT_04_TASK_02.md#final-human-playtest-corrections). Task03 remains unstarted and requires approval after this playtest.
+
+
+### Additional design refinements — Task03 banked, not authorized
+
+The latest Withered identity correction explicitly keeps **glowing red eyes**, superseding the earlier brown-eyes request. Restore the original early-combat assets/material response as the final localized Task02 correction; retain night readability and damage feedback without another redesign.
+
+Add **environmental shove introduction** to Task03 alongside its existing pursuit, physical-shove timing and directional-dodge refinements. Place one visibly distinct movable rock across the cavern route to the injured spirit, before powers are acquired. Introduce the existing shove control through contextual instruction cards. Give the rock weight/momentum, collision sounds and a little bounded dust/debris. Make displacement forgiving with a safe recovery/reset solution so it cannot become a progression blocker; the full tutorial skip must bypass it without changing later onboarding.
+
+Teach the physical shove using this environmental obstacle, **not an explicit Withered-combat tutorial**. Task03 should remove/replace the current enemy-targeted shove instruction; let players discover that use themselves. Preserve the existing water-knockback/freezing advice. Do not implement this during Task02.
+
+Also bank the user's Task03 refinements: **corpse permanence, haunted vocalizations, branch-snapping damage sounds, cliff arrivals and health-bar refinements**. These extend Task03's pending scope and need its approved implementation brief before work begins. No corpse/audio/arrival/UI code is changed in this Task02 correction. Preserve the rest of onboarding and require human approval before starting Task03.
+
+
+Task02 original identity implementation: original Combat02 bark/hollow material assets and Combat03 glowing red-eye asset retained; recent body emission override disabled. Night contrast uses two localized neutral fills. [Current restoration settings/evidence](COMBAT_04_TASK_02.md#original-withered-identity-restoration--latest-task02-correction). Await human approval; none of the banked Task03 mechanics, sound or UI refinements have started.
+
+
+### Task03 delivery — awaiting human playtest approval
+
+Task02 and its original brown/glowing-red-eyed identity restoration received approval. The complete authorized Task03 scope is now implemented in Valley01: twelve pooled enemies, smoothly reduced 60% distant offscreen pursuit with close-threat protection, faster timed F contact/slower retraction, a forgiving pre-power shove rock, Shift+A/D/S+Space dodge routing (forward wins diagonals), six cliff arrivals with impact/scramble, shared bounded haunted/wooden sound feedback, 24 recognizable static corpse slots and compact responsive health/damage-trail bars. No explicit enemy-shove teaching. Full skip implementation, appearance assets, water/ice/gourd scripts and sandbox scene preserved.
+
+Earlier “not authorized / not started” entries above describe historical Task02 boundaries; this approval and delivery supersede them. [Task03 changes, Inspector settings, evidence, validation and limitations](COMBAT_04_TASK_03.md). Scripted checks pass; human combat-feel/audio/difficulty validation remains required. Task04 has not started. No commit/push. Stop and await approval.
+
+
+### Task04 delivery — melee enemy diversity, awaiting human playtest approval
+
+Task03 received human approval. Implemented the two corrections (dodge cooldown 1.2 → 0.88s; larger prominent environmental F card) and mixed melee identities using the same twelve pool slots: four small (45 HP / 3.05m/s / 1.4× knockback), six approved standard (100 / 2.3 / 1×), two large (160 / 1.55 / 0.55×). Small attacks are shorter and lighter; large attacks are strongly telegraphed with longer recovery, lower-pitched impact/voice feedback, heavy footsteps and proportionately larger static remains. One advancing freeze remains decisive against every identity, avoiding repeated-freeze damage sponges.
+
+Original brown/red-eyed materials and meshes, offscreen pursuit, nightfall/emergence/cliff recovery, health feedback and limits (12 live / 24 corpses / 8 audio voices) are retained. Round-robin reuse preserves variety when small actors die frequently; landing clearance fits each capsule. [Full tuning table, validation, day/night evidence and limitations](COMBAT_04_TASK_04.md). Earlier “not started / not authorized” Task04 entries are historical and superseded by this authorization/delivery. Ranged enemies remain unstarted. No commit/push. Stop and await human playtest approval.
+
+
+### Task04A delivery — localized final balancing, awaiting human approval
+
+Following Task04 human playtesting: small Withered are excluded from emergence/arrivals with a configurable toggle; all four saved implementations remain available. Six standard and two large slots remain eligible in the unchanged twelve-slot pool. Large freeze damage is 80 against 160 HP, with a per-enemy continuous-action guard preventing successive geometry sections from counting as extra attacks. Prior liquid damage still contributes. Standard liquid/freeze query padding grows by 0.1m without changing physical collision or attack reach.
+
+Dodge cooldown: **0.88 → 0.66s (−25%)**. Shove cooldown: **0.85 → 0.64s (−24.7%)**. Approved inputs, animation and restrictions retained. Corrected the instruction misunderstanding: shove returns to its normal approved card; directional dodge receives the larger two-line chord/card. [Settings, focused checks and preservation audit](COMBAT_04_TASK_04A.md). No knockdowns, model deformation, ranged enemies, asset additions or commit/push. Stop and await human approval.
+
+
+### Task04B delivery — knockdown and recovery, awaiting human approval
+
+Task04A received full human approval. Implemented force-based liquid balance and a two-successful-shove follow-up window (2.2s), reusing articulated collapse/recovery, velocity recoil and bounded shared audio/debris. Weak water retains ordinary recoil; standard water threshold 6 / large 9 after existing weight scaling, sampled at most every 0.3s with decay. Falling/down/get-up takes 2.09s standard / 2.54s large. Fallen/getting-up enemies cannot attack; subsequent impacts cannot extend this clock. A 0.9s post-recovery grace prevents immediate re-knockdown without damage immunity. Prone damage capsules preserve liquid/freezing contact and approved large two-freeze balancing.
+
+Only FireGhoul / WitheredPresentation runtime scripts and twelve actors' new tuning fields changed. Controls, cooldowns, water/ice/gourd logic, original visuals, spawning eligibility and performance limits preserved. Animated proxy limitation: movement colliders stay upright; downed bodies are not accurate step-over geometry. [Full tuning, validation and pose evidence](COMBAT_04_TASK_04B.md). Stop and await human approval. No Task04C, ranged enemies, ragdolls, new assets or commit/push.

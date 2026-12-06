@@ -24,10 +24,15 @@ namespace Aquarius.Prototype
         [Min(1)] public float temporaryExplanationTime=4.5f;
         [Range(18,32)] public int fontSize=24;
         public bool showHints=true;
+        [Range(3,10)]public float prominentInstructionDuration=7;
+        [Range(24,44)]public int prominentKeySize=30;
         public Lesson CurrentLesson {get;private set;}
         public bool Acquired {get;private set;}
         public bool Sculpted {get;private set;}
         public bool DistanceAdjusted {get;private set;}
+        public float ExtendedDistance {get;private set;}
+        public float RetractedDistance {get;private set;}
+        float closestHeldDistance,farthestHeldDistance;
         public bool Constructed {get;private set;}
         public bool Supported {get;private set;}
         public bool ManuallyMelted {get;private set;}
@@ -37,8 +42,8 @@ namespace Aquarius.Prototype
         public bool WaterbendingAvailable=>!isActiveAndEnabled||story==null||!story.isActiveAndEnabled||story.PowersShared;
         public bool OwnsPresentation=>isActiveAndEnabled&&story!=null&&story.OrdinaryWaterIntroduced;
         public string CurrentHint {get;private set;}
-        int resetVersion,acquisitionStart,freezeStart,meltStart,scrollObserved,reclaimStart,recoveredStart;
-        float heldTime,supportTime,effectiveDepth,previousDistance,lessonAge,temporaryAge;
+        int resetVersion,acquisitionStart,freezeStart,meltStart,reclaimStart,recoveredStart;
+        float heldTime,supportTime,lessonAge,temporaryAge;
         Vector3 firstWater,firstPlayer;
         Quaternion firstLook;
         bool initialized,hadHeld,hasWaterOrigin,meaningfulSculpt;
@@ -56,15 +61,17 @@ namespace Aquarius.Prototype
         {
             if(!initialized)return;
             resetVersion=player.ResetVersion;acquisitionStart=bending.AcquisitionCount;freezeStart=bending.FreezeCount;meltStart=bending.MeltCount;
-            scrollObserved=bending.ScrollCount;reclaimStart=bending.water.ReclaimedAcquisitionCount;recoveredStart=bending.water.ManualMeltRecoveredTotal;
+            reclaimStart=bending.water.ReclaimedAcquisitionCount;recoveredStart=bending.water.ManualMeltRecoveredTotal;
             Acquired=Sculpted=DistanceAdjusted=Constructed=Supported=ManuallyMelted=Reclaimed=TemporaryIceIntroduced=Completed=false;
-            heldTime=supportTime=effectiveDepth=lessonAge=temporaryAge=0;hadHeld=hasWaterOrigin=meaningfulSculpt=false;CurrentLesson=Lesson.Draw;CurrentHint=null;lastFeedback=null;feedbackAge=0;
+            heldTime=supportTime=lessonAge=temporaryAge=0;ExtendedDistance=RetractedDistance=0;hadHeld=hasWaterOrigin=meaningfulSculpt=false;CurrentLesson=Lesson.Draw;CurrentHint=null;lastFeedback=null;feedbackAge=0;
             if(companion!=null)companion.ClearFocus();
         }
+        public void CompleteForTutorialSkip(){Initialize();ResetLessons();Acquired=Sculpted=DistanceAdjusted=Constructed=Supported=ManuallyMelted=Reclaimed=TemporaryIceIntroduced=Completed=true;CurrentLesson=Lesson.FreePractice;CurrentHint=null;}
         public void Evaluate(float dt)
         {
             if(!Initialize()||dt<=0)return;
             if(resetVersion!=player.ResetVersion)ResetLessons();
+            if(story.FullTutorialSkipped){CurrentHint=null;return;}
             if(!story.PowersShared||!story.isActiveAndEnabled){CurrentHint=null;return;}
             var water=bending.water;lessonAge+=dt;feedbackAge+=dt;
             if(lastFeedback!=water.FreezeMessage){lastFeedback=water.FreezeMessage;feedbackAge=0;}
@@ -81,11 +88,16 @@ namespace Aquarius.Prototype
                     meaningfulSculpt|=intentional&&Vector3.Distance(firstWater,center)>=waterTravelRequired;
                     Sculpted|=heldTime>=manipulationExperienceTime&&meaningfulSculpt;
                 }
-                if(hadHeld&&bending.ScrollCount>scrollObserved)effectiveDepth+=Mathf.Abs(bending.CurrentHoldDistance-previousDistance);
-                DistanceAdjusted|=effectiveDepth>=depthChangeRequired;
+                float distance=bending.CurrentHoldDistance;
+                if(!hadHeld)closestHeldDistance=farthestHeldDistance=distance;
+                ExtendedDistance=Mathf.Max(ExtendedDistance,distance-closestHeldDistance);RetractedDistance=Mathf.Max(RetractedDistance,farthestHeldDistance-distance);
+                closestHeldDistance=Mathf.Min(closestHeldDistance,distance);farthestHeldDistance=Mathf.Max(farthestHeldDistance,distance);
+                float range=Mathf.Max(0,bending.maximumManipulationDistance-bending.minimumManipulationDistance);
+                float needed=Mathf.Min(depthChangeRequired,range*.8f);
+                DistanceAdjusted|=range<.02f||(ExtendedDistance>=needed&&RetractedDistance>=needed);
                 Reclaimed|=water.ReclaimedAcquisitionCount>reclaimStart;
             }
-            previousDistance=bending.CurrentHoldDistance;scrollObserved=bending.ScrollCount;hadHeld=held;
+            hadHeld=held;
             if(bending.FreezeCount>freezeStart)
                 foreach(var ice in water.FrozenStructures)if(ice!=null&&ice.IsSolid&&ice.Owner==water){Constructed=true;break;}
             if(player.GroundIce!=null&&player.GroundIce.Owner==water&&player.GroundIce.IsSolid&&!player.IsClimbing)
@@ -115,9 +127,9 @@ namespace Aquarius.Prototype
             {
                 case Lesson.Draw:return bending.water.BudgetFull&&!bending.water.IsHeld?"Water limit reached. Aim at ice and click LMB.":"Hold RMB over water to draw and guide it.";
                 case Lesson.Sculpt:return bending.water.IsHeld?"Guide water with your mouse and movement.":"Hold RMB over water.";
-                case Lesson.Distance:return "Scroll to bring water closer or push it away.";
+                case Lesson.Distance:return "Scroll to extend your water, then bring it closer.";
                 case Lesson.Freeze:return "You can freeze it with LMB.";
-                case Lesson.StandOnIce:return bending.water.FrozenCount==0?"Draw and freeze another shape.":"Step or jump onto your ice.";
+                case Lesson.StandOnIce:return null;
                 case Lesson.Melt:return bending.water.FrozenCount==0?"Draw and freeze a small shape.":"Aim at ice and click LMB to melt it.";
                 case Lesson.TemporaryIce:return "The ice will also melt slowly over time.";
                 default:return null;
@@ -128,6 +140,14 @@ namespace Aquarius.Prototype
             string shown=feedbackAge<4&&!string.IsNullOrEmpty(lastFeedback)?lastFeedback:CurrentHint;
             if(!showHints||!OwnsPresentation||story.ControlsLocked||string.IsNullOrEmpty(shown))return;
             if(story.tutorial!=null&&story.tutorial.traversal!=null&&story.tutorial.traversal.IndependenceHintActive)return;
+            // Mechanical cards and their completion animation have one owner. Keep genuine
+            // simulation feedback and the temporary-ice narrative separate from learned controls.
+            if(player.GetComponent<MechanicCues>()!=null&&shown==CurrentHint&&CurrentLesson!=Lesson.TemporaryIce&&!shown.Contains("limit"))return;
+            if(lessonAge<prominentInstructionDuration&&CurrentLesson!=Lesson.TemporaryIce&&CurrentLesson!=Lesson.FreePractice&&shown==CurrentHint){
+                string key=CurrentLesson==Lesson.Draw?"HOLD RMB":CurrentLesson==Lesson.Distance?"SCROLL":CurrentLesson==Lesson.Freeze||CurrentLesson==Lesson.Melt?"LMB":CurrentLesson==Lesson.StandOnIce?"WASD / SPACE":"MOUSE";
+                string action=CurrentLesson==Lesson.Draw?"Draw and guide water.":CurrentLesson==Lesson.Sculpt?"Move to stretch and curve your water.":CurrentLesson==Lesson.Distance?"Push water farther away, then bring it closer.":CurrentLesson==Lesson.Freeze?"Freeze your water.":CurrentLesson==Lesson.Melt?"Aim at ice to melt it.":"Walk or jump onto your ice.";
+                MechanicCard.Draw(key,action,lessonAge,prominentKeySize);return;
+            }
             int previous=GUI.depth;GUI.depth=-90;presentation.Draw(shown,false,fontSize);GUI.depth=previous;
         }
         void OnDisable(){if(companion!=null)companion.ClearFocus();}

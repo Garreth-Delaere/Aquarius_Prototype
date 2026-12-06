@@ -1,0 +1,119 @@
+using UnityEngine;
+
+namespace Aquarius.Prototype
+{
+    // Fixed pool, authored arrival arcs, and a bounded live population. No wave timer UI or kill gate.
+    public sealed class WitheredEncounter : MonoBehaviour
+    {
+        public CavernRescueOnboarding story;
+        public CombatSurvival survival;
+        public FireGhoul[] population;
+        [Tooltip("Retain the small variant in the pool for experimentation; exclude it from encounters when disabled.")]
+        public bool allowSmallWithered = false;
+        public Transform[] entryStarts,entryCrests,entryLandings;
+        [Range(1,24)] public int maximumActive=12;
+        [Range(.2f,1)] public float offscreenSpeedMultiplier=.6f;
+        [Min(.1f)] public float pursuitSpeedResponsiveness=3;
+        [Min(2)] public float closeThreatDistance=3.5f;
+        public WitheredSoundscape soundscape;
+        public WitheredRemains remains;
+        public ValleyAtmosphere atmosphere;
+        public Transform[] emergencePoints;
+        [Min(.5f)] public float duskDuration=12,retryDuskDuration=2,emergenceDuration=2.8f,emergenceGrace=1.2f;
+        public enum EncounterStage { AwaitingLake,Peaceful,Dusk,Emergence,Pursuit,Complete }
+        public EncounterStage Stage {get;private set;}
+        public bool SeenIntroduction {get;private set;}
+        public bool NightWarningIssued {get;private set;}
+        public bool CombatAdviceIssued {get;private set;}
+        float phaseClock;bool retry;
+        [Min(0)] public float initialDelay=2.5f;
+        [Min(1)] public float minimumInterval=6,maximumInterval=9;
+        [Range(1,2)] public int arrivalsPerBatch=1;
+        [Min(.5f)] public float entryDuration=2.4f;
+        [Min(3)] public float minimumPlayerDistance=10;
+        [Min(5)] public float stuckRetirementTime=18;
+        public Bounds playableArea=new Bounds(new Vector3(0,32,0),new Vector3(136,80,136));
+        public Bounds lakeArrivalArea=new Bounds(new Vector3(0,2,-30),new Vector3(75,12,35));
+        public bool Running {get;private set;}
+        public bool HasBegun {get;private set;}
+        public bool FountainReached {get;private set;}
+        public int ArrivalCount {get;private set;}
+        public int ActiveCount {get{int n=0;if(population!=null)foreach(var g in population)if(g!=null&&g.gameObject.activeSelf&&!g.Defeated)n++;return n;}}
+        float clock;int nextEntry,nextEnemy,reset;bool initialized;
+        void Awake(){Initialize();}
+        public void Initialize(){if(initialized)return;reset=story.player.ResetVersion;initialized=true;ResetEncounter();}
+        public void ResetEncounter(bool retryAttempt=false){NightWarningIssued=CombatAdviceIssued=false;retry=retryAttempt;SeenIntroduction=retryAttempt&&SeenIntroduction;Stage=EncounterStage.AwaitingLake;phaseClock=0;if(!retryAttempt)remains?.Clear();soundscape?.ResetSounds();atmosphere?.Apply(0);GetComponent<WaterGameFeel>()?.ResetFeedback();if(population!=null)foreach(var g in population)if(g!=null)g.gameObject.SetActive(false);Running=HasBegun=FountainReached=false;clock=initialDelay;nextEntry=nextEnemy=ArrivalCount=0;}
+        void Update(){Simulate(Time.deltaTime);}
+        public void Simulate(float dt)
+        {
+            Initialize();if(reset!=story.player.ResetVersion){reset=story.player.ResetVersion;ResetEncounter();}
+            if(survival.IsDead){Running=false;return;}
+            if(!story.PowersShared||story.ControlsLocked)return;
+            if(!HasBegun&&lakeArrivalArea.Contains(story.player.transform.position)&&story.player.transform.position.y<5&&
+               (story.player.HasGroundProbe||story.player.GetComponent<CharacterController>().isGrounded))Begin();
+            if(!HasBegun)return;
+            if(Stage==EncounterStage.Peaceful){phaseClock+=dt;if(phaseClock>=2&&atmosphere!=null&&!atmosphere.Contains(story.player.transform.position,atmosphere.departureMargin)){Stage=EncounterStage.Dusk;phaseClock=0;SeenIntroduction=true;}return;}
+            if(Stage==EncounterStage.Dusk){phaseClock+=dt;float duration=retry?retryDuskDuration:duskDuration;atmosphere?.Apply(phaseClock/Mathf.Max(.1f,duration));
+                if(!retry&&!NightWarningIssued&&phaseClock>=duration*.15f){NightWarningIssued=true;story.ShowCompanionRemark("Oh no... I was afraid this was going to happen...",3);}
+                if(!retry&&!CombatAdviceIssued&&phaseClock>=duration*.45f){CombatAdviceIssued=true;story.ShowCompanionRemark("Push them back with water. They're very weak against freezing.",5);}
+                if(phaseClock>=duration){Stage=EncounterStage.Emergence;phaseClock=0;StartEmergence();}return;}
+            if(Stage==EncounterStage.Emergence){phaseClock+=dt;if(phaseClock>=emergenceDuration+(retry?.5f:emergenceGrace)){Stage=EncounterStage.Pursuit;Running=true;clock=initialDelay;}return;}
+            if(!Running)return;
+            if(story.fountainGoal!=null&&Vector3.Distance(story.player.transform.position,story.fountainGoal.position)<3){FountainReached=true;Running=false;Stage=EncounterStage.Complete;return;}
+            clock-=dt;if(clock>0||ActiveCount>=maximumActive)return;
+            int spawned=0;for(int i=0;i<arrivalsPerBatch&&ActiveCount<maximumActive;i++)if(TryArrival())spawned++;
+            clock=spawned>0?Random.Range(minimumInterval,Mathf.Max(minimumInterval,maximumInterval)):1;
+        }
+        public void Begin(){if(HasBegun)return;HasBegun=true;Running=false;Stage=EncounterStage.Peaceful;phaseClock=0;clock=initialDelay;}
+        void StartEmergence()
+        {
+            if(emergencePoints==null)return;int n=0;
+            // Prefer authored points ahead of the player along the fountain route, never beside them.
+            foreach(var point in emergencePoints){float d=Vector3.Distance(story.player.transform.position,point.position);if(d<5||d>38)continue;var to=Vector3.ProjectOnPlane(point.position-story.player.transform.position,Vector3.up);if(Vector3.Dot(to.normalized,Vector3.ProjectOnPlane(story.bending.view.transform.forward,Vector3.up).normalized)<-.35f)continue;
+                if(n>=3||ActiveCount>=maximumActive)break;var free=NextAvailableEnemy();if(free==null)break;free.gameObject.SetActive(true);free.BeginEmergence(point.position,emergenceDuration);n++;}
+            if(n==0){foreach(var point in emergencePoints){if(Vector3.Distance(story.player.transform.position,point.position)<5)continue;var g=NextAvailableEnemy();if(g!=null){g.gameObject.SetActive(true);g.BeginEmergence(point.position,emergenceDuration);}break;}}
+        }
+        // Rotate pool slots so frequently defeated small enemies cannot starve the heavy variant.
+        FireGhoul NextAvailableEnemy()
+        {
+            if(population==null||population.Length==0)return null;
+            for(int i=0;i<population.Length;i++)
+            {
+                int index=(nextEnemy+i)%population.Length;
+                var g=population[index];
+                if(g==null)continue;
+                if(!allowSmallWithered&&g.meleeVariant==FireGhoul.MeleeVariant.Small)continue;
+                if(!g.gameObject.activeSelf||(g.Defeated&&g.DefeatAge>=Mathf.Max(.9f,remains!=null?remains.collapseDuration:g.ashLifetime)))
+                {nextEnemy=(index+1)%population.Length;return g;}
+            }
+            return null;
+        }
+        static bool LandingOccupied(FireGhoul enemy,Vector3 feet)
+        {
+            var capsule=enemy.GetComponent<CharacterController>();
+            var centre=feet+capsule.center;
+            float half=Mathf.Max(0,capsule.height*.5f-capsule.radius);
+            return Physics.CheckCapsule(centre-Vector3.up*half+Vector3.up*.08f,
+                centre+Vector3.up*half+Vector3.up*.08f,capsule.radius,~0,QueryTriggerInteraction.Ignore);
+        }
+        public bool TryArrival()
+        {
+            if(ActiveCount>=maximumActive||population==null||entryLandings==null||entryLandings.Length==0)return false;
+            var free=NextAvailableEnemy();
+            if(free==null)return false;
+            for(int i=0;i<entryLandings.Length;i++){
+                int k=nextEntry++%entryLandings.Length;var authored=entryLandings[k].position;
+                // A few bounded alternatives prevent a stationary enemy from monopolising an entrance.
+                for(int candidate=0;candidate<9;candidate++){
+                    var offset=candidate==0?Vector3.zero:Quaternion.Euler(0,(candidate-1)*45,0)*Vector3.forward*1.65f;
+                    var end=authored+offset;
+                    if(!Physics.Raycast(end+Vector3.up*3,Vector3.down,out var ground,7,~0,QueryTriggerInteraction.Ignore)||ground.normal.y<.6f||Mathf.Abs(ground.point.y-authored.y)>1.9f||ground.collider.GetComponentInParent<FireGhoul>()!=null)continue;
+                    end=ground.point;if(Vector3.Distance(story.player.transform.position,end)<minimumPlayerDistance||(atmosphere!=null&&atmosphere.Contains(end))||LandingOccupied(free,end))continue;
+                    free.gameObject.SetActive(true);free.BeginArrival(entryStarts[k].position+offset,entryCrests[k].position+offset,end,entryDuration);ArrivalCount++;return true;
+                }
+            }
+            return false;
+        }
+    }
+}
+

@@ -107,6 +107,9 @@ namespace Aquarius.Prototype
         public struct Droplet
         {
             public Vector3 position, velocity;
+            // Read-only contact history: preserve incoming motion before collision projects it away.
+            public Vector3 incomingVelocity;
+            public float incomingAge;
             internal uint partialSeparationMask;
             public bool grounded;
             internal bool manuallyRecovered; // Lesson provenance only; never used by simulation forces.
@@ -147,6 +150,52 @@ namespace Aquarius.Prototype
         public int SelectedCount => selected.Count;
         public int ReclaimedAcquisitionCount {get;private set;}
         public int ManualMeltRecoveredTotal {get;private set;}
+        // Only successful progressive commits publish combat contact. Pressing LMB, old ice,
+        // melting and rejected geometry never emit this event. Existing snapshot allocation is reused.
+        public event System.Action<IReadOnlyList<Droplet>,Vector3?> FreezingAdvanced;
+
+        // One arithmetic scan per enemy sample, independent of droplet count/contact density.
+        // No water is consumed and no per-droplet physics query or impact is generated.
+        public bool TryGetLiquidMotion(Vector3 capsuleBottom,Vector3 capsuleTop,float radius,float sweptTime,
+            out Vector3 position,out Vector3 velocity,out int contacts)
+        {
+            position=velocity=Vector3.zero;contacts=0;
+            float r=Mathf.Max(.01f,radius)+dropletRadius;
+            var minimum=Vector3.Min(capsuleBottom,capsuleTop)-Vector3.one*r;
+            var maximum=Vector3.Max(capsuleBottom,capsuleTop)+Vector3.one*r;
+            foreach(var d in droplets)
+            {
+                Vector3 motion=d.incomingVelocity.sqrMagnitude>.000001f?d.incomingVelocity:d.velocity;
+                Vector3 from=d.position-motion*Mathf.Clamp(sweptTime,0,.08f);
+                if(Mathf.Min(from.x,d.position.x)>maximum.x||Mathf.Max(from.x,d.position.x)<minimum.x||
+                   Mathf.Min(from.y,d.position.y)>maximum.y||Mathf.Max(from.y,d.position.y)<minimum.y||
+                   Mathf.Min(from.z,d.position.z)>maximum.z||Mathf.Max(from.z,d.position.z)<minimum.z)continue;
+                if(SegmentDistanceSquared(from,d.position,capsuleBottom,capsuleTop,out var point)>r*r)continue;
+                contacts++;position+=point;velocity+=motion;
+            }
+            if(contacts==0)return false;
+            position/=contacts;velocity/=contacts;return true;
+        }
+        public static float SegmentDistanceSquared(Vector3 a,Vector3 b,Vector3 c,Vector3 d,out Vector3 onWater)
+        {
+            Vector3 u=b-a,v=d-c,w=a-c;float aa=Vector3.Dot(u,u),ee=Vector3.Dot(v,v),ff=Vector3.Dot(v,w),s,t;
+            const float epsilon=.000001f;
+            if(aa<=epsilon&&ee<=epsilon){onWater=a;return (a-c).sqrMagnitude;}
+            if(aa<=epsilon){s=0;t=Mathf.Clamp01(ff/ee);}
+            else
+            {
+                float cc=Vector3.Dot(u,w);
+                if(ee<=epsilon){t=0;s=Mathf.Clamp01(-cc/aa);}
+                else
+                {
+                    float bb=Vector3.Dot(u,v),denominator=aa*ee-bb*bb;
+                    s=denominator>epsilon?Mathf.Clamp01((bb*ff-cc*ee)/denominator):0;
+                    t=(bb*s+ff)/ee;
+                    if(t<0){t=0;s=Mathf.Clamp01(-cc/aa);}else if(t>1){t=1;s=Mathf.Clamp01((bb-cc)/aa);}
+                }
+            }
+            onWater=a+u*s;return (onWater-(c+v*t)).sqrMagnitude;
+        }
         public bool BudgetFull => droplets.Count >= dropletBudget;
         public bool AtLengthLimit { get; private set; }
 
@@ -217,6 +266,18 @@ namespace Aquarius.Prototype
             if (display != null) display.Show(this);
             return true;
         }
+        // Enemy contact spends only held units actually inside the interaction volume.
+        public int ConsumeControlledContact(Vector3 centre,float radius,int requested,out Vector3 contact)
+        {
+            contact=Vector3.zero;if(!IsHeld||requested<=0)return 0;
+            HashSet<int> spend=null;float r2=radius*radius;
+            foreach(int i in selected)if((droplets[i].position-centre).sqrMagnitude<=r2)
+            {if(spend==null)spend=new HashSet<int>();spend.Add(i);contact+=droplets[i].position;if(spend.Count>=requested)break;}
+            if(spend==null)return 0;contact/=spend.Count;StopSourceEmission();returnSelection.Clear();int write=0;
+            for(int read=0;read<droplets.Count;read++){if(spend.Contains(read))continue;droplets[write]=droplets[read];if(selectedSet.Contains(read))returnSelection.Add(write);write++;}
+            droplets.RemoveRange(write,droplets.Count-write);selected.Clear();selected.AddRange(returnSelection);selectedSet.Clear();foreach(int i in selected)selectedSet.Add(i);
+            if(selected.Count==0)Release();if(display!=null)display.Show(this);return spend.Count;
+        }
         public void SetTarget(Vector3 position, float speed, float guideDistance = float.PositiveInfinity)
         { target = position; swipe = Mathf.Clamp01(speed); manipulationDistance = guideDistance; }
         float CloseRangeWeight => !closeRangeSculpting || float.IsInfinity(manipulationDistance) ? 0 :
@@ -285,84 +346,97 @@ namespace Aquarius.Prototype
             return true;
         }
         FrozenWaterStructure guidedIce;
-        bool guidedPaused;
+        bool guidedPaused;float guidedWaterCredit;
         public bool GuidedReuseWaiting {get;private set;}
         public Vector3 GuidedGeometryFront=>guidedIce!=null&&guidedIce.Surface.UsesGuidedLoft?guidedIce.Surface.GuidedWorldFrame.centre:LastFreezeFront;
-        public bool TryGuidedSection(Vector3 from,Vector3 to,int quantity,PortableWaterStorage reserve,out string reason,Vector3? heading=null)
+        public bool TryGuidedSection(Vector3 from,Vector3 to,int quantity,PortableWaterStorage reserve,out string reason,Vector3? heading=null,float waterPerMetre=0)
         {
-            GuidedReuseWaiting=false;reason=null;int held=IsHeld?SelectedCount:0,stored=reserve!=null&&reserve.Available&&!reserve.AwaitingAcquisitionInputRelease?reserve.StoredQuantity:0;
-            if(quantity<1||held+stored<quantity){reason="No water available";return false;}
+            GuidedReuseWaiting=false;reason=null;
+            int held=IsHeld?SelectedCount:0,stored=reserve!=null&&reserve.Available&&!reserve.AwaitingAcquisitionInputRelease?reserve.StoredQuantity:0;
+            bool metered=waterPerMetre>0;
+            if((!metered&&(quantity<1||held+stored<quantity))||(metered&&held+stored<1)){reason="No water available";return false;}
             if(ice==null)Initialize();
-            GuidedIceLoft.Frame? continuation=null;FrozenWaterStructure continuationOwner=null;
             if(guidedIce!=null&&(!frozen.Contains(guidedIce)||!guidedIce.IsSolid||guidedIce.Surface.AppliedMeltFraction>0))guidedIce=null;
-            if(guidedIce!=null&&guidedIce.Snapshot.Count+quantity>maximumGrowingIceQuantity)
-            {
-                var frame=guidedIce.Surface.GuidedWorldFrame;
-                if(Vector3.Distance(from,frame.centre)<4.8f&&Vector3.Distance(to,frame.centre)<4.5f){continuation=frame;continuationOwner=guidedIce;}
-                guidedIce=null;
-            }
-            if(guidedIce==null&&PartialStructureCount>=maximumPartialStructures){reason="Ice structure limit";return false;}
             if(guidedIce!=null&&(!guidedIce.Surface.UsesGuidedLoft||
                 (guidedPaused&&(Vector3.Distance(from,guidedIce.Surface.GuidedWorldFrame.centre)>4.8f||Vector3.Distance(to,guidedIce.Surface.GuidedWorldFrame.centre)>3.5f))))guidedIce=null;
-            if(guidedIce==null&&PartialStructureCount>=maximumPartialStructures){reason="Ice structure limit";return false;}
-            Vector3 start=guidedIce!=null?guidedIce.Surface.GuidedWorldFrame.centre:continuation.HasValue?continuation.Value.centre:from;
-            Vector3 tangent=guidedIce!=null?guidedIce.Surface.GuidedWorldFrame.tangent:continuation.HasValue?continuation.Value.tangent:(to-start).normalized;
-            if((guidedIce!=null||continuation.HasValue)&&heading.HasValue)
+            if(guidedIce==null){guidedWaterCredit=0;if(PartialStructureCount>=maximumPartialStructures){reason="Ice structure limit";return false;}}
+            Vector3 start=guidedIce!=null?guidedIce.Surface.GuidedWorldFrame.centre:from;
+            Vector3 tangent=guidedIce!=null?guidedIce.Surface.GuidedWorldFrame.tangent:(to-start).normalized;
+            if(guidedIce!=null&&heading.HasValue)
             {
-                // Advance the committed centreline grade, rather than feeding banked foot-height noise
-                // back into every new endpoint (which made a repeating up/down scallop).
-                Vector3 aim=heading.Value.normalized;
-                float flat=Vector3.ProjectOnPlane(aim,Vector3.up).magnitude;
+                Vector3 aim=heading.Value.normalized;float flat=Vector3.ProjectOnPlane(aim,Vector3.up).magnitude;
                 Vector3 flatDelta=Vector3.ProjectOnPlane(to-start,Vector3.up),flatTangent=Vector3.ProjectOnPlane(tangent,Vector3.up);
                 if(flatDelta.sqrMagnitude>.0001f&&flatTangent.sqrMagnitude>.01f&&Vector3.Dot(flatDelta,flatTangent)<-.01f)
                 {GuidedReuseWaiting=true;reason="Following existing ice - guide the turn gradually";return false;}
-                float distance=flatDelta.magnitude;
-                float integrated=start.y+aim.y/Mathf.Max(.08f,flat)*distance;
-                // Correct bank/foot-height noise only within a bounded envelope around the requested front.
+                float integrated=start.y+aim.y/Mathf.Max(.08f,flat)*flatDelta.magnitude;
                 to.y=Mathf.Clamp(integrated,to.y-.3f,to.y+.3f);
             }
             Vector3 delta=to-start;
             if(guidedIce!=null&&(delta.magnitude<.12f||Vector3.Dot(delta.normalized,tangent)<.05f))
+            {GuidedReuseWaiting=true;reason="Following existing ice - guide the turn gradually";return false;}
+            // Geometry density is independent of paid water units; cheap paths keep identical width/detail.
+            var geometry=GuidedIceLoft.Curve(start,to,tangent,12);
+            float length=0;for(int i=1;i<geometry.Count;i++)length+=Vector3.Distance(geometry[i-1].position,geometry[i].position);
+            float exact=metered?length*waterPerMetre-guidedWaterCredit:quantity;
+            int paid=metered?Mathf.CeilToInt(exact-.00001f):quantity;
+            if(paid<1){GuidedReuseWaiting=guidedIce!=null;reason="Following existing ice";return false;}
+            if(held+stored<paid){reason="No water available";return false;}
+            GuidedIceLoft.Frame? continuation=null;FrozenWaterStructure continuationOwner=null;
+            if(guidedIce!=null&&(guidedIce.Snapshot.Count+paid>maximumGrowingIceQuantity||
+                guidedIce.Surface.GuidedRingCount+Mathf.CeilToInt(length/Mathf.Max(.1f,guidedIce.Surface.guidedRingSpacing))+2>guidedIce.Surface.maximumRingsPerRun))
             {
-                // Reuse already-built support rather than folding a new mesh backwards through it.
-                GuidedReuseWaiting=true;reason="Following existing ice - guide the turn gradually";return false;
+                if(PartialStructureCount>=maximumPartialStructures){reason="Ice structure limit";return false;}
+                continuation=guidedIce.Surface.GuidedWorldFrame;continuationOwner=guidedIce;guidedIce=null;
             }
-            var drops=GuidedIceLoft.Curve(start,to,tangent,quantity);
-            for(int i=0;i<drops.Count;i++){var d=drops[i];d.shapeId=currentShapeId;drops[i]=d;}
-            bool accepted=guidedIce==null?BuildFrozenSnapshot(drops,true,out guidedIce,true,continuation):guidedIce.AppendFrozen(drops,true,out reason,true);
+            var drops=new List<Droplet>(paid);
+            for(int i=0;i<paid;i++)
+            {
+                float sample=(paid==1?.5f:i/(float)(paid-1))*(geometry.Count-1);int lo=Mathf.FloorToInt(sample),hi=Mathf.Min(lo+1,geometry.Count-1);
+                drops.Add(new Droplet{position=Vector3.Lerp(geometry[lo].position,geometry[hi].position,sample-lo),shapeId=currentShapeId});
+            }
+            bool accepted=guidedIce==null?BuildFrozenSnapshot(drops,true,out guidedIce,true,continuation,geometry):guidedIce.AppendFrozen(drops,true,out reason,true,geometry);
             if(!accepted)
             {
-                reason=reason??FreezeMessage;
-                if(continuationOwner!=null)guidedIce=continuationOwner;
+                reason=reason??FreezeMessage;if(continuationOwner!=null)guidedIce=continuationOwner;
                 else if(guidedIce!=null&&!frozen.Contains(guidedIce))guidedIce=null;
                 GuidedReuseWaiting=guidedIce!=null&&reason==GuidedIceLoft.TightTurn;return false;
             }
-            int take=Mathf.Min(held,quantity);StopSourceEmission();
-            if(take>0)ConsumeControlledWater(take);
-            if(quantity>take)reserve.SpendForConstruction(quantity-take);
+            int take=Mathf.Min(held,paid);StopSourceEmission();if(take>0)ConsumeControlledWater(take);
+            if(paid>take)reserve.SpendForConstruction(paid-take);
+            guidedWaterCredit=metered?Mathf.Clamp(paid-exact,0,.99999f):0;
             guidedPaused=false;guidedIce.name="Guided traversal ice";LastFreezeFront=GuidedGeometryFront;ProgressiveGeometryUpdates++;return true;
         }
         public void EndGuidedConstruction(){guidedPaused=true;GuidedReuseWaiting=false;}
-        bool BuildFrozenSnapshot(List<Droplet> snapshot,bool progressive,out FrozenWaterStructure structure,bool guided=false,GuidedIceLoft.Frame? guidedSeed=null)
+        bool BuildFrozenSnapshot(List<Droplet> snapshot,bool progressive,out FrozenWaterStructure structure,bool guided=false,GuidedIceLoft.Frame? guidedSeed=null,List<Droplet> guidedGeometry=null)
         {
             if(ice==null)Initialize();
             var obj = new GameObject(progressive?"Partial ice - tail section":"Ice structure " + (currentShapeId + 1));
             // Siblings, not children of liquid: liquid collision must see earlier ice.
             SceneManager.MoveGameObjectToScene(obj, gameObject.scene);
             structure = obj.AddComponent<FrozenWaterStructure>();
-            if (!structure.Build(this, snapshot, ice, out string reason,guided,guidedSeed))
+            if (!structure.Build(this, snapshot, ice, out string reason,guided,guidedSeed,guidedGeometry))
             { FreezeMessage = reason; Dispose(obj); return false; }
             frozen.Add(structure);
             structure.IsProgressive=progressive;if(progressive)PartialStructureCount++;
             return true;
         }
-        public void StopProgressiveFreezing(){freezeCredit=freezeGeometryClock=0;}
+        // Damage identity spans every geometry section of one uninterrupted freeze action.
+        public int ProgressiveFreezeActionId {get;private set;}
+        bool progressiveFreezeActionActive;
+        public void StopProgressiveFreezing(){freezeCredit=freezeGeometryClock=0;progressiveFreezeActionActive=false;}
         // Real time controls the front. At most one mesh transaction per bounded interval;
         // no catch-up loop or hidden commits after LMB is released.
         public int AdvanceProgressiveFreeze(bool held,float dt)
         {
-            if(!held||!enableProgressiveFreezing||!IsHeld||selected.Count==0||dt<=0)
+            if(!held||!enableProgressiveFreezing||!IsHeld||selected.Count==0)
             {StopProgressiveFreezing();return 0;}
+            // A paused frame is not a second attack when the same held action resumes.
+            if(dt<=0){freezeCredit=freezeGeometryClock=0;return 0;}
+            if(!progressiveFreezeActionActive)
+            {
+                unchecked { ProgressiveFreezeActionId++; }
+                progressiveFreezeActionActive=true;
+            }
             StopSourceEmission(); // Freezing never silently finishes an environmental draw.
             freezeCredit+=Mathf.Max(1,progressiveFreezeRate)*dt;
             freezeGeometryClock+=dt;
@@ -388,6 +462,8 @@ namespace Aquarius.Prototype
             }
             var snapshot=new List<Droplet>(quantity);
             for(int i=0;i<quantity;i++)snapshot.Add(droplets[selected[selected.Count-1-i]]);
+            Vector3? previousFront=connected&&growingIce!=null?
+                growingIce.Snapshot[growingIce.Snapshot.Count-1].position+growingIce.Displacement:(Vector3?)null;
             bool accepted;
             if(growingIce==null)accepted=BuildFrozenSnapshot(snapshot,true,out growingIce);
             else {accepted=growingIce.AppendFrozen(snapshot,connected,out string reason);FreezeMessage=reason;}
@@ -408,6 +484,7 @@ namespace Aquarius.Prototype
             }
             freezeCredit=Mathf.Max(0,freezeCredit-quantity);
             PartialFreezeMessage=IsHeld?"Freezing tail to tip":"Water fully frozen";
+            FreezingAdvanced?.Invoke(snapshot,previousFront);
             if(display!=null)display.Show(this);
             return quantity;
         }
@@ -528,7 +605,7 @@ namespace Aquarius.Prototype
             {
                 // Spread remaining units across the original mass instead of returning only its head.
                 int index=Mathf.Min(structure.Snapshot.Count-1,Mathf.FloorToInt((k+.5f)*structure.Snapshot.Count/remaining));
-                var drop = structure.Snapshot[index]; if(manual)drop.manuallyRecovered=true; drop.partialSeparationMask=0;drop.position = structure.Surface.MapMeltedPoint(drop.position+structure.Displacement); drop.velocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0; drop.looseAge = 0; drop.looseLifetime = GetLooseLifetime(drop.position);
+                var drop = structure.Snapshot[index]; if(manual)drop.manuallyRecovered=true; drop.partialSeparationMask=0;drop.position = structure.Surface.MapMeltedPoint(drop.position+structure.Displacement); drop.velocity = drop.incomingVelocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0; drop.looseAge = 0; drop.looseLifetime = GetLooseLifetime(drop.position);
                 droplets.Add(drop);
             }
             // Puddles that were sleeping on this structure must fall too.
@@ -605,7 +682,8 @@ namespace Aquarius.Prototype
                 Droplet drop = droplets[i];
                 bool held = IsHeld && selectedSet.Contains(i);
                 if (!held && drop.basinReturn > 0) continue;
-                if (!held && drop.grounded && drop.velocity.sqrMagnitude < 0.0009f) continue; // Static greybox: let settled puddles sleep.
+                if (!held && drop.grounded && drop.velocity.sqrMagnitude < 0.0009f)
+                {if(drop.incomingVelocity.sqrMagnitude>0){drop.incomingAge+=dt;if(drop.incomingAge>.08f)drop.incomingVelocity=Vector3.zero;droplets[i]=drop;}continue;}
                 Vector3 acceleration = Vector3.down * gravity;
                 float headFollow = 0;
                 if (held)
@@ -673,6 +751,7 @@ namespace Aquarius.Prototype
                 }
                 drop.velocity = Vector3.ClampMagnitude(drop.velocity + acceleration * dt, held ? 12f * Mathf.Lerp(1f, Mathf.Max(1f, fastFollowBoost), headFollow) : 22f);
                 if (!held) drop.velocity *= Mathf.Exp(-0.15f * dt);
+                drop.incomingAge+=dt;if(drop.incomingAge>.08f)drop.incomingVelocity=Vector3.zero;
                 MoveWithCollision(ref drop, dt, held);
                 droplets[i] = drop;
             }
@@ -854,6 +933,7 @@ namespace Aquarius.Prototype
                 Vector3 travelled = delta / length * Mathf.Clamp(nearest - 0.003f, 0, length);
                 drop.position += travelled;
                 delta = Vector3.ProjectOnPlane(delta - travelled, normal);
+                if(Vector3.Dot(drop.velocity,normal)<-.3f){drop.incomingVelocity=drop.velocity;drop.incomingAge=0;}
                 drop.velocity = Vector3.ProjectOnPlane(drop.velocity, normal);
                 drop.grounded |= normal.y > 0.45f;
             }

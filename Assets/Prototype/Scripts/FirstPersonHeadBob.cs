@@ -33,6 +33,7 @@ namespace Aquarius.Prototype
         [Min(0)] public float landingFovPriorityDuration=.16f;
         public float NormalFov { get; private set; }
         public float FovOffset { get; private set; }
+        WaterGameFeel waterImpact;PlayerDefence defence;
         Camera viewCamera;PlayerFallDamage landing;int lastLanding;float landingPriority;
         [Header("Crouch eye height (independent of impact)")]
         [Min(.1f)] public float crouchCameraBlendSpeed=12;
@@ -56,12 +57,12 @@ namespace Aquarius.Prototype
         public void Initialize()
         {
             if (initialized) return;
-            motor = GetComponent<FirstPersonMotor>(); capsule = GetComponent<CharacterController>();
+            defence=GetComponent<PlayerDefence>();motor = GetComponent<FirstPersonMotor>(); capsule = GetComponent<CharacterController>();
             climb = GetComponent<PlayerLedgeClimb>(); bending = GetComponent<StreamManipulator>();
             fallPresentation = GetComponent<PlayerFallPresentation>();
             if (cameraTransform == null && bending != null && bending.view != null) cameraTransform = bending.view.transform;
             if (cameraTransform == null || !cameraTransform.IsChildOf(transform)) return;
-            viewCamera=cameraTransform.GetComponent<Camera>();NormalFov=viewCamera!=null?viewCamera.fieldOfView:60;
+            viewCamera=cameraTransform.GetComponent<Camera>();waterImpact=GetComponent<WaterGameFeel>();NormalFov=viewCamera!=null?viewCamera.fieldOfView:60;
             landing=GetComponent<PlayerFallDamage>();lastLanding=landing!=null?landing.LandingCount:0;
             basePosition = cameraTransform.localPosition; lastPosition = transform.position;
             resetVersion = motor.ResetVersion; initialized = true;
@@ -95,7 +96,7 @@ namespace Aquarius.Prototype
             CurrentOffset = Vector3.Lerp(CurrentOffset,target,1-Mathf.Exp(-Mathf.Max(.1f,blendSpeed)*dt));
             // Sole camera-position writer. Other presentation scripts submit offsets, never move the camera.
             Vector3 fallOffset=fallPresentation!=null && fallPresentation.isActiveAndEnabled?fallPresentation.CameraOffset:Vector3.zero;
-            CombinedOffset=Vector3.ClampMagnitude(CurrentOffset+fallOffset,Mathf.Max(.01f,maximumCameraOffset));
+            CombinedOffset=Vector3.ClampMagnitude(CurrentOffset+fallOffset+(defence!=null?defence.CameraOffset:Vector3.zero)+(waterImpact!=null?waterImpact.CameraOffset:Vector3.zero),Mathf.Max(.01f,maximumCameraOffset));
             crouchCameraOffset=Mathf.Lerp(crouchCameraOffset,motor.CameraCrouchOffset,1-Mathf.Exp(-Mathf.Max(.1f,crouchCameraBlendSpeed)*dt));
             Vector3 eye=basePosition+Vector3.up*crouchCameraOffset+CombinedOffset+NarrativeCameraOffset;
             // Physical crouching can lower the head faster than the visual blend. Keep the

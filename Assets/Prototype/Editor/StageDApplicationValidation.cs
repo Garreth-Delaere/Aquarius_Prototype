@@ -30,7 +30,7 @@ namespace Aquarius.Prototype.Editor
     // New mandatory chamber is independently exercised with real W/F motion by Guided02Check.
     // Here validate original mouth/reveal from its preserved reconnection after that encounter.
     typeof(GuidedTraversalChamber).GetProperty("Completed").SetValue(route.guidedChamber,true);
-    Place(new Vector3(8,3.4f,14.4f),new Vector3(-8,-.6f,-3.9f).normalized);
+    if(route.requireRevealArea)Place(new Vector3(7,11.15f,44),Vector3.forward);else Place(new Vector3(8,3.4f,14.4f),new Vector3(-8,-.6f,-3.9f).normalized);
    }
    else Place(new Vector3(15,3.65f,17),new Vector3(-15,-.8f,-6.5f).normalized);
    for(int i=0;i<Mathf.CeilToInt(7/dt);i++){m.SimulateMovement(Vector2.up,false,dt);route.Evaluate(dt);s.tutorial.Evaluate();if(route.ExitReached)break;}

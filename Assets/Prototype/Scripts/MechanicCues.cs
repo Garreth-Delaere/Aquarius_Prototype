@@ -84,7 +84,7 @@ namespace Aquarius.Prototype
         public bool DefencesLearned {get;private set;}
         float helpHint=6;
         public void ToggleControls(){ControlsOpen=!ControlsOpen;}
-        void Update(){if(Keyboard.current!=null&&Keyboard.current.hKey.wasPressedThisFrame&&Application.isFocused)ToggleControls();}
+        void Update(){if(ReferenceAvailable&&Keyboard.current!=null&&Keyboard.current.hKey.wasPressedThisFrame&&Application.isFocused)ToggleControls();}
         public void CompleteForTutorialSkip(){
             reset=story.player.ResetVersion;active=null;transitioning=false;age=transitionAge=0;acquiredGourd=true;
             foreach(string id in new[]{"rockShove","jump","sprint","pickup","place","draw","sculpt","distance","freeze","melt","gourdPickup","gourdDraw","gourdRefill"}){shown.Add(id);completed.Add(id);Learn(id);}
@@ -101,8 +101,8 @@ namespace Aquarius.Prototype
                 ControlsOpen=false;DefencesLearned=false;helpHint=6;active = null; transitioning = acquiredGourd = observedSuccess = false; age = transitionAge = 0;
             }
             helpHint=Mathf.Max(0,helpHint-dt);
-            var combat=story.player.GetComponent<CombatSurvival>();
-            if(combat!=null&&combat.encounter.Stage==WitheredEncounter.EncounterStage.Pursuit&&!DefencesLearned){DefencesLearned=true;Add("SHIFT + A/S/D + SPACE","Sidestep / backstep");helpHint=8;}
+            // Optional movement is recorded only after discovery, never offered as a lesson.
+            if(!DefencesLearned&&story.player.GetComponent<PlayerDefence>()?.DodgeCount>0){DefencesLearned=true;Add("SHIFT + A/S/D + SPACE","Sidestep / backstep");}
             if(story.player.IsCrouched)Add("LEFT CTRL","Crouch");
             var storage = story.bending.portableWater;
             if (storage != null && storage.GourdAcquired && !acquiredGourd) { acquiredGourd = true; lowestStored = storedBaseline = storage.StoredQuantity; }
@@ -152,7 +152,6 @@ namespace Aquarius.Prototype
                     case WaterbendingEducation.Lesson.Melt: Offer("melt", "LMB", "Aim at ice to melt it."); return;
                 }
             }
-            if(DefencesLearned&&!completed.Contains("dodge")){Offer("dodge","SHIFT + A/S/D + SPACE","Backstep or sidestep an attack.");return;}
             if (acquiredGourd && !completed.Contains("gourdDraw")) { Offer("gourdDraw", "HOLD Q", "Draw water from your gourd."); return; }
             if (acquiredGourd && !completed.Contains("gourdRefill")) { Offer("gourdRefill", "HOLD E", "Refill the gourd or return held water."); return; }
             active = null;

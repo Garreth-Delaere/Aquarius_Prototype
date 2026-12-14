@@ -30,8 +30,8 @@ namespace Aquarius.Prototype
             Count=Mathf.Min(slots.Length,Count+1);sounds?.Debris(at,.8f);
         }
         void Update(){Simulate(Time.deltaTime);}
-        public void Simulate(float dt){if(slots==null)return;foreach(var s in slots){if(s==null||!s.root.gameObject.activeSelf)continue;if(s.age<collapseDuration){s.age+=Mathf.Max(0,dt);float t=Mathf.Clamp01(s.age/collapseDuration),fall=t*t*(3-2*t);for(int i=0;i<s.parts.Length;i++){s.parts[i].localPosition=Vector3.Lerp(s.from[i],s.to[i],fall)+Vector3.up*(Mathf.Sin(t*Mathf.PI)*.1f);s.parts[i].localRotation=Quaternion.Slerp(s.fromRot[i],s.toRot[i],fall);}
-                    if(t>=1&&!s.rattled){Bake(s);s.rattled=true;sounds?.Play(WitheredSoundscape.Sound.Rattle,s.root.position,.55f,s.pitch);}}
+        public void Simulate(float dt){if(slots==null)return;foreach(var s in slots){if(s==null||!s.root.gameObject.activeSelf)continue;if(s.age<collapseDuration){s.age+=Mathf.Max(0,dt);float t=Mathf.Clamp01(s.age/collapseDuration),fall=t*t;for(int i=0;i<s.parts.Length;i++){s.parts[i].localPosition=Vector3.Lerp(s.from[i],s.to[i],fall)+Vector3.up*(Mathf.Sin(t*Mathf.PI)*.025f);s.parts[i].localRotation=Quaternion.Slerp(s.fromRot[i],s.toRot[i],fall);}
+                    if(t>=1&&!s.rattled){Bake(s);s.rattled=true;sounds?.Play(WitheredSoundscape.Sound.Stone,s.root.position,.65f,s.pitch);sounds?.Play(WitheredSoundscape.Sound.Rattle,s.root.position,.55f,s.pitch);}}
                 else if(s.hadSupport&&(s.support==null||!s.support.enabled||!s.support.gameObject.activeInHierarchy)){s.hadSupport=false;if(Physics.Raycast(s.root.position+Vector3.up*.15f,Vector3.down,out var hit,100,~0,QueryTriggerInteraction.Ignore)){s.root.position=hit.point+hit.normal*.04f;s.support=hit.collider;s.hadSupport=true;}}
             }}
         void Bake(Slot s){

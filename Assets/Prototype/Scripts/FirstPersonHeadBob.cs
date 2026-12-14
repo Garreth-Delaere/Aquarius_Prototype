@@ -9,6 +9,7 @@ namespace Aquarius.Prototype
     {
         public Transform cameraTransform;
         public Vector3 NarrativeCameraOffset { get; set; }
+        public Vector3 CombatCameraOffset { get; set; }
         public bool enableHeadBob = true;
         [Header("Amplitude in metres")]
         [Min(0)] public float verticalAmplitude = .018f;
@@ -21,6 +22,8 @@ namespace Aquarius.Prototype
         [Min(.1f)] public float blendSpeed = 12;
         [Min(0)] public float minimumMovementSpeed = .1f;
         [Range(0,1)] public float bendingAmplitudeMultiplier = .25f;
+        [Tooltip("Presentation-only grace over short downhill contact gaps; jumps cancel it immediately.")]
+        [Range(0,.25f)] public float slopeContactGrace=.16f;
         [Header("Shared camera translation limit")]
         [Min(.01f)] public float maximumCameraOffset = .18f;
         [Header("Coordinated field of view")]
@@ -49,6 +52,7 @@ namespace Aquarius.Prototype
         PlayerFallPresentation fallPresentation;
         Vector3 basePosition, lastPosition;
         float phase;
+        float contactGrace;int lastJumpCount;
         public int StepCount { get; private set; }
         int resetVersion;
         bool initialized;
@@ -65,7 +69,7 @@ namespace Aquarius.Prototype
             viewCamera=cameraTransform.GetComponent<Camera>();waterImpact=GetComponent<WaterGameFeel>();NormalFov=viewCamera!=null?viewCamera.fieldOfView:60;
             landing=GetComponent<PlayerFallDamage>();lastLanding=landing!=null?landing.LandingCount:0;
             basePosition = cameraTransform.localPosition; lastPosition = transform.position;
-            resetVersion = motor.ResetVersion; initialized = true;
+            resetVersion = motor.ResetVersion;lastJumpCount=motor.JumpCount;initialized = true;
         }
         void LateUpdate() { Simulate(Time.deltaTime, Cursor.lockState == CursorLockMode.Locked && Application.isFocused); }
         // Deterministic presentation step, also used by the editor validation.
@@ -78,8 +82,12 @@ namespace Aquarius.Prototype
                 resetVersion = motor.ResetVersion; Restore(); return;
             }
             float speed = Vector3.ProjectOnPlane(displacement, Vector3.up).magnitude / dt;
-            bool moving = enableHeadBob && captured && capsule.enabled && capsule.isGrounded &&
-                (climb == null || !climb.IsClimbing) && displacement.y / dt < .5f && speed > minimumMovementSpeed;
+            if(lastJumpCount!=motor.JumpCount||motor.IsClimbing||motor.DownwardSpeed>8)contactGrace=0;
+            else if(motor.IsGroundedForPresentation)contactGrace=slopeContactGrace;
+            else contactGrace=Mathf.Max(0,contactGrace-dt);
+            lastJumpCount=motor.JumpCount;
+            bool moving = enableHeadBob && captured && (motor.IsGroundedForPresentation||contactGrace>0) &&
+                (climb == null || !climb.IsClimbing) && speed > minimumMovementSpeed;
             Vector3 target = Vector3.zero;
             if (moving)
             {
@@ -98,7 +106,7 @@ namespace Aquarius.Prototype
             Vector3 fallOffset=fallPresentation!=null && fallPresentation.isActiveAndEnabled?fallPresentation.CameraOffset:Vector3.zero;
             CombinedOffset=Vector3.ClampMagnitude(CurrentOffset+fallOffset+(defence!=null?defence.CameraOffset:Vector3.zero)+(waterImpact!=null?waterImpact.CameraOffset:Vector3.zero),Mathf.Max(.01f,maximumCameraOffset));
             crouchCameraOffset=Mathf.Lerp(crouchCameraOffset,motor.CameraCrouchOffset,1-Mathf.Exp(-Mathf.Max(.1f,crouchCameraBlendSpeed)*dt));
-            Vector3 eye=basePosition+Vector3.up*crouchCameraOffset+CombinedOffset+NarrativeCameraOffset;
+            Vector3 eye=basePosition+Vector3.up*crouchCameraOffset+CombinedOffset+NarrativeCameraOffset+CombatCameraOffset;
             // Physical crouching can lower the head faster than the visual blend. Keep the
             // eye inside that cleared capsule while blending, rather than peeking through a roof.
             if(motor.IsCrouched||crouchCameraOffset<-.01f)eye.y=Mathf.Min(eye.y,capsule.center.y+capsule.height*.5f-.1f);
@@ -114,7 +122,7 @@ namespace Aquarius.Prototype
                 lastLanding=landing.LandingCount;
                 if(landing.LastImpactSpeed>landing.safeImpactSpeed)landingPriority=landingFovPriorityDuration;
             }
-            bool grounded=capsule.enabled&&capsule.isGrounded;
+            bool grounded=motor.IsGroundedForPresentation||contactGrace>0;
             float sprint=captured&&enableSprintFov&&motor.SprintRequested&&grounded&&!motor.IsClimbing?
                 sprintFovIncrease*Mathf.InverseLerp(motor.walkingSpeed,Mathf.Max(motor.walkingSpeed+.1f,motor.sprintSpeed),speed):0;
             bool fallAllowed=fallPresentation==null||!fallPresentation.keepOrdinaryJumpsCalm||fallPresentation.ShakeStrength>.001f;
@@ -127,7 +135,7 @@ namespace Aquarius.Prototype
         void Restore()
         {
             crouchCameraOffset=0;FovOffset=landingPriority=0;if(viewCamera!=null)viewCamera.fieldOfView=NormalFov;
-            phase = 0; CurrentOffset = CombinedOffset = Vector3.zero;
+            phase = contactGrace = 0;lastJumpCount=motor!=null?motor.JumpCount:0; CurrentOffset = CombinedOffset = Vector3.zero;
             if (initialized && cameraTransform != null) cameraTransform.localPosition = basePosition;
         }
         void OnDisable() { Restore(); if (initialized) lastPosition=transform.position; }

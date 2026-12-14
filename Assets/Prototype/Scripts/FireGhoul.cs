@@ -88,7 +88,7 @@ namespace Aquarius.Prototype
             {
                 if(!IsKnockedDown)return 0;
                 float age=KnockdownDuration-knockdownRemaining;
-                if(age<knockdownFallTime)return Mathf.SmoothStep(0,1,age/Mathf.Max(.1f,knockdownFallTime));
+                if(age<knockdownFallTime){float t=Mathf.Clamp01(age/Mathf.Max(.1f,knockdownFallTime));return t*t;}
                 if(age<knockdownFallTime+knockdownDownTime)return 1;
                 return 1-Mathf.SmoothStep(0,1,(age-knockdownFallTime-knockdownDownTime)/Mathf.Max(.2f,knockdownGetUpTime));
             }
@@ -100,6 +100,7 @@ namespace Aquarius.Prototype
         float landingRecovery;
         float waterBalance,waterBalanceClock,shoveFollowupRemaining,knockdownRemaining,knockdownProtection;
         Vector3 balanceDirection;
+        bool knockdownGroundFeedbackSent;
         public bool AttackAnticipating=>attackClock>0&&!recovering;
         public float AttackPose=>AttackAnticipating?Mathf.Clamp01(1-attackClock/Mathf.Max(.1f,attackAnticipation)):recovering?Mathf.Clamp01(attackClock/Mathf.Max(.1f,attackRecovery)):0;
         public float DefeatAge=>deathAge;
@@ -150,6 +151,7 @@ namespace Aquarius.Prototype
             lastFreezeAction = -1;
             waterBalance=waterBalanceClock=shoveFollowupRemaining=knockdownRemaining=knockdownProtection=0;
             KnockdownCount=0;balanceDirection=transform.forward;
+            knockdownGroundFeedbackSent=false;
             model.gameObject.SetActive(true);appearance?.ResetPresentation();landingRecovery=0;PursuitSpeedMultiplier=1;LiquidDamageCount=AttackCount=0;Arriving=false;attackClock=damageClock=stuckClock=0;recovering=false;lastProgress=transform.position;
             sampleClock = splashClock = lastContactSpeed = windup = groundClock = flash = 0; contactGap = 1;
             deathAge = ashLifetime + 1; velocity = desired = LastWaterVelocity = Vector3.zero;
@@ -166,7 +168,7 @@ namespace Aquarius.Prototype
             if (reset != player.ResetVersion) ResetEnemy();
             splashClock = Mathf.Max(0,splashClock-dt); flash = Mathf.Max(0,flash-dt);
             if (Defeated) { AnimateDefeat(dt); return; }
-            if(Arriving){AdvanceArrival(dt);return;}
+            if(Arriving){var from=transform.position;AdvanceArrival(dt);if(encounter!=null&&encounter.fountain!=null)transform.position=from+encounter.fountain.ConstrainEnemyStep(from,transform.position-from,body.radius);return;}
             damageClock=Mathf.Max(0,damageClock-dt);landingRecovery=Mathf.Max(0,landingRecovery-dt);
             AdvanceBalance(dt);
             if(encounter!=null){var camera=encounter.story.bending.view;var v=camera.WorldToViewportPoint(transform.position+Vector3.up);PursuitInView=v.z>0&&v.x>=0&&v.x<=1&&v.y>=0&&v.y<=1;bool close=Vector3.Distance(player.transform.position,transform.position)<=encounter.closeThreatDistance||attackClock>0;float multiplier=PursuitInView||close?1:encounter.offscreenSpeedMultiplier;PursuitSpeedMultiplier=Mathf.Lerp(PursuitSpeedMultiplier,multiplier,1-Mathf.Exp(-encounter.pursuitSpeedResponsiveness*dt));}
@@ -191,12 +193,16 @@ namespace Aquarius.Prototype
             var horizontal = Vector3.MoveTowards(Vector3.ProjectOnPlane(velocity,Vector3.up),Vector3.zero,knockbackDeceleration*dt);
             float vertical = body.isGrounded && velocity.y <= 0 ? -2 : Mathf.Max(-22,velocity.y-gravity*dt);
             velocity = horizontal + Vector3.up*vertical;
-            body.Move((desired*PursuitSpeedMultiplier+velocity)*dt);
+            var step=(desired*PursuitSpeedMultiplier+velocity)*dt;
+            if(encounter!=null&&encounter.fountain!=null)step=encounter.fountain.ConstrainEnemyStep(transform.position,step,body.radius);
+            body.Move(step);
             if(encounter!=null&&!encounter.playableArea.Contains(transform.position)){gameObject.SetActive(false);return;}
             if (desired.sqrMagnitude > .01f) transform.rotation = Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(desired),1-Mathf.Exp(-6*dt));
-            model.localPosition = modelPosition + Vector3.up*(flash > 0 ? Mathf.Sin(flash*22)*.04f : -LandingPose*.55f);
-            model.localRotation = Quaternion.Euler(flash > 0 ? -Mathf.Sin(flash*25)*27 : 0,0,flash>0?Mathf.Sin(flash*22)*10:0);
-            model.localScale = modelScale*(1+(windup>0?Mathf.Sin(windup*18)*.06f:Mathf.Sin(Time.time*6)*.025f));
+            float reactionAge=Mathf.Clamp(.25f-flash,0,.25f);
+            float reaction=flash>0?Mathf.Sin(Mathf.PI*reactionAge/.25f)*Mathf.Exp(-reactionAge*5):0;
+            model.localPosition = modelPosition + Vector3.up*(-reaction*.025f-LandingPose*.55f);
+            model.localRotation = Quaternion.Euler(-reaction*11,0,0);
+            model.localScale = modelScale*(1+(windup>0?Mathf.Sin(windup*18)*.06f:Mathf.Sin(Time.time*6)*.025f)*(appearance!=null?appearance.bodyPulseScale:.2f));
             ApplyBalancePose();
             SetColor(flash > 0 ? new Color(.65f,.8f,.78f) : barkColor);
             if(encounter!=null&&Active&&!IsKnockedDown){if((transform.position-lastProgress).sqrMagnitude>.8f){lastProgress=transform.position;stuckClock=0;}else stuckClock+=dt;
@@ -323,11 +329,11 @@ namespace Aquarius.Prototype
             if(IsRecoveringFromFall||knockdownProtection>0||Defeated)return;
             SetBalanceDirection(force);
             knockdownRemaining=KnockdownDuration;KnockdownCount++;
+            knockdownGroundFeedbackSent=false;
             waterBalance=shoveFollowupRemaining=0;
             desired=Vector3.zero;windup=attackClock=0;recovering=false;stuckClock=0;
             appearance?.PlayDamage(WitheredSoundscape.Sound.Fracture,1);
             appearance?.PlayDamage(WitheredSoundscape.Sound.Cry,.85f);
-            encounter?.soundscape?.Debris(transform.position,.8f);
         }
         void AdvanceBalance(float dt)
         {
@@ -337,6 +343,11 @@ namespace Aquarius.Prototype
             knockdownProtection=Mathf.Max(0,knockdownProtection-dt);
             if(!IsKnockedDown)return;
             knockdownRemaining=Mathf.Max(0,knockdownRemaining-dt);
+            if(!knockdownGroundFeedbackSent&&KnockdownDuration-knockdownRemaining>=knockdownFallTime&&body.isGrounded)
+            {
+                knockdownGroundFeedbackSent=true;
+                appearance?.GroundImpact(transform.position+balanceDirection*body.height*.45f);
+            }
             if(knockdownRemaining<=0)
             {
                 knockdownProtection=knockdownGraceTime;
@@ -372,7 +383,7 @@ namespace Aquarius.Prototype
             }
             var toward=entryEnd-entryStart;toward.y=0;if(toward.sqrMagnitude>.01f)transform.rotation=Quaternion.LookRotation(toward);
             if(!emerging)model.localRotation=Quaternion.Euler(-25*Mathf.Sin(t*Mathf.PI),0,15*Mathf.Sin(t*Mathf.PI));
-            if(t>=1){bool fell=!emerging;Arriving=false;Active=true;body.enabled=true;landingRecovery=fell?landingRecoveryDuration:0;windup=fell?landingRecoveryDuration:1.2f;emerging=false;groundClock=0;lastProgress=transform.position;if(fell){encounter?.soundscape?.Debris(entryEnd,1);appearance?.PlayDamage(WitheredSoundscape.Sound.Fracture,.9f);appearance?.PlayDamage(WitheredSoundscape.Sound.Cry,.85f);}}
+            if(t>=1){bool fell=!emerging;Arriving=false;Active=true;body.enabled=true;landingRecovery=fell?landingRecoveryDuration:0;windup=fell?landingRecoveryDuration:1.2f;emerging=false;groundClock=0;lastProgress=transform.position;if(fell){appearance?.GroundImpact(entryEnd);appearance?.PlayDamage(WitheredSoundscape.Sound.Fracture,.9f);appearance?.PlayDamage(WitheredSoundscape.Sound.Cry,.85f);}}
 
         }
         Vector3 Steer(Vector3 forward)
@@ -384,7 +395,7 @@ namespace Aquarius.Prototype
         }
         void AdvanceAttack(float dt)
         {
-            if(IsRecoveringFromFall||survival==null||encounter==null||!encounter.Running||survival.IsDead||(encounter.atmosphere!=null&&encounter.atmosphere.Contains(player.transform.position))){attackClock=0;recovering=false;return;}
+            if(IsRecoveringFromFall||survival==null||encounter==null||!encounter.Running||survival.IsDead||(encounter.atmosphere!=null&&encounter.atmosphere.Contains(player.transform.position))||(encounter.fountain!=null&&encounter.fountain.Contains(player.transform.position))){attackClock=0;recovering=false;return;}
             var target=player.transform.position+Vector3.up*.9f;var source=transform.position+Vector3.up*1.1f;
             bool near=Vector3.Distance(target,source)<=attackRange;
             if(Active&&near&&!recovering){var facing=Vector3.ProjectOnPlane(target-transform.position,Vector3.up);if(facing.sqrMagnitude>.01f)transform.rotation=Quaternion.Slerp(transform.rotation,Quaternion.LookRotation(facing),1-Mathf.Exp(-7*dt));}
@@ -394,5 +405,6 @@ namespace Aquarius.Prototype
         }
     }
 }
+
 
 

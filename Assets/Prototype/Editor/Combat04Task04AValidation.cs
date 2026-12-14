@@ -171,6 +171,9 @@ namespace Aquarius.Prototype.Editor
         static void Population()
         {
             var s=Frozone03Validation.SetupChamber();var e=Encounter(s);e.Initialize();
+            // Variant eligibility fixture deliberately stays at the cavern spawn; geographic
+            // entrance proximity is covered by Terrain01's actual-region arrival checks.
+            e.maximumArrivalDistance=0;
             typeof(CavernRescueOnboarding).GetProperty("PowersShared").SetValue(s,true);
             typeof(WitheredEncounter).GetProperty("Running").SetValue(e,true);
             typeof(WitheredEncounter).GetMethod("StartEmergence",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(e,null);
@@ -183,7 +186,7 @@ namespace Aquarius.Prototype.Editor
             }
             Check(seen.Count==2&&!seen.Contains(FireGhoul.MeleeVariant.Small),"repeated arrivals include standard/large only");
             for(int i=0;i<16;i++)e.TryArrival();
-            Check(e.ActiveCount<=8&&e.population.Where(g=>g.gameObject.activeSelf).All(g=>g.meleeVariant!=FireGhoul.MeleeVariant.Small),"active encounters bounded by eight eligible slots, twelve-slot pool preserved");
+            Check(e.ActiveCount<=16&&e.population.Length==20&&e.population.Where(g=>g.gameObject.activeSelf).All(g=>g.meleeVariant!=FireGhoul.MeleeVariant.Small),"active encounters bounded by16 eligible slots, twenty-slot pool preserved");
             e.ResetEncounter();e.allowSmallWithered=true;bool small=false;
             for(int i=0;i<12;i++){Check(e.TryArrival(),"optional restored variant arrival "+i);var g=e.population.First(x=>x.Arriving&&x.gameObject.activeSelf);small|=g.meleeVariant==FireGhoul.MeleeVariant.Small;g.gameObject.SetActive(false);}
             Check(small,"Inspector toggle restores retained small variant without rebuilding");

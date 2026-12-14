@@ -15,6 +15,8 @@ namespace Aquarius.Prototype
         public Color duskAmbient=new Color(.38f,.43f,.53f);
         [Range(0,.5f)] public float ambientVolume=.2f;
         public float Dusk {get;private set;}
+        public float SanctuaryGain {get;set;}=1;
+        void Update(){if(unease!=null)unease.volume=ambientVolume*Dusk*Mathf.Clamp01(SanctuaryGain);}
         bool ready;Quaternion dayRotation;Color sunColor,skyColor,equatorColor,groundColor,fogColor,skyTint;float sunIntensity,ambientIntensity,dayExposure=1;
         AmbientMode mode;Material originalSky,runtimeSky;AudioSource peace,unease;AudioClip calmClip,duskClip;
         public void Initialize()

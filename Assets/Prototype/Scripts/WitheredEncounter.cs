@@ -5,6 +5,8 @@ namespace Aquarius.Prototype
     // Fixed pool, authored arrival arcs, and a bounded live population. No wave timer UI or kill gate.
     public sealed class WitheredEncounter : MonoBehaviour
     {
+        public SpiritFountainChapter fountain;
+        public void CompleteAtFountain(){FountainReached=true;Running=false;Stage=EncounterStage.Complete;}
         public CavernRescueOnboarding story;
         public CombatSurvival survival;
         public FireGhoul[] population;
@@ -20,6 +22,21 @@ namespace Aquarius.Prototype
         public ValleyAtmosphere atmosphere;
         public Transform[] emergencePoints;
         [Min(.5f)] public float duskDuration=12,retryDuskDuration=2,emergenceDuration=2.8f,emergenceGrace=1.2f;
+        [Header("Progression-aware nightfall")]
+        [Min(.1f)] public float lakeDepartureDelay=.3f;
+        [Min(1)] public float progressionDistanceForNight=18;
+        [Min(.5f)] public float progressionHeightForNight=5;
+        [Range(.05f,1)] public float maximumDuskProgressPerSecond=.4f;
+        [Min(.5f)] public float firstWarningDuration=2,secondWarningDuration=2.6f,combatAdviceDuration=4;
+        [Min(.1f)] public float warningPreviewBeforeEmergence=.35f;
+        public const string FirstWarning="Oh no... I was afraid this was going to happen...";
+        public const string DarknessWarning="It's getting dark. The Withers will come out again.";
+        public const string WaterAdvice="Push them back with water. They're very weak against freezing.";
+        public bool DarknessWarningIssued {get;private set;}
+        public float NightProgress {get;private set;}
+        public float ProgressionPressure {get;private set;}
+        Vector3 departurePosition;
+        float outsideLakeClock,remarkClock,secondWarningAge;
         public enum EncounterStage { AwaitingLake,Peaceful,Dusk,Emergence,Pursuit,Complete }
         public EncounterStage Stage {get;private set;}
         public bool SeenIntroduction {get;private set;}
@@ -31,6 +48,8 @@ namespace Aquarius.Prototype
         [Range(1,2)] public int arrivalsPerBatch=1;
         [Min(.5f)] public float entryDuration=2.4f;
         [Min(3)] public float minimumPlayerDistance=10;
+        [Tooltip("Zero preserves legacy unbounded arrivals. Expanded terrain uses nearby authored entrances only.")]
+        [Min(0)] public float maximumArrivalDistance=0;
         [Min(5)] public float stuckRetirementTime=18;
         public Bounds playableArea=new Bounds(new Vector3(0,32,0),new Vector3(136,80,136));
         public Bounds lakeArrivalArea=new Bounds(new Vector3(0,2,-30),new Vector3(75,12,35));
@@ -42,7 +61,8 @@ namespace Aquarius.Prototype
         float clock;int nextEntry,nextEnemy,reset;bool initialized;
         void Awake(){Initialize();}
         public void Initialize(){if(initialized)return;reset=story.player.ResetVersion;initialized=true;ResetEncounter();}
-        public void ResetEncounter(bool retryAttempt=false){NightWarningIssued=CombatAdviceIssued=false;retry=retryAttempt;SeenIntroduction=retryAttempt&&SeenIntroduction;Stage=EncounterStage.AwaitingLake;phaseClock=0;if(!retryAttempt)remains?.Clear();soundscape?.ResetSounds();atmosphere?.Apply(0);GetComponent<WaterGameFeel>()?.ResetFeedback();if(population!=null)foreach(var g in population)if(g!=null)g.gameObject.SetActive(false);Running=HasBegun=FountainReached=false;clock=initialDelay;nextEntry=nextEnemy=ArrivalCount=0;}
+        public void ResetEncounter(bool retryAttempt=false){NightWarningIssued=DarknessWarningIssued=CombatAdviceIssued=false;NightProgress=ProgressionPressure=outsideLakeClock=remarkClock=secondWarningAge=0;retry=retryAttempt;SeenIntroduction=retryAttempt&&SeenIntroduction;Stage=EncounterStage.AwaitingLake;phaseClock=0;if(!retryAttempt)remains?.Clear();soundscape?.ResetSounds();atmosphere?.Apply(0);GetComponent<WaterGameFeel>()?.ResetFeedback();if(population!=null)foreach(var g in population)if(g!=null)g.gameObject.SetActive(false);Running=HasBegun=FountainReached=false;clock=initialDelay;nextEntry=nextEnemy=ArrivalCount=0;}
+        public void SuspendForFainting(){Running=false;}
         void Update(){Simulate(Time.deltaTime);}
         public void Simulate(float dt)
         {
@@ -52,19 +72,49 @@ namespace Aquarius.Prototype
             if(!HasBegun&&lakeArrivalArea.Contains(story.player.transform.position)&&story.player.transform.position.y<5&&
                (story.player.HasGroundProbe||story.player.GetComponent<CharacterController>().isGrounded))Begin();
             if(!HasBegun)return;
-            if(Stage==EncounterStage.Peaceful){phaseClock+=dt;if(phaseClock>=2&&atmosphere!=null&&!atmosphere.Contains(story.player.transform.position,atmosphere.departureMargin)){Stage=EncounterStage.Dusk;phaseClock=0;SeenIntroduction=true;}return;}
-            if(Stage==EncounterStage.Dusk){phaseClock+=dt;float duration=retry?retryDuskDuration:duskDuration;atmosphere?.Apply(phaseClock/Mathf.Max(.1f,duration));
-                if(!retry&&!NightWarningIssued&&phaseClock>=duration*.15f){NightWarningIssued=true;story.ShowCompanionRemark("Oh no... I was afraid this was going to happen...",3);}
-                if(!retry&&!CombatAdviceIssued&&phaseClock>=duration*.45f){CombatAdviceIssued=true;story.ShowCompanionRemark("Push them back with water. They're very weak against freezing.",5);}
-                if(phaseClock>=duration){Stage=EncounterStage.Emergence;phaseClock=0;StartEmergence();}return;}
+            if(Stage==EncounterStage.Peaceful)
+            {
+                bool outside=atmosphere!=null&&!atmosphere.Contains(story.player.transform.position,atmosphere.departureMargin);
+                if(!outside){outsideLakeClock=0;departurePosition=story.player.transform.position;return;}
+                if(outsideLakeClock<=0)departurePosition=story.player.transform.position;
+                outsideLakeClock+=Mathf.Max(0,dt);
+                if(outsideLakeClock>=lakeDepartureDelay){Stage=EncounterStage.Dusk;phaseClock=0;SeenIntroduction=true;}
+                return;
+            }
+            if(Stage==EncounterStage.Dusk)
+            {
+                phaseClock+=Mathf.Max(0,dt);
+                var delta=story.player.transform.position-departurePosition;
+                ProgressionPressure=Mathf.Clamp01(Mathf.Max(Vector3.ProjectOnPlane(delta,Vector3.up).magnitude/Mathf.Max(1,progressionDistanceForNight),Mathf.Max(0,delta.y)/Mathf.Max(.5f,progressionHeightForNight)));
+                float target=Mathf.Clamp01(Mathf.Max(phaseClock/Mathf.Max(.1f,retry?retryDuskDuration:duskDuration),ProgressionPressure));
+                NightProgress=Mathf.MoveTowards(NightProgress,Mathf.Max(NightProgress,target),Mathf.Max(.01f,maximumDuskProgressPerSecond)*Mathf.Max(0,dt));
+                atmosphere?.Apply(NightProgress);AdvanceNightRemarks(dt);
+                bool warned=retry||(NightWarningIssued&&DarknessWarningIssued&&secondWarningAge>=warningPreviewBeforeEmergence);
+                if(NightProgress>=.9999f&&warned){Stage=EncounterStage.Emergence;phaseClock=0;StartEmergence();}
+                return;
+            }
+            AdvanceNightRemarks(dt);
             if(Stage==EncounterStage.Emergence){phaseClock+=dt;if(phaseClock>=emergenceDuration+(retry?.5f:emergenceGrace)){Stage=EncounterStage.Pursuit;Running=true;clock=initialDelay;}return;}
             if(!Running)return;
-            if(story.fountainGoal!=null&&Vector3.Distance(story.player.transform.position,story.fountainGoal.position)<3){FountainReached=true;Running=false;Stage=EncounterStage.Complete;return;}
+            if(fountain==null&&story.fountainGoal!=null&&Vector3.Distance(story.player.transform.position,story.fountainGoal.position)<3){CompleteAtFountain();return;}
             clock-=dt;if(clock>0||ActiveCount>=maximumActive)return;
             int spawned=0;for(int i=0;i<arrivalsPerBatch&&ActiveCount<maximumActive;i++)if(TryArrival())spawned++;
             clock=spawned>0?Random.Range(minimumInterval,Mathf.Max(minimumInterval,maximumInterval)):1;
         }
         public void Begin(){if(HasBegun)return;HasBegun=true;Running=false;Stage=EncounterStage.Peaceful;phaseClock=0;clock=initialDelay;}
+        void AdvanceNightRemarks(float dt)
+        {
+            if(retry)return;
+            if(DarknessWarningIssued)secondWarningAge+=Mathf.Max(0,dt);
+            remarkClock=Mathf.Max(0,remarkClock-Mathf.Max(0,dt));
+            if(remarkClock>0||!story.CanShowEncounterRemark)return;
+            if(!NightWarningIssued&&NightProgress>=.025f)
+            {if(story.TryShowEncounterRemark(FirstWarning,firstWarningDuration)){NightWarningIssued=true;remarkClock=firstWarningDuration;}return;}
+            if(NightWarningIssued&&!DarknessWarningIssued)
+            {if(story.TryShowEncounterRemark(DarknessWarning,secondWarningDuration)){DarknessWarningIssued=true;remarkClock=secondWarningDuration;}return;}
+            if(DarknessWarningIssued&&!CombatAdviceIssued)
+            {if(story.TryShowEncounterRemark(WaterAdvice,combatAdviceDuration)){CombatAdviceIssued=true;remarkClock=combatAdviceDuration;}}
+        }
         void StartEmergence()
         {
             if(emergencePoints==null)return;int n=0;
@@ -108,7 +158,7 @@ namespace Aquarius.Prototype
                     var offset=candidate==0?Vector3.zero:Quaternion.Euler(0,(candidate-1)*45,0)*Vector3.forward*1.65f;
                     var end=authored+offset;
                     if(!Physics.Raycast(end+Vector3.up*3,Vector3.down,out var ground,7,~0,QueryTriggerInteraction.Ignore)||ground.normal.y<.6f||Mathf.Abs(ground.point.y-authored.y)>1.9f||ground.collider.GetComponentInParent<FireGhoul>()!=null)continue;
-                    end=ground.point;if(Vector3.Distance(story.player.transform.position,end)<minimumPlayerDistance||(atmosphere!=null&&atmosphere.Contains(end))||LandingOccupied(free,end))continue;
+                    end=ground.point;float playerDistance=Vector3.Distance(story.player.transform.position,end);if(playerDistance<minimumPlayerDistance||(maximumArrivalDistance>0&&playerDistance>maximumArrivalDistance)||(atmosphere!=null&&atmosphere.Contains(end))||LandingOccupied(free,end))continue;
                     free.gameObject.SetActive(true);free.BeginArrival(entryStarts[k].position+offset,entryCrests[k].position+offset,end,entryDuration);ArrivalCount++;return true;
                 }
             }

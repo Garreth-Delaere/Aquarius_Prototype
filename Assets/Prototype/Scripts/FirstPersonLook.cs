@@ -12,7 +12,14 @@ namespace Aquarius.Prototype
         [Range(16, 32)] public int controlsFontSize = 22;
         public bool showControlsOverlay = false;
         GUIStyle controlsStyle;
-        public bool ExternalInputBlocked { get; set; }
+        bool externalInputBlocked;
+        public bool ExternalCursorReleased {get;set;}
+        CombatSurvival survival;
+        public bool ExternalInputBlocked
+        {
+            get { if(survival==null)survival=GetComponent<CombatSurvival>();return externalInputBlocked||(survival!=null&&survival.IsDead); }
+            set { externalInputBlocked=value; }
+        }
         float pitch;
         bool skipDelta;
 
@@ -23,6 +30,7 @@ namespace Aquarius.Prototype
         void OnApplicationFocus(bool focus) { if (!focus) Release(); }
         void Update()
         {
+            if(ExternalCursorReleased){Release();return;}
             if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame) { Release(); return; }
             if (Mouse.current == null) return;
             if (Cursor.lockState != CursorLockMode.Locked)

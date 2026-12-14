@@ -547,3 +547,84 @@ Dodge cooldown: **0.88 → 0.66s (−25%)**. Shove cooldown: **0.85 → 0.64s (�
 Task04A received full human approval. Implemented force-based liquid balance and a two-successful-shove follow-up window (2.2s), reusing articulated collapse/recovery, velocity recoil and bounded shared audio/debris. Weak water retains ordinary recoil; standard water threshold 6 / large 9 after existing weight scaling, sampled at most every 0.3s with decay. Falling/down/get-up takes 2.09s standard / 2.54s large. Fallen/getting-up enemies cannot attack; subsequent impacts cannot extend this clock. A 0.9s post-recovery grace prevents immediate re-knockdown without damage immunity. Prone damage capsules preserve liquid/freezing contact and approved large two-freeze balancing.
 
 Only FireGhoul / WitheredPresentation runtime scripts and twelve actors' new tuning fields changed. Controls, cooldowns, water/ice/gourd logic, original visuals, spawning eligibility and performance limits preserved. Animated proxy limitation: movement colliders stay upright; downed bodies are not accurate step-over geometry. [Full tuning, validation and pose evidence](COMBAT_04_TASK_04B.md). Stop and await human approval. No Task04C, ranged enemies, ragdolls, new assets or commit/push.
+
+
+### Task04C delivery — Withered identity and weight, awaiting human approval
+
+Following Task04B human playtesting, implemented only the authorized audiovisual refinement: large-specific twisted broad torso, unequal thick limbs and irregular merged shoulder roots; original materials/head/eyes retained. One shared mesh adds 192 triangles per large actor, without added renderers. Recoil has visible inertia and damped limb/branch settling; accelerated collapse and contact-timed body/cliff/corpse thuds improve mass. Short bass pulses are mixed beneath the sharp wooden fractures with original average clip level and unchanged 0.55 master volume. Existing eight voices/thirty variations remain.
+
+Native before/after shove trajectories matched exactly across 120 samples. Combat values, knockdown/recovery timing, input, water/ice, population eligibility and resource accounting are preserved. Focused audiovisual checks and complete Task04B/04A/prior regression suites pass; subjective sound/weight and prolonged combat still require human approval. [Settings, A/B visuals/audio, validation and limitations](COMBAT_04_TASK_04C.md). No Task04D, terrain expansion, ranged enemies, ragdolls, commit or push. Stop and await approval.
+
+### Task04D — Nightfall, fainting and respawn (implemented; awaiting human approval)
+
+**Status: implemented on 2026-12-13 following the user’s “Commence” authorization; awaiting human playtest approval.** Initially recorded-only pending Task04C approval; that audiovisual work is preserved. This is the final planned combat iteration before Spirit Fountain implementation and MVP completion. Neither subsequent phase is authorized by this delivery.
+
+**Nightfall pacing:** preserve the peaceful cavern-to-lake leap and lake sanctuary. Begin darkening shortly after leaving the lake; account for player progression as well as elapsed time, accelerating coherently when efficient traversal would otherwise outrun initial emergence. Withered must emerge sufficiently early without obstructing or slowing the player. Expose progression thresholds for the future larger valley; do not expand terrain in this iteration. Exact threshold/timing values remain to be inspected and tuned during implementation.
+
+**Spirit warning:** deliver the following lines naturally as darkness develops, before initial enemy emergence:
+
+> Oh no... I was afraid this was going to happen...
+>
+> It's getting dark. The Withers will come out again.
+
+Preserve the existing nonblocking advice about water knockback and freezing. Sequence remarks without overlapping dialogue or unnecessarily interrupting movement.
+
+**Fainting:** replace immediate defeat with a short atmospheric sequence: gradually slow time; disable further input and damage; fade to black while fading/muffling combat and environmental sound; relocate to the established safe retry location on top of the cavern; fade back in with a brief awakening; restore normal time, health, audio and control. Reuse original awakening animation/audio where practical. Keep repeated retries reasonably brief.
+
+**Retry consistency:** retain acquired waterbending, the gourd, completed tutorial objectives and H learned controls. Restore the spirit appropriately and allow another valley attempt immediately after awakening. Enemies cannot attack during awakening. Prevent duplicate fainting triggers/overlapping transitions, and restore time scaling, audio and input reliably after every retry. Never require repeating the cavern onboarding. Preserve approved waterbending, combat, appearance, knockdown and movement systems.
+
+**Focused validation after implementation:** compare fast/slow traversal, peaceful lake arrival, sanctuary and early emergence; verify exact warning/advice ordering; exercise slow motion, black fade, sound treatment and awakening; test several consecutive defeats for accumulating state errors; verify retained abilities/progression/gourd/learned controls and full tutorial skipping. Distinguish scripted checks from human playtesting. Report changes, configurable parameters, focused results and outstanding limitations concisely.
+
+**Scope/approval:** localized efficient changes only, reusing current architecture. No broad refactor, extra combat features, Spirit Fountain implementation, terrain expansion or ranged enemies. Preserve unrelated work; no commit/push. After implementation, stop and await human playtest approval.
+
+
+### Task04D delivery — awaiting human playtest approval
+
+Implemented progression-aware nightfall (18m planar / 5m ascent; 0.4 progress/s cap) after leaving the peaceful lake. Requested warnings precede emergence and existing water/freezing advice follows without subtitle overlap. Fatal damage produces a 2.45s unscaled slow-motion/audio fade, full blackout and original-style awakening at the existing cavern-top retry location. Powers, gourd/spent reserve, quest, learned controls and tutorial history persist. Input/damage locks and presentation ownership prevent duplicate transitions or accumulating time/audio state.
+
+Focused checks, 30/60/144Hz simulations, five repeated scripted retries, long-frame/interruption tests and the prior regression chain pass. Actual Unity Play Mode passed two consecutive real-frame retries using programmatic skip/fatal damage; human input, pacing and audiovisual comfort still require playtesting. [Complete settings, evidence and limitations](COMBAT_04_TASK_04D.md). No geometry/assets, water/ice/enemy tuning, Spirit Fountain, terrain expansion, ranged enemies, commit or push. Stop for approval.
+
+
+### Spirit Fountain 01 — implemented; awaiting human approval
+
+Combat04D received human approval and this chapter conclusion was authorized. Developed the existing summit fountain with shared weathered stone architecture, luminous water and local ambience. Existing final ascent geometry and replenishing spring are retained; one standard water body supports an arranged freeform ice ascent. The elevated sanctuary excludes Withered, fades pursuit/wind and ends the encounter. The spirit waits within pickup reach on the player's side of the basin, then uses the shared E carry/place interaction to initiate stronger rejuvenation.
+
+Anonymous gratitude leads to “I'm Umi.” and the Umi speaker label, a freely controllable lookout pause, two restrained final lines, Chapter I completion and scene restart. No new water powers, enemy variants, ranged combat, restoration mechanics, regions, wildlife or terrain expansion. Existing resource accounting, partial rescue, combat, full cavern skip and cavern-top retry remain intact.
+
+Focused checks at 30/60/144Hz and the complete Combat04D/prior regression chain pass. Actual Play Mode passes intentional E rescue, complete rejuvenation, naming, conclusion, scene restart and tutorial skipping after restart, with arranged input/focus (not human freehand). [Full settings, evidence, validation and limitations](SPIRIT_FOUNTAIN_01.md). Stop for complete-chapter human playtesting; terrain forming remains unauthorized. No commit/push.
+
+
+### Terrain 01 — implemented; awaiting human approval
+
+Spirit Fountain 01 / the complete playable MVP received human approval. Approved baseline archived in `.checkpoints/Terrain01/before.zip`. Expanded the valley geographically (about 192 × 244m versus 116 × 116m), with 147.33m versus 48.94m direct shore-to-fountain displacement (3.01×). Preserved cave, lake leap, peaceful sanctuary and retry location. Added rolling lower terrain, contrasting central mesas/ravine and connected upper shoulders; relocated the entire fountain destination to 50.35m beneath a 71m major spire. The former numbered outdoor stepping chain is inactive, retained for recovery.
+
+Thirteen provisional source pockets reuse WaterSource; existing lights/crystals are redistributed. Regional entry/emergence markers and bounds are adapted, with a 55m optional arrival proximity filter and revised nightfall thresholds. No player/water/ice/combat tuning changes or new mechanics. Source optimization and detailed encounters remain deferred.
+
+Focused geography checks, native lake leap, separate ground approaches, continuous arranged-input western journey/four real-source ice ascents and the fountain/combat/retry regression chain pass. Actual Play Mode passes relocated rescue, chapter completion, scene restart and tutorial skip. Six requested views and all tuning/results are in [Terrain 01 report](TERRAIN_01.md). Human freehand usability, pacing, sustained pursuit and FPS still require playtesting. Stop before Terrain 02. No commit/push.
+
+
+### Terrain 01 playtest corrections — implemented; awaiting human approval
+
+Human feedback supersedes the former threefold-distance target. Individually compressed/recomposed the valley to approximately154×216m, with original sanctuary lake, middle/upper depressions and coherent downhill waterfall/stream access. Fountain district moves28m closer while preserving its50.35m elevation, second-highest-spire context and approved final ascent/ending. High collecting basins remain provisional; arbitrary scattered pockets and the obsolete orange summit gem are disabled.
+
+Corrected ascent-suppressed headbob through presentation-only grounded/contact grace, retaining flat/bending behaviour and movement slope limits. Added the missing closed recovery ramp/flush landing at the shove approach and solid water-room overhead/eastern closures. No global culling workaround or new mechanics. Existing guidance/arrival positions and nightfall thresholds follow the revised geography.
+
+Native slope/capsule checks, water/source/geography probes, regional arrivals and fountain/combat/retry regression chain pass. Actual chapter Play Mode uses arranged inputs/positioning, not human freehand. Static ground resolution increases to conform to channels; no runtime generation, new lights or rigidbodies. [Settings, screenshots, evidence and limitations](TERRAIN_01_CORRECTIONS.md). Original MVP and pre-correction checkpoints retained; unrelated scene records/assets and PillarCourse preserved. No commit/push. Stop for human playtest approval before Terrain02; detailed source balancing remains Terrain03.
+
+
+### Terrain 02 — implemented; awaiting human approval
+
+Terrain01 corrections received human approval. Removed the contextual directional-jump lesson without changing its mechanics; H records it only after independent discovery. After full fountain rejuvenation, the spirit now moves beside the basin and waits indefinitely with movement/look restored. Deliberate contextual E begins the preserved gratitude/name/conclusion sequence. Storage arbitration, reset and restart remain intact.
+
+Reused the shoreline sentinel and stone gate, added three shared-mesh upper-lake fingers and repositioned three existing crystals. Four fountain reveal/rediscovery views and one temporary obstruction guide through composition without waypoints or mandatory objectives. Dimensions, lakes, water network and fountain elevation/position remain approved; only128 vertices in the arch's local bank shoulder are eased so it is naturally walkable.
+
+Native physics/arranged-input checks and terrain/fountain/combat/retry regression chain pass. Actual Play Mode checks waiting, E conclusion, restart and post-restart tutorial skip. Three static rock meshes add132 triangles; no new lights, rigidbodies, fluid simulation or pathfinding. Existing fainting-fixture warnings are documented separately. [Settings, screenshots, validation and limitations](TERRAIN_02.md). Human navigation/nighttime readability and FPS still require playtesting. Preserve both checkpoints and unrelated work. No commit/push. Stop before Terrain03.
+
+
+### Terrain 03 — implemented; awaiting human approval
+
+Terrain02 received human approval. Fountain arrival now produces the exact objective “Speak to the water spirit”; the spirit approaches/waits independently and one E starts water entry, preserved rejuvenation, introduction and ending. Fountain carrying/placement and the second E are removed; original cavern rescue remains.
+
+Added a local dry-gully crossing/recovery taper and one attached buttress shoulder for water-assisted height/descending routes. Existing lakes/rivers/landmarks retained;495 vertices changed, no expansion or extra terrain triangles. Upper saddle seep relocates to a shared buttress-top catchment. Held160/gourd160 quantities, reclamation and unlimited primary reservoirs remain.
+
+Fixed pool increases from8 eligible standard/large actors to16 (20 total including four disabled small slots); live cap16, recurring pairs every3.5–5s. Combat parameters, readable arrivals, corpse24/audio8 bounds and sanctuaries preserved. Focused native/arranged-input routes, clear source access, accounting, actual timer cadence and full shared regressions pass. Actual Play Mode passes single-E fountain sequence, chapter restart and tutorial skip. [Settings, measurements, screenshots and limitations](TERRAIN_03.md). Human combat/traversal usability and rendered FPS remain to be tested. Preserve checkpoints/unrelated work; no commit/push. Stop before Terrain04.

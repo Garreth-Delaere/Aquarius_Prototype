@@ -61,7 +61,7 @@ namespace Aquarius.Prototype
             if(kind==Impact.Melt||freeze)for(int k=0;k<(freeze?14:24);k++){var bit=new ParticleSystem.EmitParams{position=position+Random.insideUnitSphere*.3f,velocity=Random.insideUnitSphere*3+Vector3.up*2,startSize=Random.Range(.06f,.15f),startLifetime=Random.Range(.3f,.7f),startColor=new Color(.4f,.85f,1),rotation3D=Random.insideUnitSphere*180};shards.Emit(bit,1);}
             if(kind==Impact.Melt)for(int i=0;i<3;i++){fracture[i]=true;rippleAge[i]=0;var r=ripples[i];r.positionCount=6;r.loop=false;r.enabled=true;float a=i*2.0944f;var direction=new Vector3(Mathf.Cos(a),.12f,Mathf.Sin(a));var side=Vector3.Cross(Vector3.up,direction);for(int k=0;k<6;k++)r.SetPosition(k,position+direction*k*.35f+side*(k%2==0?-.12f:.12f));}
             if(kind!=Impact.WaterPush){impulseAge=0;impulseStrength=cameraImpulse*(kind==Impact.Steam?.3f:freeze?.65f:1)*Mathf.Clamp01(strength);}
-            if((kind==Impact.Melt||kind==Impact.Defeat||freeze)&&Application.isPlaying&&Time.timeScale>0&&(!freeze||hitstopCooldown<=0))
+            if((kind==Impact.Melt||kind==Impact.Defeat||freeze)&&Application.isPlaying&&Time.timeScale>0&&(!freeze||hitstopCooldown<=0)&&(motor==null||motor.GetComponent<CombatSurvival>()==null||!motor.GetComponent<CombatSurvival>().IsDead))
             {if(stopRemaining<=0)previousScale=Time.timeScale;stopRemaining=Mathf.Clamp(hitstopDuration,.03f,.06f);Time.timeScale=0;HitstopCount++;if(freeze)hitstopCooldown=freezingFeedbackCooldown;}
         }
         void LateUpdate(){Simulate(Time.unscaledDeltaTime);}

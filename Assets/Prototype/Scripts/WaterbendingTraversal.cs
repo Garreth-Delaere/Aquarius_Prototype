@@ -43,6 +43,7 @@ namespace Aquarius.Prototype
                 if(companion!=null){companion.CancelLead();companion.ClearFocus();companion.FacingTarget=null;}
             }
             CurrentHint=null;
+            if(story.fountainChapter!=null&&story.fountainChapter.OwnsPresentation)return;
             if(!story.PowersShared)return;
             var at=space.InverseTransformPoint(player.transform.position);
             if(presentationAvailable&&!story.ControlsLocked)invitationRemaining=Mathf.Max(0,invitationRemaining-dt);
@@ -113,7 +114,7 @@ namespace Aquarius.Prototype
         }
         void OnGUI()
         {
-            if(story==null||story.ControlsLocked||string.IsNullOrEmpty(CurrentHint)||
+            if(story==null||story.ControlsLocked||!string.IsNullOrEmpty(story.CurrentSubtitle)||string.IsNullOrEmpty(CurrentHint)||
                 (!IndependenceHintActive&&!(fountainSeen&&revealAge<7)&&!string.IsNullOrEmpty(story.bending.water.FreezeMessage)))return;
             int old=GUI.depth;GUI.depth=-89;presentation.Draw(CurrentHint,false,fontSize);GUI.depth=old;
         }

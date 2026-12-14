@@ -15,7 +15,25 @@ namespace Aquarius.Prototype
         public float TrailingHealth {get;private set;}
         float lastHealth=-1,damageFlash,trailWait,deadBarAge;
         Renderer fillRenderer;MaterialPropertyBlock healthBlock;
-        public void ResetPresentation(){lastHealth=-1;deadBarAge=damageFlash=trailWait=0;age=0;stepPositionReady=false;steppedDistance=0;}
+        public void ResetPresentation(){lastHealth=-1;deadBarAge=damageFlash=trailWait=0;age=0;stepPositionReady=false;steppedDistance=0;filteredRecoil=previousRecoil=Vector3.zero;recoilLean=Vector2.zero;secondaryAge=10;secondaryStrength=0;GroundImpactCount=0;}
+        [Header("Visible inertia — does not change knockback physics")]
+        [Range(.04f,.4f)] public float recoilFollowTime=.11f;
+        [Range(0,8)] public float secondaryMotionDegrees=2;
+        [Range(.08f,.6f)] public float secondarySettleTime=.22f;
+        [Range(-12,12)] public float torsoCantDegrees;
+        [Range(0,1)] public float bodyPulseScale=.2f;
+        public int GroundImpactCount {get;private set;}
+        public Vector2 VisibleRecoilLean=>recoilLean;
+        Vector3 filteredRecoil,previousRecoil;
+        Vector2 recoilLean;
+        float secondaryAge=10,secondaryStrength;
+        public void GroundImpact(Vector3 point)
+        {
+            GroundImpactCount++;
+            enemy.encounter?.soundscape?.Play(WitheredSoundscape.Sound.Stone,point,.9f,soundPitch);
+            enemy.encounter?.soundscape?.Debris(point,.9f);
+            secondaryAge=0;secondaryStrength=1;
+        }
         [Header("Melee sound and stride")]
         [Range(.5f,1.5f)] public float soundPitch = 1;
         [Range(.5f,1.5f)] public float impactWeight = 1;
@@ -50,12 +68,26 @@ namespace Aquarius.Prototype
             Initialize();if(!ready)return;age+=dt;bool dead=enemy.Defeated;
             UpdateHealth(dt,dead);
             if(dead)return;
+            var localRecoil=transform.InverseTransformDirection(enemy.KnockbackVelocity);
+            var change=localRecoil-previousRecoil;previousRecoil=localRecoil;
+            if(change.magnitude>2)
+            {
+                float residual=secondaryStrength*Mathf.Exp(-secondaryAge/Mathf.Max(.08f,secondarySettleTime));
+                secondaryStrength=Mathf.Max(residual,Mathf.Clamp01(change.magnitude/9));secondaryAge=0;
+            }
+            float deltaTime=Mathf.Max(0,dt);
+            filteredRecoil=Vector3.Lerp(filteredRecoil,localRecoil,1-Mathf.Exp(-deltaTime/Mathf.Max(.04f,recoilFollowTime)));
+            var lag=localRecoil-filteredRecoil;
+            var leanTarget=Vector2.ClampMagnitude(new Vector2(-lag.z,lag.x)*1.6f,11);
+            recoilLean=Vector2.Lerp(recoilLean,leanTarget,1-Mathf.Exp(-18*deltaTime));
+            secondaryAge+=deltaTime;
+            float secondary=Mathf.Sin(secondaryAge*19)*Mathf.Exp(-secondaryAge/Mathf.Max(.08f,secondarySettleTime))*secondaryStrength*secondaryMotionDegrees;
             float moving=enemy.Active&&!enemy.AttackAnticipating&&!enemy.IsRecoveringFromFall?1:0;float stride=Mathf.Sin(age*8.5f*strideRate)*moving;float attack=enemy.AttackPose;
             float down=enemy.KnockdownPose;
             float collapse=Mathf.Max(enemy.LandingPose,down*.65f);
-            torso.localRotation=Quaternion.Euler(enemy.LandingPose*60+(hunchedAngle+Mathf.Sin(age*2.7f)*2+attack*15)*(1-down),Mathf.Sin(age*4)*2*(1-down),Mathf.Sin(age*7)*moving*3);
-            leftArm.localRotation=Quaternion.Euler(stride*26-attack*70-collapse*65,0,-12-attack*14-down*18);rightArm.localRotation=Quaternion.Euler(-stride*32-attack*95-collapse*75,0,9+attack*12+down*18);
-            leftLeg.localRotation=Quaternion.Euler(-stride*25+down*12,0,-3-down*8);rightLeg.localRotation=Quaternion.Euler(stride*30-down*9,0,5+down*9);
+            torso.localRotation=Quaternion.Euler(enemy.LandingPose*60+(hunchedAngle+Mathf.Sin(age*2.7f)*2+attack*15+recoilLean.x)*(1-down),Mathf.Sin(age*4)*2*(1-down),Mathf.Sin(age*7)*moving*3+(torsoCantDegrees+recoilLean.y)*(1-down)+secondary*.15f);
+            leftArm.localRotation=Quaternion.Euler(stride*26-attack*70-collapse*65+secondary,0,-12-attack*14-down*18);rightArm.localRotation=Quaternion.Euler(-stride*32-attack*95-collapse*75-secondary*.8f,0,9+attack*12+down*18);
+            leftLeg.localRotation=Quaternion.Euler(-stride*25+down*12-secondary*.25f,0,-3-down*8);rightLeg.localRotation=Quaternion.Euler(stride*30-down*9+secondary*.2f,0,5+down*9);
             // Distance-triggered footsteps avoid idle/airborne sound and require no ground ray.
             var delta = stepPositionReady ? Vector3.ProjectOnPlane(transform.position-lastStepPosition,Vector3.up).magnitude : 0;
             lastStepPosition=transform.position;stepPositionReady=true;

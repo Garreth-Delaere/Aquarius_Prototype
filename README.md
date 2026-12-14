@@ -1,6 +1,8 @@
 # Aquarius Prototype
 
-Current iteration: [Combat04 Task04B — knockdown and recovery](Assets/Prototype/COMBAT_04_TASK_04B.md), implemented and awaiting human approval. Task04A is approved. Strong/accumulated liquid force and two timely physical shoves can topple Withered; fixed recovery, prone water/freezing contact and brief re-knockdown protection create breathing room. Approved balance, controls and visual identity remain preserved. No Task04C or ranged enemies.
+Current iteration: [Terrain 03 — Traversal challenges and water distribution](Assets/Prototype/TERRAIN_03.md), implemented and awaiting human approval. Added a dry-gully crossing, attached buttress escape route and relocated upper catchment while preserving the approved landscape/water network. Actual Withered capacity rises from8 eligible actors to16. At the fountain, one E starts the spirit's independent entry and existing chapter conclusion; cavern carrying remains unchanged.
+
+Next step: human playtesting before Terrain 04. No new abilities, ranged enemies, wildlife or detailed encounter redesign implemented.
 
 Latest local playtest: stronger floating-ice bobbing and stationary floor/wall-connected ice. The gradient attempt was reverted after visible rendering artifacts; the original water renderer is restored. See `Assets/Prototype/READABILITY_AND_CONNECTED_ICE.md`.
 Latest local playtest: gentle ice bobbing, a smaller spherical resting cloud, and closer fast-gesture head tracking. See `Assets/Prototype/WATER_FEEL_POLISH.md` for tuning and three separate checks.

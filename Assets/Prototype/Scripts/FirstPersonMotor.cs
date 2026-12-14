@@ -90,6 +90,9 @@ namespace Aquarius.Prototype
         public float SprintDistance { get; private set; }
         public Vector3 LastGroundNormal { get; private set; } = Vector3.up;
         public bool HasGroundProbe { get; private set; }
+        // The motor's vertical velocity distinguishes a jump from capsule motion up a slope.
+        public bool IsGroundedForPresentation=>controller!=null&&controller.enabled&&
+            (controller.isGrounded||HasGroundProbe)&&verticalVelocity<=0&&!IsClimbing;
         readonly RaycastHit[] groundHits = new RaycastHit[12];
 
         void Awake()
@@ -118,7 +121,7 @@ namespace Aquarius.Prototype
             if (!captured) jumpBufferRemaining = 0;
             Vector2 input = captured ? move.ReadValue<Vector2>() : Vector2.zero;
             SimulateMovement(input, captured && jump.WasPressedThisFrame(), Time.deltaTime, captured && sprint != null && sprint.IsPressed(),captured&&Keyboard.current!=null&&Keyboard.current.leftCtrlKey.isPressed,jump.IsPressed());
-            if (transform.position.y < resetBelowY || (captured && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame)) ResetPlayer();
+            if ((combat==null||!combat.IsDead)&&(transform.position.y < resetBelowY || (captured && Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame))) ResetPlayer();
         }
 
         // Separate input sampling from movement so traversal can also be checked in the editor.
@@ -267,7 +270,7 @@ namespace Aquarius.Prototype
                 if(IsFrozoneSliding||guidedRecovery)horizontalVelocity=Vector3.ClampMagnitude(horizontalVelocity,actualHorizontalVelocity.magnitude);
                 else if(IsSliding||slideAirborne)horizontalVelocity=actualHorizontalVelocity;
             }
-            if (fallDamage != null && fallDamage.CompleteStep(flags,controller)) { ResetPlayer(); return; }
+            if ((combat==null||!combat.IsDead)&&fallDamage != null && fallDamage.CompleteStep(flags,controller)) { ResetPlayer(); return; }
             if (SprintRequested && grounded) SprintDistance += Vector3.ProjectOnPlane(transform.position - beforeMove, Vector3.up).magnitude;
             if (!grounded && ledge != null && ledge.TryBegin(input, verticalVelocity, timeSinceJump)) jumpBufferRemaining = 0;
             if ((flags & CollisionFlags.Above) != 0 && verticalVelocity > 0f) verticalVelocity = 0f;

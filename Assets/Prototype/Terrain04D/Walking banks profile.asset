@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc376d998f9c0e34d81aa55c9b638056, type: 3}
+  m_Name: Walking banks profile
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::Aquarius.Prototype.Editor.Terrain04DWalkProfile
+  corridors:
+  - name: Middle lake eastern walking bank
+    points:
+    - {x: 18, y: 8.859482, z: 30}
+    - {x: 18, y: 10.043268, z: 35.5}
+    - {x: 20, y: 12.683077, z: 41}
+    - {x: 22, y: 15.326509, z: 46.5}
+    - {x: 18, y: 14.755531, z: 50}
+    - {x: 8, y: 13.934718, z: 50}
+    - {x: -6, y: 18.333204, z: 53}
+    halfWidth: 2.4
+    feather: 3
+    maximumHeightChange: 3.5
+  - name: Gully landing and northern rock passage
+    points:
+    - {x: -6, y: 23.985426, z: 67}
+    - {x: 1, y: 25.204578, z: 69}
+    - {x: 1, y: 24.42762, z: 77}
+    - {x: -6, y: 23.29009, z: 84}
+    - {x: -7, y: 23.687725, z: 90}
+    - {x: -7, y: 26.810276, z: 96}
+    - {x: 0, y: 29.5669, z: 100}
+    - {x: 8, y: 29.569197, z: 99}
+    - {x: 16, y: 30.43639, z: 98}
+    - {x: 18, y: 31.40097, z: 103}
+    halfWidth: 2.4
+    feather: 3
+    maximumHeightChange: 3.5
+  - name: Crevice stream western walking bench
+    points:
+    - {x: 10, y: 22.58122, z: 85}
+    - {x: 13, y: 27.569548, z: 90}
+    - {x: 15, y: 29.632418, z: 95}
+    - {x: 17, y: 30.949507, z: 100}
+    - {x: 18, y: 31.40097, z: 103}
+    halfWidth: 2.1
+    feather: 2.5
+    maximumHeightChange: 3.5
+  - name: Fountain foot observation and sculpting space
+    points:
+    - {x: 17, y: 31.1, z: 102}
+    - {x: 17, y: 31.1, z: 105}
+    halfWidth: 4
+    feather: 3
+    maximumHeightChange: 4
+  - name: Large waterfall western riverside bench
+    points:
+    - {x: 37, y: 21.888823, z: 89}
+    - {x: 47, y: 26.611095, z: 93}
+    halfWidth: 2.5
+    feather: 3
+    maximumHeightChange: 3.5
+  trailWidth: 2.6
+  sampleSpacing: 0.45
+  surfaceLift: 0.045

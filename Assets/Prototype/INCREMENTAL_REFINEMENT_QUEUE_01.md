@@ -628,3 +628,152 @@ Terrain02 received human approval. Fountain arrival now produces the exact objec
 Added a local dry-gully crossing/recovery taper and one attached buttress shoulder for water-assisted height/descending routes. Existing lakes/rivers/landmarks retained;495 vertices changed, no expansion or extra terrain triangles. Upper saddle seep relocates to a shared buttress-top catchment. Held160/gourd160 quantities, reclamation and unlimited primary reservoirs remain.
 
 Fixed pool increases from8 eligible standard/large actors to16 (20 total including four disabled small slots); live cap16, recurring pairs every3.5–5s. Combat parameters, readable arrivals, corpse24/audio8 bounds and sanctuaries preserved. Focused native/arranged-input routes, clear source access, accounting, actual timer cadence and full shared regressions pass. Actual Play Mode passes single-E fountain sequence, chapter restart and tutorial skip. [Settings, measurements, screenshots and limitations](TERRAIN_03.md). Human combat/traversal usability and rendered FPS remain to be tested. Preserve checkpoints/unrelated work; no commit/push. Stop before Terrain04.
+
+
+### Terrain 03B — implemented; awaiting human playtest approval
+
+Terrain03 feedback exposed steep-wall scaling. Native reproduction gained25.707m on85-degree geometry in10s even without ledge assistance: native Below/contact flags restored normal, buffered and coyote jumping. Ground actions now require verified walkable support; tiny terrain footholds and repeated catches from one jump are rejected. Rounded support at real broad ledges and deliberate ice edges remains usable. Jump/speeds, timing forgiveness, ledge reach/rise, dodges, water mechanics and combat balancing remain approved.
+
+Audited60 existing44-triangle rock colliders: closed, nondegenerate, visual/collision positions match. No scene or collider assets changed. Native30/60/144Hz wall tests, actual-mesh copies, ground/slope movement, buffers, ledge safety, ice/cave/fountain and shared combat/retry regressions pass. Two arranged water-route fixtures now provide genuine clearance/underfoot support rather than relying on wall jumps. [Full report, settings and limitations](TERRAIN_03B.md).
+
+Preserved unrelated work, all geography/water assets, source limits and the approved MVP checkpoint. No commit/push. Human playtest approval is required before Terrain03C. No enemy navigation redesign, stuck-enemy recovery, population tuning or route restructuring started.
+
+
+### Terrain 03C — implemented; awaiting human playtest approval
+
+Following human playtesting, environmental guidance and targeted Withered reliability were authorized. Six worn-bank/clearing sections connect the lake journey through existing walkable passages, with sparse static plants/reeds/flowers/roots, reused crystals and eight localized shadowless lights. An existing upper-bank outcrop is bypassed through a natively tested northern passage; no terrain, lake, river or rock geometry changes. Existing crevice water is visible/in reach and real RMB acquisition succeeds from the northern clearing.
+
+Six route-side emergence positions and camera-independent forward cliff-arrival preference place threats along likely progression. Approved encounter timing, cap16/pool20, variants, health, attacks, water/freezing/shove/knockdown balance, corpse24 and voice8 remain. No kill gates or invisible barriers.
+
+Confirmed aggro failures were silent distant/offscreen stall deactivation despite retained aggro, and steering unable to retreat from an open-backed corner. Removed silent retirement; bounded local retreat/dogleg recovery retains aggression and can collapse genuinely immobilized actors after20s/multiple attempts. High-ground waiting, knockdowns, attacks, recoil and suspended encounters do not cause trap death; existing collapse/audio/static remains are reused.
+
+Native focused and shared movement/water/cave/combat/retry/chapter regressions pass. Actual Play Mode passes fountain rejuvenation, Umi revelation, chapter completion, restart and post-restart tutorial skip with programmatic interaction, not human freehand. Static addition10,427 triangles/26 renderers/eight shadowless lights; no vegetation collision, animation, new fluid simulation or dependencies. [Settings, screenshots, results and limitations](TERRAIN_03C.md). Local recovery is not full valley pathfinding; human route/combat/FPS approval remains required. MVP/pre-iteration checkpoints and unrelated work preserved; no commit/push. Stop before further development.
+
+
+### Combat 05A — implemented; awaiting human playtest approval
+
+Liquid-first combat: freeze damage retained behind an off-by-default switch; motion-gated directional liquid strikes replace periodic overlap damage. Strong hits15 ->40; existing damage interval0.65 ->0.16s; minimum3m/s, rearm0.1s, direction70 degrees. Standard100/large160 health and physical resistance remain. Local closed stone infill hides gourd-exit ceiling joins without changing collision. Focused native combat/ice/chapter checks and actual Play Mode ending/restart pass. [Settings, validation and limitations](COMBAT_05A.md). No next iteration, commit or push.
+
+
+### Combat 05B — implemented; awaiting human playtest approval
+
+Combat05A human feedback favoured continuous liquid combat but requested easier kills, stronger displacement, feedback on nonfatal strikes, more visible water mass and tactical freezing. Implemented graded24–60 damage over2.2–6m/s,0.12s existing interval,55-degree redirection,0.08s rearm; preserved passive-overlap protection. Standard/large health100/160 and resistance retained: two/three strong hits. Transfer1.4, cap14, deceleration5.5; weak trailing drops no longer replace stronger recoil.
+
+Hard hits at4m/s use bounded existing splash/wood/audio pools, directional camera kick and28ms hitstop; camera/time gates coalesce group contacts. Tactical freeze lasts6s without damage, ends early on linked-ice melting/removal, and grants3s thaw grace. Pooled cosmetic ice bands show restraint; normal liquid hits, death, reset, thawing and pursuit recover correctly. Water gains quantity-aware visual thickness and less exaggerated stretching, without extra water, enlarged physical collision, metaballs or higher mesh detail. Spirit guidance now accurately explains liquid strikes and freezing for breathing room. [Settings, native checks and limitations](COMBAT_05B.md).
+
+Banked for a dedicated future audio iteration: manipulated-water swirling/rushing responding to held quantity, velocity, acceleration, directional changes, stream deformation and environmental/enemy impacts. Not implemented here; only existing impact sounds strengthened.
+
+No new encounters, population increase, variants, environmental damage, shatter bonuses or projectile abilities. Preserve existing valley/MVP checkpoints. No commit/push. Stop for human playtest approval.
+
+
+### Terrain 04B — implemented; awaiting human playtest approval
+
+Combat05B human feedback requested real airborne throws, approximately three solid standard kills and distinct combat/traversal/recovery pacing. Solid damage60 ->45 at6m/s; powerful damage65 at10m/s. Successful8.5m/s strikes launch surviving enemies with native capsule collision, conservative lift5.8 and airborne drag1.5; large resistance retained. Airborne attacks are blocked, landing reuses cliff impact/recovery, and fatal midair follow-ups retain remains. Damage-free tactical freezing and hard-impact feedback preserved.
+
+New optional WitheredJourney uses the existing fixed pool: lower shore2, middle bank3 and upper lake4 finite enemies; quiet gully/shelves; final fountain escape initially7, up to10 local alive and14 total arrivals, with selective6s reinforcements and reused cliff entrances. Predetermined hidden presence, visible ground emergence and local return goals replace uninterrupted valley-wide replacement pressure. No kill gates, player barriers or new UI. Earlier survivors retain aggro on return without accumulating into a travelling horde. The global16/20 pool,24 corpses,8 voices, three-lake terrain, water sources and guidance remain.
+
+133 focused native checks and actual Play Mode stage activation/hitstop/chapter restart checks pass; human pacing/flight/escape testing remains. Archived fainting fixture's177 inactive-controller warnings are documented separately; the new Play Mode log does not reproduce them. [Encounter map, Inspector settings, screenshots and limitations](TERRAIN_04B.md).
+
+No terrain remesh, environmental collision damage, variants, ranged attacks, additional abilities, dynamic water-motion audio or wildlife. Preserve recoverable MVP and unrelated work. No commit/push. Stop before Terrain05 pending human approval.
+
+
+### Terrain 04C — human playtested; Terrain 04D authorized
+
+Terrain04B encounter distribution received human approval. Its regions, budgets2/3/4/14, pursuit, quiet recovery and final escape pressure remain. Large/small variants are now banked through spawn eligibility; four standard reserve copies keep16 eligible actors and the unchanged16 live cap. Original variant configurations remain, including large-preplacement preferences for future use.
+
+Baseline damage investigation confirmed65-point fast hits cause two-hit standard kills; an arranged separated-section sweep also reproduced two same-direction events. Standards now use14/27/37 damage over the existing2.2/6/10m/s thresholds: four solid or three powerful hits at100 health. Same-direction recontacts are guarded for0.35s, while55-degree redirection and0.12s cadence remain. Physical recoil, launches, feedback and tactical freezing are preserved.
+
+Fatal hits detach existing anatomy into direction/strength-aware visual arcs and shared splinters, then terrain-projected static remains. At most four bodies animate;24 corpses remain bounded, with no added fragment rigidbodies/colliders. Flight is visual, not a full collision simulation.
+
+Fountain approach gains grounded crevice/shoulder/saddle cues, taller existing final-water crystals, five small supported clearing patches and two short-range shadowless lights. First-person visibility was refined after screenshot review. No terrain collider, lake/source geometry, encounter layout or new instructional UI.
+
+[Damage findings, settings, screenshots, native validation and limits](TERRAIN_04C.md). Chapter/restart and actual standard-only stage checks pass; navigation/combat feel require human playtesting. Preserve MVP/unrelated work; no commit/push. Stop before Terrain05.
+
+
+### Terrain 04D — human playtested; Combat 06A authorized
+
+Localized physical grading widens middle-bank, northern rock-passage and crevice-stream walking areas, adds a fountain-foot observation/sculpting apron and a short larger-river bench. Matched terrain rendering/collision, adapted static vegetation/clearings and grounded existing cues reinforce accessible walking. The gully, raised landings and final ice ascent remain. No lake/source/river mesh changes, new lights or additional ground triangles.
+
+Two reserved standard actors provide finite one-enemy ambient encounters between major groups. Hidden distant settled survivors sleep in place and return wounded; defeated ambient actors are not replaced within an attempt. Wake clearance prevents reactivation inside new geometry. Original four regional budgets/timings and active cap16 remain; large/small variants stay banked. Combat tuning, AI movement, ice and water scripts are unchanged.
+
+110 focused native checks, three native pursuit checks and17 exact-scene Play Mode checks pass. These are arranged-input/position checks, not human route/pacing/FPS approval. [Report, tuning notes and before/after screenshots](TERRAIN_04D.md). MVP and pre-iteration checkpoint preserved; unrelated scene records/assets/packages/settings retained. No commit/push. Stop and await human approval before Combat06A.
+
+
+### Combat 06A — human playtested; Combat 06B authorized
+
+Confirmed elevated pursuit stalls caused by the shallow edge-support probe. Added bounded, capsule-validated downward escapes using existing falls/recovery; live descents preserve wounds and encounter ownership. Standard actors gain configurable individual locomotion, uneven acceleration/strides, mild lateral variation, stumbling and telegraphed movement lunges. Existing attack/offscreen balancing and local recovery remain.
+
+Shared WaterImpactTuning centralizes2.2/6/8.5/10m/s thresholds and pale/gold/violet hit flashes, with tier splashes in the existing pool. Approved14/27/37 damage and three/four-strike durability remain. The water renderer consolidates a quantity-aware rounded leading cluster and adds a64-particle cosmetic spray pool, without changing simulation, physical quantity or collision. World-space audio fixes parent-relative drift; mono voiced/filtered wood sounds and attenuation replace broadband vocal hiss. Fatal branches travel farther with eight splinters; flying4/corpse24/voice8/live16 caps remain.
+
+65 focused native checks and17 Play Mode checks pass, including the authored shoulder descent, durable water combat, restraint/melting, spatial audio, bounded fragments, tutorial skip, fountain and chapter restart. Native CPU/effect limits and arranged evidence are documented in [COMBAT_06A.md](COMBAT_06A.md); subjective feel and rendered FPS await human playtesting. No terrain redesign, new enemy variants, camera experiments or water-motion audio. MVP and unrelated work preserved; no commit/push. Stop before Combat06B.
+
+### Banked environmental observations after Terrain 04D
+
+- First-to-second-pond routing remains insufficiently clear.
+- Preserve the impressive initial valley reveal.
+- Add small memorable compositions and points of interest inside the valley.
+- Give individual sections recognizable miniature scenery and local identity.
+- Use composition to reinforce natural navigation. No terrain implementation during Combat06A.
+
+### Standing implementation requirements — from Combat 06A onward
+
+Inspect affected systems before extending them; reuse established architecture and banked functionality. Keep gameplay, presentation and configuration responsibilities clear. Centralize meaningful tuning, expose serialized Inspector settings, and avoid competing active implementations. Prefer cached references, bounded/reused effects, allocation-free recurring logic and shared simulation results. Profile suspected bottlenecks before broad optimization. Keep experiments reversible, refactoring localized, and record larger architectural concerns rather than expanding scope. Preserve unrelated work and recoverable checkpoints; human approval remains required between authorized iterations.
+
+
+### Combat 06B — control/silhouette revision requested; superseded below
+
+Camera sensitivity is60% while holding water, with unscaled pointer/swipe input and independent angular guide compensation. The neutral held-water offset follows the guide too: a matched30-degree water gesture now produces18-degree camera rotation and identical actual leading motion. Normal look remains100%; the experiment is toggleable.
+
+Water visual volume concentrates into a larger rounded head and a0.45-to0.78 tapered tail without enlarging physical water/collision. Active requests retain the guide even at slow speed; idle recollection uses14m/s and a stronger damped follow after0.65s grace. Progressive freezing protects the guide. Native slow shaping produced an8.4m body instead of0.47m; two-second idle recollection after a comparable fast gesture reduced remaining span from3.65m to0.35m. Slow and fast progressive ice crossed real floor gaps using160 units each.
+
+Existing enemy attack states now show body lowering, arm preparation, execution and recovery. Short tension/breath and unpitched whoosh cues replace the long attack-windup Cry trigger; other spatial voices/impacts remain. Native liquid and tactical freezing interrupt preparation without scoring an attack. No new attack type or balance changes.
+
+User confirmed the pictured section is the earlier middle-lake waterfall ledge, not the fountain. Reused crystals, small worn clearings, vegetation and fallen roots frame the existing buttress shoulder and upper catchment. Grounded destination cues are visibility-tested from the previous areas. Local addition518 triangles/seven renderers/two short-range shadowless lights; no colliders, new sources, staircase or walking bypass. Original ice ascent and gathering remain functional.
+
+38 focused checks, two interruption checks and17 actual Play Mode checks pass. [Tuning, traces, representative screenshots and limitations](COMBAT_06B.md). Inputs and poses are arranged, not human freehand; camera comfort, off-centre guidance, grace duration, head size and scene readability need approval. Depth cues remain minimal, with no aim assistance, new UI or per-droplet shadow queries. No dynamic water audio or valley-wide redesign. MVP, checkpoint and unrelated work preserved; no commit/push. Stop before Terrain04E.
+
+
+### Combat 06B Revision — Ctrl approved; ordinary camera/silhouette superseded by Core Mechanics07
+
+Replaces accumulated angular compensation with one bounded camera-relative manipulation point. Ordinary bending uses60% look; Ctrl locks yaw/pitch and applies full gestures within view. Existing camera FOV owner smoothly adds10 degrees, coordinated with sprint/fall. Ctrl retains crouching outside focus; H records the contextual binding. Lock transitions preserve the guide, raw swipe, movement, scroll and progressive freezing without camera backlog. Disabling Enable Bending Focus restores the earlier coupled camera controls without removing rapid recollection or unrelated06B work.
+
+A fixed194-vertex/384-triangle cosmetic head/neck surface rounds the enlarged leading mass and tapers into physical water samples, omitting covered particles. No added usable water, inflated damage volume, fluid grid or new collision query. Rapid recollection, deliberate extension, freezing snapshots, attack/audio and earlier waterfall-buttress dressing remain.
+
+34 focused native checks and20 Play Mode checks pass, including locked freezing/melting accounting, two native ice bridge crossings, combat durability, tutorial skip, fountain/chapter and restart. Warm compact-fixture renderer CPU0.0557ms before/0.0947ms after; not rendered FPS. [Report, Inspector tuning, reversibility and matched water renders](COMBAT_06B_REVISION.md). Human camera comfort, gesture fluency, visible head/neck and FPS approval pending. Baseline/checkpoints preserved. No commit/push. Stop before Terrain04E.
+
+
+### Core Mechanics07 — human playtested; impact inconsistencies revised in Core08A
+
+Restores ordinary bending to original100% sensitivity, coupled camera-forward guidance and ordinary FOV. The approved Ctrl precision lock, bounded full gestures, depth, movement and freezing remain; entry retains the current target and release smoothly returns the residual offset without camera backlog. The previous ordinary decoupling implementation is inactive and archived in the full pre-change checkpoint.
+
+The existing small surface extends into a broad continuous ribbon with a gently heavier front, fuller tail and rounded edges, preserving physical particles, accounting, resistance, rapid recollection and deliberate extension. Six nearby Rigidbody practice props—branches, logs and heavier stones—reuse liquid-motion sampling and shared impact tuning, with bounded impulses, meaningful mass, rearming/reversals, sleeping and off-stage recovery. No new water ability, destruction or valley-wide scattering.
+
+The existing onboarding now offers optional momentum observation and a concise Ctrl precision card; intentional locked gestures count as sculpting, passive settling does not. LMB progressive freezing/melting, E rescue/gourd, Q/E storage, existing traversal and narrative remain. H/full tutorial skip include the added controls; nonblocking Withered advice connects faster liquid sweeps, reversals and tactical immobilization. No hit quota or new mandatory gate.
+
+54 focused native checks and23 Play Mode checks pass, including physical prop resistance/recovery, actual ice bridges, combat, tutorial skip, sleeping distant props, fountain completion and restart. Warm compact renderer CPU0.1419ms/call; fixed386vertices/768triangles, six simple-collider Rigidbody props. Not gameplay FPS or human usability approval. [Report, Inspector tuning, screenshots and limitations](CORE_MECHANICS_07.md). Preserve unrelated work and checkpoints. No commit/push. Stop and await human approval before Terrain04E.
+
+
+### Core Mechanics08A — human playtested and approved
+
+Confirmed premature-launch cause: average speed alone unlocked full lift while contact quantity saturated after four drops. Props used a separate small fixed impulse. One shared recipient-local accumulator now uses existing swept contacts, stable physical-water identity, fresh incoming quantity, capped speed and direction. Initial recoil/splashes/colour are immediate; thresholds48/160 build meaningful damage/launch. Rapid decay and one-count-per-burst prevent stationary/repeated-overlap force farming; concentrated fast bulk can launch in its first sample. Standard14/27/37 damage and four-solid/three-powerful durability remain. Slow coating supports damage-free tactical freezing; restraint discards pending launches.
+
+Existing six cave props share the calculation, with mass, resistance, lift and bounded speed differences. Nominal full prop impulse9→18 before mass/quantity/resistance/caps. Sticks can leave the ground; off-centre impacts rotate/tumble; stones retain greater resistance. No new destruction or distribution. Movement-lunge takeoff Whoosh removed; preparation retains a short noise envelope without the resonant tone. Human listening must confirm the reported spring impression is resolved.
+
+54 focused native checks and23 actual Play Mode checks pass: tips/bulk, reversals, dissipation, stationary safety, torque/mass, water accounting, tactical restraint, durability at30/60/144Hz, fatal fragments, original camera/Ctrl, actual ice bridges, tutorial skip, fountain/chapter and restart. Warm shared sampling0.0332ms/call; zero managed allocations across2000 calls; not gameplay FPS. [Report, tuning, baseline recovery and limitations](CORE_MECHANICS_08A.md). Preserve unrelated changes/checkpoints. No commit/push. Stop and await human approval before Core08B.
+
+### Banked water research — from Core08A
+
+Reported sharp water edges and discrepancies between the cosmetic liquid ribbon and frozen/physical geometry remain for a dedicated water research task. Renderer, material, geometry and water movement are unchanged in Core08A. Do not mix that research with impact tuning or begin it without authorization.
+
+
+### Core Mechanics08B — implemented; awaiting human playtest approval
+
+Fast Ctrl-only gain, guide response, head acceleration/speed and opposing-velocity braking are independently configurable. Central guide input and inward reversal respond immediately, with finite edge easing. Slow shaping and ordinary input remain; damage/tuning and water rendering are unchanged.
+
+Valley01 adds18 sparse responsive outdoor props and5 fragile dead trees. Trees reuse dry bark/log/branch meshes and shared08A accumulated contact; compound branch shapes count each water unit once. Weak contact recoils; strong moving bulk detaches5 predefined sections through the existing Withered fragment system, with placeholder wood/dust audio/particles and no hard camera burst. Separate environmental pool8 sets/2 flying,18-second lifetime, no fragment colliders, one settled material draw per tree. Outdoor supported-rest guard only: distant18m, slow below1m/s, supported for1.5seconds; no extra ground queries.6 original cave props remain unchanged.
+
+45 focused native checks and28 actual Play Mode checks pass, including matched controls, weak/strong tree impacts, directionality, compound identity, limits/expiry, approved combat/freezing, real ice bridges, tutorial skip, fountain completion and scene restart. All18 outdoor props slept by completion in the final live run. About39% less fast Ctrl tracking error on identical arranged targets; ordinary trace unchanged. Not human usability or gameplay FPS. [Report, tuning, screenshots and limitations](CORE_MECHANICS_08B.md). Checkpoint preserved. No commit/push. Await human approval before Combat07.
+
+### Water Research01 — banked; not implemented
+
+Consider lakes, rivers, waterfalls and manipulated water together: colour, transparency, surface appearance and motion currently differ. Retain rubber-like appearance, insufficient transparency, insufficient secondary particles, head-to-tail volume distribution, sharp geometry artifacts, liquid/ice silhouette mismatch and missing dynamic water-motion audio as research concerns. Do not mix rendering research into08B or begin it without authorization.

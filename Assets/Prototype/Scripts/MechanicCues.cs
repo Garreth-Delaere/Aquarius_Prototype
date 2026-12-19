@@ -87,8 +87,8 @@ namespace Aquarius.Prototype
         void Update(){if(ReferenceAvailable&&Keyboard.current!=null&&Keyboard.current.hKey.wasPressedThisFrame&&Application.isFocused)ToggleControls();}
         public void CompleteForTutorialSkip(){
             reset=story.player.ResetVersion;active=null;transitioning=false;age=transitionAge=0;acquiredGourd=true;
-            foreach(string id in new[]{"rockShove","jump","sprint","pickup","place","draw","sculpt","distance","freeze","melt","gourdPickup","gourdDraw","gourdRefill"}){shown.Add(id);completed.Add(id);Learn(id);}
-            Add("LEFT CTRL","Crouch");helpHint=8;
+            foreach(string id in new[]{"rockShove","jump","sprint","pickup","place","draw","sculpt","momentum","precision","distance","freeze","melt","gourdPickup","gourdDraw","gourdRefill"}){shown.Add(id);completed.Add(id);Learn(id);}
+            Add("LEFT CTRL",CtrlDescription);helpHint=8;
         }
         public bool HasShownControl(string control) => shown.Contains(control);
         void LateUpdate() { Simulate(Time.unscaledDeltaTime); }
@@ -103,7 +103,7 @@ namespace Aquarius.Prototype
             helpHint=Mathf.Max(0,helpHint-dt);
             // Optional movement is recorded only after discovery, never offered as a lesson.
             if(!DefencesLearned&&story.player.GetComponent<PlayerDefence>()?.DodgeCount>0){DefencesLearned=true;Add("SHIFT + A/S/D + SPACE","Sidestep / backstep");}
-            if(story.player.IsCrouched)Add("LEFT CTRL","Crouch");
+            if(story.player.IsCrouched)Add("LEFT CTRL",CtrlDescription);
             var storage = story.bending.portableWater;
             if (storage != null && storage.GourdAcquired && !acquiredGourd) { acquiredGourd = true; lowestStored = storedBaseline = storage.StoredQuantity; }
             if (active == "gourdDraw" && storage != null) lowestStored = Mathf.Min(lowestStored, storage.StoredQuantity);
@@ -139,6 +139,7 @@ namespace Aquarius.Prototype
                 // Queue those observed successes rather than silently losing their reference entries.
                 if (e.Acquired && !completed.Contains("draw")) { Offer("draw", "HOLD RMB", "Draw and guide water."); return; }
                 if (e.Sculpted && !completed.Contains("sculpt")) { Offer("sculpt", "MOUSE", "Move to stretch and curve your water."); return; }
+                if(e.MomentumIntroduced&&!completed.Contains("momentum")){Offer("momentum","MOUSE","Sweep water into the loose objects. Faster gestures hit harder.");return;}
                 if (e.DistanceAdjusted && !completed.Contains("distance")) { Offer("distance", "SCROLL", "Push water farther away, then bring it closer."); return; }
                 if(e.CurrentLesson==WaterbendingEducation.Lesson.Distance&&!e.DistanceAdjusted){Offer("distance","SCROLL","Push water farther away, then bring it closer.");return;}
                 if (e.Constructed && !completed.Contains("freeze")) { Offer("freeze", "LMB", "Freeze your water."); return; }
@@ -147,10 +148,15 @@ namespace Aquarius.Prototype
                 {
                     case WaterbendingEducation.Lesson.Draw: Offer("draw", "HOLD RMB", "Draw and guide water."); return;
                     case WaterbendingEducation.Lesson.Sculpt: Offer("sculpt", "MOUSE", "Move to stretch and curve your water."); return;
+                    case WaterbendingEducation.Lesson.MomentumPractice: Offer("momentum","MOUSE","Sweep water into the loose objects. Faster gestures hit harder.");return;
                     case WaterbendingEducation.Lesson.Distance: Offer("distance", "SCROLL", "Push water farther away, then bring it closer."); return;
                     case WaterbendingEducation.Lesson.Freeze: Offer("freeze", "LMB", "Freeze your water."); return;
                     case WaterbendingEducation.Lesson.Melt: Offer("melt", "LMB", "Aim at ice to melt it."); return;
                 }
+            }
+            if(e!=null&&e.Constructed&&e.Sculpted&&story.bending.water.IsHeld&&!completed.Contains("precision")&&story.look.allowBendingCameraLock&&story.look.enableBendingFocus&&
+                (story.tutorial?.traversal==null||!story.tutorial.traversal.ExitReached)){
+                Offer("precision","HOLD CTRL","Lock your view while bending to shape water precisely.");return;
             }
             if (acquiredGourd && !completed.Contains("gourdDraw")) { Offer("gourdDraw", "HOLD Q", "Draw water from your gourd."); return; }
             if (acquiredGourd && !completed.Contains("gourdRefill")) { Offer("gourdRefill", "HOLD E", "Refill the gourd or return held water."); return; }
@@ -177,6 +183,8 @@ namespace Aquarius.Prototype
                 case "gourdPickup": return story.bending.portableWater.GourdAcquired;
                 case "draw": return e != null && e.Acquired;
                 case "sculpt": return e != null && e.Sculpted;
+                case "momentum":return e!=null&&e.MomentumIntroduced;
+                case "precision":return story.look.CameraLocked||age>=6;
                 case "distance": return e != null && e.DistanceAdjusted;
                 case "freeze": return e != null && e.Constructed;
                 case "melt": return e != null && e.ManuallyMelted;
@@ -185,6 +193,7 @@ namespace Aquarius.Prototype
                 default: return false;
             }
         }
+        string CtrlDescription=>story!=null&&story.look!=null&&story.look.enableBendingFocus&&story.look.allowBendingCameraLock?"Crouch / bending lock":"Crouch";
         void Add(string binding, string description)
         {
             var existing = learned.Find(x => x.key == binding);
@@ -198,8 +207,10 @@ namespace Aquarius.Prototype
                 case "jump": Add("WASD", "Move"); Add("SPACE", "Jump"); break;
                 case "sprint": Add("LEFT SHIFT", "Sprint"); break;
                 case "pickup": case "place": case "gourdPickup": Add("E", "Interact"); break;
-                case "draw": Add("RMB", "Guide water"); break;
-                case "sculpt": Add("MOUSE", "Shape water"); break;
+                case "draw": Add("RMB", "Guide water");break;
+                case "precision": Add("LEFT CTRL",CtrlDescription);break;
+                case "momentum":Add("MOUSE","Shape / sweep water");break;
+                case "sculpt": Add("MOUSE", "Shape / sweep water"); break;
                 case "distance": Add("SCROLL", "Adjust distance"); break;
                 case "freeze": Add("LMB", "Freeze water"); break;
                 case "melt": Add("LMB", "Freeze / melt ice"); break;
@@ -217,7 +228,7 @@ namespace Aquarius.Prototype
             switch (id)
             {
                 case "rockShove": return "F"; case "dodge": return "SHIFT + A/S/D + SPACE";case "jump": return "WASD"; case "sprint": return "LEFT SHIFT";
-                case "draw": return "RMB"; case "sculpt": return "MOUSE"; case "distance": return "SCROLL";
+                case "draw": return "RMB";case "precision":return "LEFT CTRL";case "momentum":return "MOUSE"; case "sculpt": return "MOUSE"; case "distance": return "SCROLL";
                 case "freeze": case "melt": return "LMB"; case "gourdDraw": return "Q";
                 default: return "E";
             }

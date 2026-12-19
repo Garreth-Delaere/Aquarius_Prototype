@@ -16,6 +16,25 @@ namespace Aquarius.Prototype
         [Min(0.02f)] public float dropletRadius = 0.075f;
         [Min(1)] public float maximumStreamLength = 14f;
         [HideInInspector] public float tailFollowFraction = 0.2f; // Legacy scene data; superseded by timed catch-up.
+        [Header("Active extension and fast passive recollection")]
+        public bool deliberateSculpting=true;
+        [Min(.01f)] public float minimumExtensionSpeed=.08f;
+        [Range(0,.5f)] public float activeTailTravelFraction=.08f;
+        [Range(0,1.5f)] public float extensionGrace=.65f;
+        [Min(1)] public float recollectionSpeed=14;
+        [Range(1,4)] public float recollectionResponse=2.2f;
+        [Min(.5f)] public float rapidReturnSpeed=2.5f;
+        [Header("Ctrl fast-gesture response — ordinary and slow shaping retain their settings")]
+        [Range(1,4)] public float precisionGuideMultiplier=2.2f;
+        [Range(1,3)] public float precisionHeadAcceleration=1.6f;
+        [Range(1,2)] public float precisionSpeedMultiplier=1.5f;
+        [Min(0)] public float precisionReversalBraking=16;
+        bool precisionControl;
+        public bool PrecisionControlActive=>precisionControl&&IsHeld;
+        public void SetPrecisionControl(bool active){precisionControl=active&&IsHeld;}
+        public bool MaintainingExtension {get;private set;}
+        public float SculptedLength=>guideLength;
+        Vector3 lastRequestedTarget;bool guideInputReady;float extensionCredit,recollectWeight;
         [Header("Gesture stretching")]
         [Tooltip("Tail travel along the curve in metres/second while guiding. Head motion must outrun this to stretch the stream.")]
         [Min(0f)] public float tailCatchUpSpeed = 5.25f;
@@ -107,6 +126,7 @@ namespace Aquarius.Prototype
         public struct Droplet
         {
             public Vector3 position, velocity;
+            internal uint impactId; // Stable through list compaction, freezing and melting; not physical quantity.
             // Read-only contact history: preserve incoming motion before collision projects it away.
             public Vector3 incomingVelocity;
             public float incomingAge;
@@ -117,6 +137,7 @@ namespace Aquarius.Prototype
             public float basinReturn;
             public float looseAge, looseLifetime;
         }
+        uint nextImpactId; // Never reset while this stream exists.
         readonly List<Droplet> droplets = new List<Droplet>();
         readonly List<int> selected = new List<int>();
         readonly List<Vector3> guide = new List<Vector3>();
@@ -148,6 +169,24 @@ namespace Aquarius.Prototype
         public WaterProjectileSystem Projectiles { get; private set; }
         public bool IsHeld { get; private set; }
         public int SelectedCount => selected.Count;
+        public bool IsControlledDrop(int index)=>IsHeld&&selectedSet.Contains(index);
+        // Read-only leading cluster sample for presentation. Never alters droplets or freeze snapshots.
+        public bool LeadingMotion(out Vector3 centre,out Vector3 motion,out int count,int maximum=12){
+            centre=motion=Vector3.zero;count=0;if(!IsHeld||selected.Count==0)return false;
+            var head=droplets[selected[0]].position;
+            for(int i=0;i<Mathf.Min(maximum,selected.Count);i++){var d=droplets[selected[i]];if(d.grounded||Vector3.Distance(d.position,head)>dropletRadius*4)continue;centre+=d.position;motion+=d.velocity;count++;}
+            if(count==0)return false;centre/=count;motion/=count;return true;
+        }
+        public bool IsLeadingDrop(int index){
+            if(!IsHeld||selected.Count==0)return false;
+            for(int i=0;i<Mathf.Min(12,selected.Count);i++)if(selected[i]==index)return !droplets[index].grounded&&(droplets[index].position-droplets[selected[0]].position).sqrMagnitude<=dropletRadius*dropletRadius*16;
+            return false;
+        }
+        // A small local average for the cosmetic leading surface; no simulation state changes.
+        public Vector3 ControlledCentre(float fraction){
+            if(selected.Count==0)return guidedTarget;float index=Mathf.Clamp01(fraction)*(selected.Count-1);int lower=Mathf.FloorToInt(index);float t=index-lower;Vector3 point=Vector3.zero;
+            for(int j=-2;j<=2;j++){int a=Mathf.Clamp(lower+j,0,selected.Count-1),b=Mathf.Clamp(lower+j+1,0,selected.Count-1);point+=Vector3.Lerp(droplets[selected[a]].position,droplets[selected[b]].position,t);}return point/5;
+        }
         public int ReclaimedAcquisitionCount {get;private set;}
         public int ManualMeltRecoveredTotal {get;private set;}
         // Only successful progressive commits publish combat contact. Pressing LMB, old ice,
@@ -157,20 +196,26 @@ namespace Aquarius.Prototype
         // One arithmetic scan per enemy sample, independent of droplet count/contact density.
         // No water is consumed and no per-droplet physics query or impact is generated.
         public bool TryGetLiquidMotion(Vector3 capsuleBottom,Vector3 capsuleTop,float radius,float sweptTime,
-            out Vector3 position,out Vector3 velocity,out int contacts)
+            out Vector3 position,out Vector3 velocity,out int contacts,WaterImpactAccumulator impact=null,WaterContactCapsule[] compound=null)
         {
             position=velocity=Vector3.zero;contacts=0;
             float r=Mathf.Max(.01f,radius)+dropletRadius;
             var minimum=Vector3.Min(capsuleBottom,capsuleTop)-Vector3.one*r;
             var maximum=Vector3.Max(capsuleBottom,capsuleTop)+Vector3.one*r;
-            foreach(var d in droplets)
+            if(compound!=null&&compound.Length>0){minimum=Vector3.one*float.PositiveInfinity;maximum=Vector3.one*float.NegativeInfinity;foreach(var c in compound){float cr=c.Radius+dropletRadius;minimum=Vector3.Min(minimum,Vector3.Min(c.Bottom,c.Top)-Vector3.one*cr);maximum=Vector3.Max(maximum,Vector3.Max(c.Bottom,c.Top)+Vector3.one*cr);}}
+
+            for(int i=0;i<droplets.Count;i++)
             {
+                var d=droplets[i];
                 Vector3 motion=d.incomingVelocity.sqrMagnitude>.000001f?d.incomingVelocity:d.velocity;
                 Vector3 from=d.position-motion*Mathf.Clamp(sweptTime,0,.08f);
                 if(Mathf.Min(from.x,d.position.x)>maximum.x||Mathf.Max(from.x,d.position.x)<minimum.x||
                    Mathf.Min(from.y,d.position.y)>maximum.y||Mathf.Max(from.y,d.position.y)<minimum.y||
                    Mathf.Min(from.z,d.position.z)>maximum.z||Mathf.Max(from.z,d.position.z)<minimum.z)continue;
-                if(SegmentDistanceSquared(from,d.position,capsuleBottom,capsuleTop,out var point)>r*r)continue;
+                Vector3 point;
+                if(compound!=null&&compound.Length>0){bool accepted=false;point=default;foreach(var c in compound){float cr=c.Radius+dropletRadius;if(SegmentDistanceSquared(from,d.position,c.Bottom,c.Top,out point)<=cr*cr){accepted=true;break;}}if(!accepted)continue;}
+                else if(SegmentDistanceSquared(from,d.position,capsuleBottom,capsuleTop,out point)>r*r)continue;
+                if(impact!=null){if(d.impactId==0){d.impactId=++nextImpactId;if(d.impactId==0)d.impactId=++nextImpactId;droplets[i]=d;}impact.Contact(d.impactId,motion);}
                 contacts++;position+=point;velocity+=motion;
             }
             if(contacts==0)return false;
@@ -311,7 +356,7 @@ namespace Aquarius.Prototype
         public void StopSourceEmission() { drawing=false;emission=0; }
         public void Release()
         {
-            StopProgressiveFreezing();growingIce=null;
+            precisionControl=false;StopProgressiveFreezing();growingIce=null;
             // Only the held selection gets a new clock. Repeated idle Release calls do not prolong loose water.
             foreach (int index in selected)
                 if (index >= 0 && index < droplets.Count)
@@ -321,12 +366,12 @@ namespace Aquarius.Prototype
                 }
             magnetTimer = 0; gatherCursor = 0;
             IsHeld = drawing = false; selected.Clear(); selectedSet.Clear(); guide.Clear(); distances.Clear();
-            emission = 0; swipe = 0; followVelocity = Vector3.zero; manipulationDistance = float.PositiveInfinity; AtLengthLimit = false;
+            guideInputReady=false;extensionCredit=recollectWeight=0;MaintainingExtension=false;emission = 0; swipe = 0; followVelocity = Vector3.zero; manipulationDistance = float.PositiveInfinity; AtLengthLimit = false;
         }
         public void ResetWater()
         {
             if (Projectiles != null) Projectiles.Clear();
-            Release(); ClearStructures(); droplets.Clear(); nextShapeId = 0; accumulator = 0; FreezeMessage = null;
+            LastProgressiveStructure=null;Release(); ClearStructures(); droplets.Clear(); nextShapeId = 0; accumulator = 0; FreezeMessage = null;
             if (display != null) display.Show(this);
             nextPartialFreezeTime=elapsed;PartialFreezeMessage=null;ProgressiveGeometryUpdates=ProgressiveDetachedSections=0;
         }
@@ -422,6 +467,7 @@ namespace Aquarius.Prototype
         }
         // Damage identity spans every geometry section of one uninterrupted freeze action.
         public int ProgressiveFreezeActionId {get;private set;}
+        public FrozenWaterStructure LastProgressiveStructure {get;private set;}
         bool progressiveFreezeActionActive;
         public void StopProgressiveFreezing(){freezeCredit=freezeGeometryClock=0;progressiveFreezeActionActive=false;}
         // Real time controls the front. At most one mesh transaction per bounded interval;
@@ -476,6 +522,7 @@ namespace Aquarius.Prototype
             int start=selected.Count-quantity;
             for(int i=selected.Count-1;i>=start;i--)droplets.RemoveAt(selected[i]);
             selected.RemoveRange(start,quantity);selectedSet.Clear();foreach(int index in selected)selectedSet.Add(index);
+            LastProgressiveStructure=growingIce;
             if(selected.Count==0)Release();
             if(IsHeld)
             {
@@ -524,6 +571,7 @@ namespace Aquarius.Prototype
             // All surviving selected indices are below the removed suffix, so none needs reindexing.
             for(int i=oldCount-1;i>=start;i--)droplets.RemoveAt(selected[i]);
             selected.RemoveRange(start,quantity);selectedSet.Clear();foreach(int index in selected)selectedSet.Add(index);
+            LastProgressiveStructure=growingIce;
             AllowPartialSeparation(structure.Surface.Collision);
             TrimFrozenGuideTail(guideLength*quantity/Mathf.Max(1,oldCount-1));
             // Pending source emission would silently replace frozen water: require an explicit new draw instead.
@@ -645,6 +693,7 @@ namespace Aquarius.Prototype
         void SimulateFluidStep(float dt)
         {
             elapsed += dt;
+            float precision=PrecisionControlActive?Mathf.SmoothStep(0,1,swipe):0;
             if(droplets.Count>0&&separationBits.Count>0)
                 for(int i=0;i<separationColliders.Length;i++)if(separationColliders[i]!=null)separationBounds[i]=SeparationBounds(separationColliders[i]);
             if (IsHeld)
@@ -652,8 +701,11 @@ namespace Aquarius.Prototype
                 // Smooth the actual sculpting guide, then let each droplet catch up through its spring/drag.
                 // Fast swipes remain stronger, but never bypass the physical following step.
                 float response = Mathf.Max(0.1f, followResponsiveness) * Mathf.Lerp(1f, 1.35f * Mathf.Max(1f, fastFollowBoost), swipe);
+                var intent=target-guidedTarget;
+                if(precision>0&&Vector3.Dot(followVelocity,intent)<0)followVelocity*=Mathf.Exp(-precisionReversalBraking*precision*dt);
+                response*=Mathf.Lerp(1,precisionGuideMultiplier,precision);
                 guidedTarget = Vector3.SmoothDamp(guidedTarget, target, ref followVelocity, 1f / response,
-                    Mathf.Max(0.1f, maximumFollowSpeed) * Mathf.Lerp(1f, Mathf.Max(1f, fastFollowBoost), swipe), dt);
+                    Mathf.Max(0.1f, maximumFollowSpeed) * Mathf.Lerp(1f, Mathf.Max(1f, fastFollowBoost), swipe)*Mathf.Lerp(1,precisionSpeedMultiplier,precision), dt);
                 UpdateGuide(dt);
                 sourcePosition = guide[0]; // New droplets join the moving tail, never a permanent source tether.
                 if (drawing)
@@ -747,9 +799,15 @@ namespace Aquarius.Prototype
                             - (drop.velocity - followVelocity) * (2f * response);
                         acceleration = Vector3.Lerp(acceleration, headAcceleration, headWeight);
                     }
+                    if(deliberateSculpting&&recollectWeight>0){float factor=Mathf.Lerp(1,recollectionResponse,recollectWeight);acceleration=(desired-drop.position)*Mathf.Lerp(gentleResponse,fastResponse,swipe)*factor-(drop.velocity-leadingVelocity)*heldDrag*Mathf.Sqrt(factor);}
                     slot++;
                 }
-                drop.velocity = Vector3.ClampMagnitude(drop.velocity + acceleration * dt, held ? 12f * Mathf.Lerp(1f, Mathf.Max(1f, fastFollowBoost), headFollow) : 22f);
+                if(held&&precision>0&&headFollow>0){
+                    acceleration*=Mathf.Lerp(1,precisionHeadAcceleration,precision*headFollow);
+                    var intent=target-drop.position;float distance=intent.magnitude;
+                    if(distance>.001f){var direction=intent/distance;float away=Vector3.Dot(drop.velocity,direction);if(away<0)drop.velocity-=direction*(away*(1-Mathf.Exp(-precisionReversalBraking*precision*headFollow*dt)));}
+                }
+                drop.velocity = Vector3.ClampMagnitude(drop.velocity + acceleration * dt, held ? 12f * Mathf.Lerp(1f, Mathf.Max(1f, fastFollowBoost), headFollow)*Mathf.Lerp(1,precisionSpeedMultiplier,precision*headFollow) : 22f);
                 if (!held) drop.velocity *= Mathf.Exp(-0.15f * dt);
                 drop.incomingAge+=dt;if(drop.incomingAge>.08f)drop.incomingVelocity=Vector3.zero;
                 MoveWithCollision(ref drop, dt, held);
@@ -883,6 +941,17 @@ namespace Aquarius.Prototype
             // trajectory while moving, without changing stationary gathering or spring forces.
             catchUp *= Mathf.Lerp(1,Mathf.Clamp(closeRangeTailMultiplier,.05f,1),
                 close*Mathf.InverseLerp(.15f,.6f,headSpeed));
+            if(deliberateSculpting){
+                if(!guideInputReady){lastRequestedTarget=target;guideInputReady=true;}
+                var request=(target-lastRequestedTarget)/Mathf.Max(.0001f,dt);lastRequestedTarget=target;
+                var away=target-guide[0];bool rapidReturn=swipe>.35f&&request.magnitude>rapidReturnSpeed&&away.sqrMagnitude>.25f&&Vector3.Dot(request.normalized,away.normalized)<-.4f;
+                bool extending=request.magnitude>=minimumExtensionSpeed&&!rapidReturn;
+                if(extending)extensionCredit=extensionGrace;else extensionCredit=Mathf.Max(0,extensionCredit-dt);
+                if(rapidReturn)extensionCredit=0;
+                MaintainingExtension=extending||extensionCredit>0||progressiveFreezeActionActive;
+                recollectWeight=Mathf.MoveTowards(recollectWeight,MaintainingExtension?0:1,dt*10);
+                catchUp=progressiveFreezeActionActive?0:Mathf.Lerp(headSpeed*activeTailTravelFraction,recollectionSpeed,recollectWeight);
+            }else{MaintainingExtension=false;recollectWeight=0;}
             float excess = Mathf.Max(Mathf.Max(0, guideLength - maximum),
                 Mathf.Min(catchUp * dt, Mathf.Max(0, guideLength - restingLength)));
             AtLengthLimit = guideLength > maximum;

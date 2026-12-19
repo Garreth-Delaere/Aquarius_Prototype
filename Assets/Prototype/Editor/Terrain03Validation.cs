@@ -59,10 +59,16 @@ namespace Aquarius.Prototype.Editor
    var w=s.bending.water;var ray=new Ray(s.bending.view.transform.position,point-s.bending.view.transform.position);Check(source.TryPick(ray,s.bending.reach,out float pick),"source within unchanged gathering reach: "+source.name);Check(!Physics.RaycastAll(ray,Mathf.Max(0,pick-.05f),~0,QueryTriggerInteraction.Ignore).Any(h=>h.collider.GetComponentInParent<FirstPersonMotor>()==null),"unobstructed collection ray: "+source.name);Check(source.TryBeginDraw(w,point),"real source draw: "+source.name);
    for(int i=0;i<180;i++){w.SetTarget(s.bending.view.transform.position+s.player.transform.forward*2,0,2);w.SimulateStep(Dt);}Check(w.SelectedCount==160,"one standard160-unit body, no reserve spending");
   }
-  static void FreezeAndWalk(CavernRescueOnboarding s,Vector3 end,string name)
+  static void FreezeAndWalk(CavernRescueOnboarding s,Vector3 end,string name,float clearanceArc=0,float tailLead=1.1f,float tailLift=.1f)
   {
-   var w=s.bending.water;var start=s.player.transform.position;var dir=Vector3.ProjectOnPlane(end-start,Vector3.up).normalized;var tail=start+dir*1.1f+Vector3.up*.1f;var head=end-dir*.7f+Vector3.up*.15f;File.AppendAllText(Output+"/routes.txt",name+" span="+Vector3.Distance(tail,head)+" start="+start+" target="+end+"\n");Check(Vector3.Distance(tail,head)<=w.maximumStreamLength+.05f,"approved14m shape length respected: "+name);
-   typeof(CoreRefocus01Validation).GetMethod("ArrangeExisting",BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,new object[]{w,tail,head});s.bending.ProcessPrimaryClick();for(int i=0;i<300&&w.IsHeld;i++)s.bending.ProcessGameplayInput(true,false,false,Vector2.zero,0,Dt,s.bending.CompleteFreezeActive);Physics.SyncTransforms();Check(w.FrozenCount>0&&!w.IsHeld,"progressive freezing makes a real traversal structure: "+name);
+   var w=s.bending.water;var start=s.player.transform.position;
+   File.AppendAllText(Output+"/routes.txt",name+" initial support="+s.player.HasWalkableGround+" normal="+s.player.LastGroundNormal+"; test tailLead="+tailLead+" lift="+tailLift+" arc="+clearanceArc+"\n");
+   var dir=Vector3.ProjectOnPlane(end-start,Vector3.up).normalized;var tail=start+dir*tailLead+Vector3.up*tailLift;var head=end-dir*.7f+Vector3.up*.15f;File.AppendAllText(Output+"/routes.txt",name+" span="+Vector3.Distance(tail,head)+" start="+start+" target="+end+"\n");Check(Vector3.Distance(tail,head)<=w.maximumStreamLength+.05f,"approved14m shape length respected: "+name);
+   typeof(CoreRefocus01Validation).GetMethod("ArrangeExisting",BindingFlags.NonPublic|BindingFlags.Static).Invoke(null,new object[]{w,tail,head});
+   // Terrain03B: the previous straight buttress fixture ran inside a 60-degree
+   // rock face and passed by wall re-jumping. Keep the route, but sculpt above it.
+   if(clearanceArc>0)Terrain03BValidation.LiftArrangedCurve(w,tail,head,clearanceArc);
+   s.bending.ProcessPrimaryClick();for(int i=0;i<300&&w.IsHeld;i++)s.bending.ProcessGameplayInput(true,false,false,Vector2.zero,0,Dt,s.bending.CompleteFreezeActive);Physics.SyncTransforms();Check(w.FrozenCount>0&&!w.IsHeld,"progressive freezing makes a real traversal structure: "+name);
    bool a=Walk(s,head,500,true),b=Walk(s,end,400,true);File.AppendAllText(Output+"/routes.txt",name+" start="+start+" endGoal="+end+" head="+head+" actual="+s.player.transform.position+" waypoints="+a+","+b+"\n");Check(b&&s.player.transform.position.y>end.y-.5f,"native movement reaches intended landing: "+name);
   }
   static void Gully()
@@ -80,9 +86,9 @@ namespace Aquarius.Prototype.Editor
    FreezeAndWalk(s,Terrain02.Top(29,46)+Vector3.up*.03f,"attached buttress shoulder ascent");
    var pool=GameObject.Find("Buttress rain catchment").GetComponent<WaterSource>();var reserve=s.bending.portableWater;s.bending.view.transform.rotation=Quaternion.LookRotation(Vector3.up+s.player.transform.forward*.2f);s.ProcessInteractionInput(false);reserve.ProcessStorageInput(false,false,Dt);
    for(int i=0;i<180;i++){reserve.ProcessStorageInput(true,false,Dt);s.bending.water.SimulateStep(Dt);}File.AppendAllText(Output+"/routes.txt","gourd selected="+s.bending.water.SelectedCount+" stored="+reserve.StoredQuantity+" available="+reserve.Available+" await="+reserve.AwaitingAcquisitionInputRelease+" status="+reserve.Status+"\n");Check(s.bending.water.SelectedCount==160&&reserve.StoredQuantity==0,"portable reserve supplies a second construction without a shelf-side source");
-   FreezeAndWalk(s,pool.transform.position+Vector3.up*.03f,"shared buttress catchment ascent");
+   FreezeAndWalk(s,pool.transform.position+Vector3.up*.03f,"shared buttress catchment ascent",.9f);
    Check(Walk(s,pool.transform.position+new Vector3(0,.03f,1.8f),400),"step clear of arrival ice to collect exposed basin water");s.bending.view.transform.LookAt(pool.transform.position+Vector3.forward*.8f);Gather(s,pool,pool.transform.position+Vector3.forward*.8f);Check(Walk(s,Terrain02.Top(36,58)+Vector3.up*.03f,500,true,true),"held upper water can reach natural northern rim");
-   FreezeAndWalk(s,Terrain02.Top(42,66)+Vector3.up*.03f,"descending shortcut to upper basin");
+   FreezeAndWalk(s,Terrain02.Top(42,66)+Vector3.up*.03f,"descending shortcut to upper basin",.9f,.25f,-.15f);
   }
   static void WaterAndLandmarks()
   {

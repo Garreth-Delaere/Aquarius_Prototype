@@ -8,6 +8,8 @@ namespace Aquarius.Prototype
         public Renderer celestialSky;
         public Renderer[] crystals, enemyBodies;
         public Light[] waterLights;
+        public Light[] trailLights;
+        [Range(0,8)] public float trailLightIntensity=3;
         [Range(0,3)] public float waterLightIntensity=.9f;
         [Tooltip("Zero keeps the original Combat02 body materials and lighting response unchanged.")]
         [Range(0,1)] public float bodyEmission=0;
@@ -35,6 +37,7 @@ namespace Aquarius.Prototype
             if(sky!=null)sky.SetFloat("_Visibility",Night);
             if(crystal!=null){crystal.SetColor("_BaseColor",Color.Lerp(dormantCrystal,glowingCrystal,Night));crystal.SetColor("_EmissionColor",glowingCrystal*Night*1.1f);}
             if(waterLights!=null)foreach(var l in waterLights)if(l!=null){l.enabled=Night>.01f;l.intensity=waterLightIntensity*Night;}
+            if(trailLights!=null)foreach(var l in trailLights)if(l!=null){l.enabled=Night>.01f;l.intensity=trailLightIntensity*Night;}
             if(environmentFillLights!=null)foreach(var l in environmentFillLights)if(l!=null){l.enabled=Night>.01f;l.intensity=environmentFillIntensity*Night;}
             foreach(var pair in bodyColors)pair.Key.SetColor("_EmissionColor",pair.Value+bodyFillTint*bodyEmission*Night);
         }

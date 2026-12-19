@@ -5,7 +5,7 @@ namespace Aquarius.Prototype
     [DefaultExecutionOrder(350)]
     public sealed class WaterbendingEducation : MonoBehaviour
     {
-        public enum Lesson { Draw, Sculpt, Distance, Freeze, StandOnIce, Melt, Reclaim, TemporaryIce, FreePractice }
+        public enum Lesson { Draw, Sculpt, Distance, Freeze, StandOnIce, Melt, Reclaim, TemporaryIce, FreePractice, MomentumPractice }
         public CavernRescueOnboarding story;
         public FirstPersonMotor player;
         public StreamManipulator bending;
@@ -26,6 +26,11 @@ namespace Aquarius.Prototype
         public bool showHints=true;
         [Range(3,10)]public float prominentInstructionDuration=7;
         [Range(24,44)]public int prominentKeySize=30;
+        [Header("Safe momentum practice — observation, never a hit quota")]
+        public WaterResponsiveProp[] practiceProps;
+        [Min(2)] public float momentumPracticeDuration=7;
+        public bool MomentumIntroduced {get;private set;}
+        float momentumAge;
         public Lesson CurrentLesson {get;private set;}
         public bool Acquired {get;private set;}
         public bool Sculpted {get;private set;}
@@ -62,11 +67,11 @@ namespace Aquarius.Prototype
             if(!initialized)return;
             resetVersion=player.ResetVersion;acquisitionStart=bending.AcquisitionCount;freezeStart=bending.FreezeCount;meltStart=bending.MeltCount;
             reclaimStart=bending.water.ReclaimedAcquisitionCount;recoveredStart=bending.water.ManualMeltRecoveredTotal;
-            Acquired=Sculpted=DistanceAdjusted=Constructed=Supported=ManuallyMelted=Reclaimed=TemporaryIceIntroduced=Completed=false;
+            Acquired=Sculpted=DistanceAdjusted=Constructed=Supported=ManuallyMelted=Reclaimed=TemporaryIceIntroduced=Completed=MomentumIntroduced=false;momentumAge=0;
             heldTime=supportTime=lessonAge=temporaryAge=0;ExtendedDistance=RetractedDistance=0;hadHeld=hasWaterOrigin=meaningfulSculpt=false;CurrentLesson=Lesson.Draw;CurrentHint=null;lastFeedback=null;feedbackAge=0;
             if(companion!=null)companion.ClearFocus();
         }
-        public void CompleteForTutorialSkip(){Initialize();ResetLessons();Acquired=Sculpted=DistanceAdjusted=Constructed=Supported=ManuallyMelted=Reclaimed=TemporaryIceIntroduced=Completed=true;CurrentLesson=Lesson.FreePractice;CurrentHint=null;}
+        public void CompleteForTutorialSkip(){Initialize();ResetLessons();Acquired=Sculpted=DistanceAdjusted=Constructed=Supported=ManuallyMelted=Reclaimed=TemporaryIceIntroduced=Completed=MomentumIntroduced=true;CurrentLesson=Lesson.FreePractice;CurrentHint=null;}
         public void Evaluate(float dt)
         {
             if(!Initialize()||dt<=0)return;
@@ -83,7 +88,7 @@ namespace Aquarius.Prototype
                 {
                     if(!hasWaterOrigin){firstWater=center;firstPlayer=player.transform.position;firstLook=bending.view.transform.rotation;hasWaterOrigin=true;}
                     heldTime+=dt;
-                    bool intentional=Vector3.Distance(firstPlayer,player.transform.position)>=bodyTravelRequired||Quaternion.Angle(firstLook,bending.view.transform.rotation)>=lookChangeRequired;
+                    bool intentional=Vector3.Distance(firstPlayer,player.transform.position)>=bodyTravelRequired||Quaternion.Angle(firstLook,bending.view.transform.rotation)>=lookChangeRequired||(story.look.CameraLocked&&bending.PointerGestureStrength>.01f);
                     // Remember an early swipe even if the player settles back before the experience window ends.
                     meaningfulSculpt|=intentional&&Vector3.Distance(firstWater,center)>=waterTravelRequired;
                     Sculpted|=heldTime>=manipulationExperienceTime&&meaningfulSculpt;
@@ -97,6 +102,10 @@ namespace Aquarius.Prototype
                 DistanceAdjusted|=range<.02f||(ExtendedDistance>=needed&&RetractedDistance>=needed);
                 Reclaimed|=water.ReclaimedAcquisitionCount>reclaimStart;
             }
+            if(Acquired&&Sculpted&&!MomentumIntroduced){
+                momentumAge+=dt;bool observed=false;if(practiceProps!=null)foreach(var prop in practiceProps)if(prop!=null&&prop.ImpactCount>0){observed=true;break;}
+                MomentumIntroduced=(observed&&momentumAge>=3)||momentumAge>=momentumPracticeDuration;
+            }
             hadHeld=held;
             if(bending.FreezeCount>freezeStart)
                 foreach(var ice in water.FrozenStructures)if(ice!=null&&ice.IsSolid&&ice.Owner==water){Constructed=true;break;}
@@ -106,7 +115,7 @@ namespace Aquarius.Prototype
             ManuallyMelted|=firstMelt;
             if(firstMelt){temporaryAge=0;TemporaryIceIntroduced=true;story.ShowCompanionRemark("The ice will also melt slowly over time.",temporaryExplanationTime);}
 
-            Lesson next=firstMelt?Lesson.TemporaryIce:!Acquired?Lesson.Draw:!Sculpted?Lesson.Sculpt:!DistanceAdjusted?Lesson.Distance:!Constructed?Lesson.Freeze:!Supported?Lesson.StandOnIce:!ManuallyMelted?Lesson.Melt:Lesson.TemporaryIce;
+            Lesson next=firstMelt?Lesson.TemporaryIce:!Acquired?Lesson.Draw:!Sculpted?Lesson.Sculpt:!MomentumIntroduced?Lesson.MomentumPractice:!DistanceAdjusted?Lesson.Distance:!Constructed?Lesson.Freeze:!Supported?Lesson.StandOnIce:!ManuallyMelted?Lesson.Melt:Lesson.TemporaryIce;
             if(next==Lesson.TemporaryIce)
             {
                 TemporaryIceIntroduced=true;temporaryAge+=dt;
@@ -127,6 +136,7 @@ namespace Aquarius.Prototype
             {
                 case Lesson.Draw:return bending.water.BudgetFull&&!bending.water.IsHeld?"Water limit reached. Aim at ice and click LMB.":"Hold RMB over water to draw and guide it.";
                 case Lesson.Sculpt:return bending.water.IsHeld?"Guide water with your mouse and movement.":"Hold RMB over water.";
+                case Lesson.MomentumPractice:return "Sweep water into the loose objects. Faster gestures hit harder.";
                 case Lesson.Distance:return "Scroll to extend your water, then bring it closer.";
                 case Lesson.Freeze:return "You can freeze it with LMB.";
                 case Lesson.StandOnIce:return null;

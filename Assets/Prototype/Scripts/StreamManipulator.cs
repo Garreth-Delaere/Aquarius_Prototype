@@ -33,9 +33,50 @@ namespace Aquarius.Prototype
         [Min(0.25f)] public float minimumManipulationDistance = 1f;
         [Min(0.25f)] public float maximumManipulationDistance = 10f;
         public float CurrentHoldDistance => holdDistance;
-        public Vector3 CenteredManipulationTarget => view.transform.position + view.transform.forward * holdDistance;
-        public Vector3 ManipulationTarget => CenteredManipulationTarget + (useHeldWaterOffset ?
-            view.transform.right * safeHeldOffset.x + view.transform.up * safeHeldOffset.y : Vector3.zero);
+        [Header("Camera-relative bending area — one guide in both focus states")]
+        [Range(.3f,.95f)] public float manipulationAreaFraction=.8f;
+        [Range(.2f,2)] public float gestureResponsiveness=1;
+        [Range(1,2)] public float precisionFastGestureGain=1.45f;
+        [Range(.05f,.5f)] public float precisionSoftEdge=.2f;
+        [Min(18)] public float precisionGestureRiseSpeed=36;
+        [HideInInspector] public float horizontalGuideLead=180,verticalGuideLead=80; // Retired angular experiment.
+        FirstPersonLook look;FirstPersonHeadBob focusCamera;WaterDropletRenderer waterDisplay;
+        Vector2 focusPoint;bool focusPointReady;
+        public Vector2 FocusPoint=>focusPoint;
+        public Vector3 GuideDirection=>view.transform.forward;
+        bool FocusActive{get{if(look==null)look=GetComponent<FirstPersonLook>();return look!=null&&look.CameraLocked;}}
+        public Vector2 ManipulationHalfArea {
+            get{if(focusCamera==null)focusCamera=GetComponent<FirstPersonHeadBob>();if(waterDisplay==null)waterDisplay=water.GetComponent<WaterDropletRenderer>();
+                float fov=focusCamera!=null&&focusCamera.NormalFov>0?focusCamera.NormalFov:view.fieldOfView;
+                float height=holdDistance*Mathf.Tan(fov*Mathf.Deg2Rad*.5f);
+                float reserve=waterDisplay!=null?waterDisplay.LeadingVisualRadius:.2f;
+                return new Vector2(Mathf.Max(.08f,height*view.aspect-reserve-.06f),Mathf.Max(.08f,height-reserve-.06f))*manipulationAreaFraction;
+            }
+        }
+        // Each outward step slows continuously near the edge; reverse input is immediately effective.
+        static float SoftStep(float position,float delta,float limit,float edgeFraction){
+            position=Mathf.Clamp(position,-limit,limit);float edge=Mathf.Max(.001f,limit*edgeFraction);
+            // Direct motion across the centre; ease only through the outer edge zone.
+            if(delta>=0){float travel=Mathf.Min(delta,Mathf.Max(0,limit-edge-position));position+=travel;delta-=travel;return limit-(limit-position)*Mathf.Exp(-delta/edge);}
+            else {float travel=Mathf.Min(-delta,Mathf.Max(0,position+limit-edge));position-=travel;delta+=travel;return -limit+(position+limit)*Mathf.Exp(delta/edge);}
+        }
+        void UpdateGestureGuide(Vector2 raw,float dt){
+            if(look==null)look=GetComponent<FirstPersonLook>();
+            if(look==null||!look.enableBendingFocus){focusPointReady=false;focusPoint=Vector2.zero;return;}
+            if(FocusActive){
+                // Enter at the existing ordinary guide; switching Ctrl never recentres the water.
+                if(!focusPointReady){focusPoint=useHeldWaterOffset?safeHeldOffset:Vector2.zero;focusPointReady=true;}
+                var delta=look.PointerDegrees(raw)*(Mathf.Deg2Rad*holdDistance*gestureResponsiveness*Mathf.Lerp(1,precisionFastGestureGain,Mathf.SmoothStep(0,1,swipe)));var area=ManipulationHalfArea;
+                focusPoint=new Vector2(SoftStep(focusPoint.x,delta.x,area.x,precisionSoftEdge),SoftStep(focusPoint.y,delta.y,area.y,precisionSoftEdge));
+            }else if(focusPointReady){
+                // Return only the residual precision offset, using the existing neutral-position blend.
+                var neutral=useHeldWaterOffset?safeHeldOffset:Vector2.zero;
+                focusPoint=Vector2.Lerp(focusPoint,neutral,1-Mathf.Exp(-heldOffsetBlendSpeed*Mathf.Max(0,dt)));
+                if((focusPoint-neutral).sqrMagnitude<.000004f)focusPointReady=false;
+            }
+        }
+        public Vector3 CenteredManipulationTarget=>view.transform.position+view.transform.forward*holdDistance;
+        public Vector3 ManipulationTarget=>CenteredManipulationTarget+(focusPointReady?view.transform.right*focusPoint.x+view.transform.up*focusPoint.y:useHeldWaterOffset?view.transform.right*safeHeldOffset.x+view.transform.up*safeHeldOffset.y:Vector3.zero);
         [Header("World-space neutral water position")]
         public bool useHeldWaterOffset = false;
         public float heldWaterHorizontalOffset = .9f;
@@ -59,6 +100,7 @@ namespace Aquarius.Prototype
         public int ScrollCount { get; private set; }
         public int FreezeCount { get; private set; }
         public int MeltCount { get; private set; }
+        public float PointerGestureStrength=>swipe; // Shared processed pointer input, independent of camera lock.
         float holdDistance, swipe;
         bool wasCaptured;
         string hint = "Aim at a water source or fallen water";
@@ -165,11 +207,11 @@ namespace Aquarius.Prototype
             portableWater?.SynchronizeReset();
             bool portableEnabled=portableWater!=null&&portableWater.Available;
             bool guideHeld=bendHeld||(portableEnabled&&(portableDrawHeld||(portableRefillHeld&&water.IsHeld)));
-            bool heldAtStart = water.IsHeld;
+            bool heldAtStart = water.IsHeld;if(!heldAtStart){focusPointReady=false;focusPoint=Vector2.zero;}
             Ray ray = new Ray(view.transform.position, view.transform.forward);
             FrozenWaterStructure aimedIce = FindIce(ray);
             UpdateIceHighlight(aimedIce); AimedWater = false;
-            if (!guideHeld) { water.Release(); ResetHeldWaterOffset(); }
+            if (!guideHeld) { focusPointReady=false;focusPoint=Vector2.zero;water.Release(); ResetHeldWaterOffset(); }
             if (freezePressed)
             {
                 if (legacyUtilities&&water.IsHeld) { if (water.FreezeHeld()) FreezeCount++; }
@@ -209,12 +251,14 @@ namespace Aquarius.Prototype
             if (water.IsHeld)
             {
                 float speed = pointerDelta.magnitude / Mathf.Max(dt, 0.001f);
-                swipe = Mathf.Lerp(swipe, Mathf.Clamp01(speed / fastSwipePixelsPerSecond), 1f - Mathf.Exp(-18f * dt));
+                swipe = Mathf.Lerp(swipe, Mathf.Clamp01(speed / fastSwipePixelsPerSecond), 1f - Mathf.Exp(-(FocusActive?precisionGestureRiseSpeed:18f) * dt));
                 // Input System 1.20 defaults to normalized wheel steps. Honour legacy Windows settings too.
                 if (InputSystem.settings.scrollDeltaBehavior == InputSettings.ScrollDeltaBehavior.KeepPlatformSpecificInputRange &&
                     (Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.WindowsPlayer)) wheel /= 120f;
                 ApplyScrollDepth(wheel);
-                UpdateHeldWaterOffset(dt);
+                if(!FocusActive)UpdateHeldWaterOffset(dt);
+                if(heldAtStart)UpdateGestureGuide(pointerDelta,dt);
+                water.SetPrecisionControl(FocusActive);
                 water.SetTarget(ManipulationTarget, swipe,holdDistance);
                 hint = "You can freeze it with LMB. Aim at ice + LMB to melt.";
                 // F has priority above; acquisition and shooting never consume the same press.
@@ -242,7 +286,7 @@ namespace Aquarius.Prototype
         public void ResetHeldWaterOffset() { blendedHeldOffset = safeHeldOffset = Vector2.zero; }
         public void UpdateHeldWaterOffset(float dt)
         {
-            if (!useHeldWaterOffset || water == null || view == null) { ResetHeldWaterOffset(); return; }
+            if (FocusActive || !useHeldWaterOffset || water == null || view == null) { ResetHeldWaterOffset(); return; }
             float downAngle = -Mathf.Asin(Mathf.Clamp(view.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
             float weight = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(offsetDownFadeStart,
                 Mathf.Max(offsetDownFadeStart + .1f, offsetDownFadeEnd), downAngle));

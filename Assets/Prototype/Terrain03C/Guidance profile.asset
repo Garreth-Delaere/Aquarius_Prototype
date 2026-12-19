@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cce264b46794adb43981fc42440f16d2, type: 3}
+  m_Name: Guidance profile
+  m_EditorClassIdentifier: Assembly-CSharp-Editor::Aquarius.Prototype.Editor.Terrain03CGuidanceProfile
+  trailWidth: 2.3
+  surfaceLift: 0.04
+  sampleSpacing: 0.65
+  maximumPaintSlope: 49
+  sections:
+  - name: Landing lake eastern bank
+    points:
+    - {x: 14, y: -8}
+    - {x: 14, y: 0}
+    - {x: 14, y: 9}
+    - {x: 12, y: 18}
+    - {x: 15, y: 23}
+    highestSurface: 0
+  - name: Middle lake bank and stone gate
+    points:
+    - {x: 15, y: 23}
+    - {x: 18, y: 30}
+    - {x: 18, y: 35.4}
+    - {x: 20, y: 41}
+    - {x: 22.1, y: 46.6}
+    highestSurface: 0
+  - name: Falls gathering clearing to dry gully
+    points:
+    - {x: 22.1, y: 46.6}
+    - {x: 18, y: 50}
+    - {x: 8, y: 50}
+    - {x: -1, y: 53}
+    - {x: -6, y: 54}
+    highestSurface: 0
+  - name: Gully landing to upper lake west bank
+    points:
+    - {x: -6, y: 67}
+    - {x: 1, y: 69}
+    - {x: 1, y: 77}
+    - {x: -3, y: 84}
+    - {x: -3.5, y: 93.5}
+    - {x: -3.5, y: 96.5}
+    - {x: -1, y: 99}
+    - {x: 2, y: 99}
+    - {x: 4, y: 97.5}
+    - {x: 8, y: 97.5}
+    highestSurface: 0
+  - name: Upper lake northern passage
+    points:
+    - {x: 8, y: 97.5}
+    - {x: 14, y: 97}
+    - {x: 18, y: 97}
+    highestSurface: 0
+  - name: Final spring terrace
+    points:
+    - {x: 37, y: 115}
+    - {x: 40, y: 116}
+    - {x: 42, y: 116}
+    highestSurface: 1
+  seed: 230314
+  maximumPlantClusters: 180
+  tuftsPerCluster: 3
+  clearTrailHalfWidth: 1.65
+  nightLightIntensity: 3
+  lightRange: 7.5
+  lightAnchors:
+  - {x: 16.8, y: 8}
+  - {x: 16, y: 34}
+  - {x: 15, y: 49}
+  - {x: -8, y: 53}
+  - {x: -1.6, y: 69}
+  - {x: -3, y: 87}
+  - {x: 12, y: 97}
+  - {x: 41, y: 116}
+  encounterAnchors:
+  - {x: 16, y: 12}
+  - {x: 18, y: 34}
+  - {x: 17, y: 47}
+  - {x: -7, y: 68}
+  - {x: 4, y: 86}
+  - {x: 17, y: 94}

@@ -6,13 +6,17 @@ namespace Aquarius.Prototype
     public sealed class WitheredEncounter : MonoBehaviour
     {
         public SpiritFountainChapter fountain;
+        public WitheredJourney journey;
         public void CompleteAtFountain(){FountainReached=true;Running=false;Stage=EncounterStage.Complete;}
         public CavernRescueOnboarding story;
         public CombatSurvival survival;
         public FireGhoul[] population;
         [Tooltip("Retain the small variant in the pool for experimentation; exclude it from encounters when disabled.")]
         public bool allowSmallWithered = false;
+        public bool allowLargeWithered = false;
         public Transform[] entryStarts,entryCrests,entryLandings;
+        [Tooltip("Prefer authored cliff entrances ahead towards the fountain, independent of camera facing.")]
+        public bool preferForwardArrivals;
         [Range(1,24)] public int maximumActive=12;
         [Range(.2f,1)] public float offscreenSpeedMultiplier=.6f;
         [Min(.1f)] public float pursuitSpeedResponsiveness=3;
@@ -31,7 +35,7 @@ namespace Aquarius.Prototype
         [Min(.1f)] public float warningPreviewBeforeEmergence=.35f;
         public const string FirstWarning="Oh no... I was afraid this was going to happen...";
         public const string DarknessWarning="It's getting dark. The Withers will come out again.";
-        public const string WaterAdvice="Push them back with water. They're very weak against freezing.";
+        public const string WaterAdvice="Strike with moving water. Faster sweeps hit harder; reverse for another strike.\nFreeze them in place when you need breathing room!";
         public bool DarknessWarningIssued {get;private set;}
         public float NightProgress {get;private set;}
         public float ProgressionPressure {get;private set;}
@@ -50,7 +54,7 @@ namespace Aquarius.Prototype
         [Min(3)] public float minimumPlayerDistance=10;
         [Tooltip("Zero preserves legacy unbounded arrivals. Expanded terrain uses nearby authored entrances only.")]
         [Min(0)] public float maximumArrivalDistance=0;
-        [Min(5)] public float stuckRetirementTime=18;
+        [HideInInspector] public float stuckRetirementTime=18; // Legacy serialization; no longer silently retires live actors.
         public Bounds playableArea=new Bounds(new Vector3(0,32,0),new Vector3(136,80,136));
         public Bounds lakeArrivalArea=new Bounds(new Vector3(0,2,-30),new Vector3(75,12,35));
         public bool Running {get;private set;}
@@ -61,7 +65,7 @@ namespace Aquarius.Prototype
         float clock;int nextEntry,nextEnemy,reset;bool initialized;
         void Awake(){Initialize();}
         public void Initialize(){if(initialized)return;reset=story.player.ResetVersion;initialized=true;ResetEncounter();}
-        public void ResetEncounter(bool retryAttempt=false){NightWarningIssued=DarknessWarningIssued=CombatAdviceIssued=false;NightProgress=ProgressionPressure=outsideLakeClock=remarkClock=secondWarningAge=0;retry=retryAttempt;SeenIntroduction=retryAttempt&&SeenIntroduction;Stage=EncounterStage.AwaitingLake;phaseClock=0;if(!retryAttempt)remains?.Clear();soundscape?.ResetSounds();atmosphere?.Apply(0);GetComponent<WaterGameFeel>()?.ResetFeedback();if(population!=null)foreach(var g in population)if(g!=null)g.gameObject.SetActive(false);Running=HasBegun=FountainReached=false;clock=initialDelay;nextEntry=nextEnemy=ArrivalCount=0;}
+        public void ResetEncounter(bool retryAttempt=false){journey?.ResetJourney();NightWarningIssued=DarknessWarningIssued=CombatAdviceIssued=false;NightProgress=ProgressionPressure=outsideLakeClock=remarkClock=secondWarningAge=0;retry=retryAttempt;SeenIntroduction=retryAttempt&&SeenIntroduction;Stage=EncounterStage.AwaitingLake;phaseClock=0;if(!retryAttempt)remains?.Clear();soundscape?.ResetSounds();atmosphere?.Apply(0);GetComponent<WaterGameFeel>()?.ResetFeedback();if(population!=null)foreach(var g in population)if(g!=null)g.gameObject.SetActive(false);Running=HasBegun=FountainReached=false;clock=initialDelay;nextEntry=nextEnemy=ArrivalCount=0;}
         public void SuspendForFainting(){Running=false;}
         void Update(){Simulate(Time.deltaTime);}
         public void Simulate(float dt)
@@ -97,6 +101,7 @@ namespace Aquarius.Prototype
             if(Stage==EncounterStage.Emergence){phaseClock+=dt;if(phaseClock>=emergenceDuration+(retry?.5f:emergenceGrace)){Stage=EncounterStage.Pursuit;Running=true;clock=initialDelay;}return;}
             if(!Running)return;
             if(fountain==null&&story.fountainGoal!=null&&Vector3.Distance(story.player.transform.position,story.fountainGoal.position)<3){CompleteAtFountain();return;}
+            if(journey!=null&&journey.isActiveAndEnabled){journey.Simulate(dt);return;}
             clock-=dt;if(clock>0||ActiveCount>=maximumActive)return;
             int spawned=0;for(int i=0;i<arrivalsPerBatch&&ActiveCount<maximumActive;i++)if(TryArrival())spawned++;
             clock=spawned>0?Random.Range(minimumInterval,Mathf.Max(minimumInterval,maximumInterval)):1;
@@ -117,6 +122,7 @@ namespace Aquarius.Prototype
         }
         void StartEmergence()
         {
+            if(journey!=null&&journey.isActiveAndEnabled){journey.BeginJourney();return;}
             if(emergencePoints==null)return;int n=0;
             // Prefer authored points ahead of the player along the fountain route, never beside them.
             foreach(var point in emergencePoints){float d=Vector3.Distance(story.player.transform.position,point.position);if(d<5||d>38)continue;var to=Vector3.ProjectOnPlane(point.position-story.player.transform.position,Vector3.up);if(Vector3.Dot(to.normalized,Vector3.ProjectOnPlane(story.bending.view.transform.forward,Vector3.up).normalized)<-.35f)continue;
@@ -131,8 +137,9 @@ namespace Aquarius.Prototype
             {
                 int index=(nextEnemy+i)%population.Length;
                 var g=population[index];
-                if(g==null)continue;
+                if(g==null||journey!=null&&journey.IsReservedActor(g))continue;
                 if(!allowSmallWithered&&g.meleeVariant==FireGhoul.MeleeVariant.Small)continue;
+                if(!allowLargeWithered&&g.meleeVariant==FireGhoul.MeleeVariant.Large)continue;
                 if(!g.gameObject.activeSelf||(g.Defeated&&g.DefeatAge>=Mathf.Max(.9f,remains!=null?remains.collapseDuration:g.ashLifetime)))
                 {nextEnemy=(index+1)%population.Length;return g;}
             }
@@ -146,11 +153,42 @@ namespace Aquarius.Prototype
             return Physics.CheckCapsule(centre-Vector3.up*half+Vector3.up*.08f,
                 centre+Vector3.up*half+Vector3.up*.08f,capsule.radius,~0,QueryTriggerInteraction.Ignore);
         }
+        public FireGhoul SpawnJourney(Transform post,int preferredVariant,bool standing,int cliffEntry=-1,FireGhoul reservedActor=null){
+            if(post==null||ActiveCount>=maximumActive||population==null)return null;
+            if(preferredVariant==(int)FireGhoul.MeleeVariant.Large&&!allowLargeWithered||preferredVariant==(int)FireGhoul.MeleeVariant.Small&&!allowSmallWithered)preferredVariant=(int)FireGhoul.MeleeVariant.Standard;
+            FireGhoul free=reservedActor;
+            if(free!=null&&(free.gameObject.activeSelf||free.meleeVariant!=FireGhoul.MeleeVariant.Standard))return null;
+            if(free==null&&preferredVariant>=0)foreach(var g in population)if(g!=null&&(journey==null||!journey.IsReservedActor(g))&&(int)g.meleeVariant==preferredVariant&&(!g.gameObject.activeSelf||(g.Defeated&&g.DefeatAge>=Mathf.Max(.9f,remains!=null?remains.collapseDuration:g.ashLifetime)))){free=g;break;}
+            if(free==null)free=NextAvailableEnemy();if(free==null)return null;
+            Vector3 end=post.position;
+            if(Vector3.Distance(story.player.transform.position,end)<minimumPlayerDistance||atmosphere!=null&&atmosphere.Contains(end)||fountain!=null&&fountain.Contains(end))return null;
+            if(!Physics.Raycast(end+Vector3.up*2,Vector3.down,out var h,4,~0,QueryTriggerInteraction.Ignore)||h.normal.y<.6f||Mathf.Abs(h.point.y-end.y)>1||h.collider.GetComponentInParent<FireGhoul>()!=null)return null;
+            end=h.point+Vector3.up*.03f;if(LandingOccupied(free,end))return null;
+            free.gameObject.SetActive(true);
+            if(standing)free.PlaceWaiting(end,post.rotation);
+            else if(cliffEntry>=0&&entryStarts!=null&&cliffEntry<entryStarts.Length&&cliffEntry<entryCrests.Length)free.BeginArrival(entryStarts[cliffEntry].position,entryCrests[cliffEntry].position,end,entryDuration);
+            else free.BeginEmergence(end,emergenceDuration);
+            ArrivalCount++;return free;
+        }
         public bool TryArrival()
         {
             if(ActiveCount>=maximumActive||population==null||entryLandings==null||entryLandings.Length==0)return false;
             var free=NextAvailableEnemy();
             if(free==null)return false;
+            if(preferForwardArrivals&&story.fountainGoal!=null)
+            {
+                var forward=Vector3.ProjectOnPlane(story.fountainGoal.position-story.player.transform.position,Vector3.up).normalized;
+                int preferred=nextEntry%entryLandings.Length;float best=float.MaxValue;
+                for(int i=0;i<entryLandings.Length;i++)
+                {
+                    int k=(nextEntry+i)%entryLandings.Length;var delta=entryLandings[k].position-story.player.transform.position;float distance=delta.magnitude;
+                    if(distance<minimumPlayerDistance||(maximumArrivalDistance>0&&distance>maximumArrivalDistance))continue;
+                    float alignment=Vector3.Dot(Vector3.ProjectOnPlane(delta,Vector3.up).normalized,forward);
+                    float score=distance+(alignment<-.15f?32:0)-alignment*10;
+                    if(score<best){best=score;preferred=k;}
+                }
+                nextEntry=preferred;
+            }
             for(int i=0;i<entryLandings.Length;i++){
                 int k=nextEntry++%entryLandings.Length;var authored=entryLandings[k].position;
                 // A few bounded alternatives prevent a stationary enemy from monopolising an entrance.

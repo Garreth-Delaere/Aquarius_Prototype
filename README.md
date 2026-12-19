@@ -1,8 +1,10 @@
 # Aquarius Prototype
 
-Current iteration: [Terrain 03 — Traversal challenges and water distribution](Assets/Prototype/TERRAIN_03.md), implemented and awaiting human approval. Added a dry-gully crossing, attached buttress escape route and relocated upper catchment while preserving the approved landscape/water network. Actual Withered capacity rises from8 eligible actors to16. At the fountain, one E starts the spirit's independent entry and existing chapter conclusion; cavern carrying remains unchanged.
+Current iteration: [Core Mechanics08B — environmental destruction and Ctrl response](Assets/Prototype/CORE_MECHANICS_08B.md), implemented and awaiting human playtest approval. Core08A is human-approved. Fast Ctrl-locked gestures use independently tunable guide/head response and immediate inward reversals; ordinary bending and slow construction remain. No damage boost or water-rendering change.
 
-Next step: human playtesting before Terrain 04. No new abilities, ranged enemies, wildlife or detailed encounter redesign implemented.
+Valley01 has18 responsive outdoor props and5 reusable brittle dead trees, using existing accumulated impacts, wood fragments and placeholder sounds. Trees break into5 bounded visual sections; the environmental pool allows8 sets/2 flying, with18-second expiry. Supported distant outdoor props can sleep without additional ground polling. The6 approved cave props and existing terrain/sources remain.
+
+45 focused native checks and28 actual Play Mode checks pass, including original controls, water accounting, combat/freezing, real ice bridges, tutorial skip, fountain completion and restart. Matched fast target traces show about39% less Ctrl tracking error; ordinary traces match the prior baseline. These are arranged-input checks, not human freehand or gameplay FPS. Water Research01 is banked; Combat07 has not begun. No commit/push.
 
 Latest local playtest: stronger floating-ice bobbing and stationary floor/wall-connected ice. The gradient attempt was reverted after visible rendering artifacts; the original water renderer is restored. See `Assets/Prototype/READABILITY_AND_CONNECTED_ICE.md`.
 Latest local playtest: gentle ice bobbing, a smaller spherical resting cloud, and closer fast-gesture head tracking. See `Assets/Prototype/WATER_FEEL_POLISH.md` for tuning and three separate checks.
@@ -46,3 +48,6 @@ See `Assets/Prototype/FOLLOWING_STREAM_TAIL.md` for the focused playtest and `As
 Commit `Assets` (including `.meta` files), `Packages`, and `ProjectSettings`. Unity regenerates `Library`, `Temp`, and other ignored folders on each computer. Keep assets and their `.meta` files together when moving or renaming them.
 
 Local checkpoint archives and personal editor settings are excluded. After each small, tested change, save a commit with a short description so earlier iterations remain easy to recover.
+
+
+Earlier combat foundation: [Combat05A — liquid-first combat](Assets/Prototype/COMBAT_05A.md); subsequent approved tuning is documented in Terrain04C.

@@ -36,6 +36,10 @@ namespace Aquarius.Prototype
         [Min(0)] public float landingFovPriorityDuration=.16f;
         public float NormalFov { get; private set; }
         public float FovOffset { get; private set; }
+        [Header("Ctrl precision FOV — shares this camera writer")]
+        [Range(0,15)] public float bendingFovIncrease=10;
+        [Min(.1f)] public float bendingFovBlendSpeed=8;
+        FirstPersonLook focusLook;
         WaterGameFeel waterImpact;PlayerDefence defence;
         Camera viewCamera;PlayerFallDamage landing;int lastLanding;float landingPriority;
         [Header("Crouch eye height (independent of impact)")]
@@ -61,7 +65,7 @@ namespace Aquarius.Prototype
         public void Initialize()
         {
             if (initialized) return;
-            defence=GetComponent<PlayerDefence>();motor = GetComponent<FirstPersonMotor>(); capsule = GetComponent<CharacterController>();
+            focusLook=GetComponent<FirstPersonLook>();defence=GetComponent<PlayerDefence>();motor = GetComponent<FirstPersonMotor>(); capsule = GetComponent<CharacterController>();
             climb = GetComponent<PlayerLedgeClimb>(); bending = GetComponent<StreamManipulator>();
             fallPresentation = GetComponent<PlayerFallPresentation>();
             if (cameraTransform == null && bending != null && bending.view != null) cameraTransform = bending.view.transform;
@@ -128,8 +132,9 @@ namespace Aquarius.Prototype
             bool fallAllowed=fallPresentation==null||!fallPresentation.keepOrdinaryJumpsCalm||fallPresentation.ShakeStrength>.001f;
             float falling=captured&&enableFallingFov&&!grounded&&!motor.IsClimbing&&fallAllowed?
                 fallingFovIncrease*Mathf.InverseLerp(fallingFovStartSpeed,Mathf.Max(fallingFovStartSpeed+.1f,fallingFovFullSpeed),motor.DownwardSpeed):0;
-            float target=landingPriority>0?0:Mathf.Clamp(Mathf.Max(sprint,falling),0,maximumFovIncrease);
-            FovOffset=Mathf.Lerp(FovOffset,target,1-Mathf.Exp(-dt*Mathf.Max(.1f,landingPriority>0?landingFovReturnSpeed:fovBlendSpeed)));
+            float focus=captured&&focusLook!=null&&focusLook.CameraLocked?bendingFovIncrease:0;
+            float target=Mathf.Clamp(Mathf.Max(focus,landingPriority>0?0:Mathf.Max(sprint,falling)),0,maximumFovIncrease);
+            FovOffset=Mathf.Lerp(FovOffset,target,1-Mathf.Exp(-dt*Mathf.Max(.1f,focus>0?bendingFovBlendSpeed:landingPriority>0?landingFovReturnSpeed:fovBlendSpeed)));
             viewCamera.fieldOfView=Mathf.Clamp(NormalFov+FovOffset,30,110);
         }
         void Restore()

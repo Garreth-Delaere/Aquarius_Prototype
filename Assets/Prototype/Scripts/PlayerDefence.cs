@@ -67,7 +67,7 @@ namespace Aquarius.Prototype
         {if(!Available||!shift||input.y>.1f||input.sqrMagnitude<.1f)return false;TryDodge(input);return true;}
         public bool TryDodge(Vector2 input)
         {
-            if(input.y>.1f||!Available||dodgeClock>0||IsDodging||player.IsClimbing||(!player.HasGroundProbe&&!player.GetComponent<CharacterController>().isGrounded))return false;
+            if(input.y>.1f||!Available||dodgeClock>0||IsDodging||player.IsClimbing||!player.IsGroundedForPresentation)return false;
             input.y=Mathf.Min(0,input.y);if(input.sqrMagnitude<.1f)return false;
             dodgeDirection=transform.TransformDirection(new Vector3(input.normalized.x,0,input.normalized.y));dodgeAge=0;dodgeClock=dodgeCooldown;DodgeCount++;
             GetComponent<WaterGameFeel>()?.Emit(WaterGameFeel.Impact.Dodge,transform.position,.3f);return true;

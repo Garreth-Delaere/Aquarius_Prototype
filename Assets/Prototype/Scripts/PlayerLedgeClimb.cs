@@ -36,6 +36,7 @@ namespace Aquarius.Prototype
         public int ClimbCount { get; private set; }
         public Vector3 LandingPosition { get; private set; }
         CharacterController capsule;
+        FirstPersonMotor motor;int caughtJump=-1;
         Vector3 raisedPosition;
         Collider support;
         FrozenWaterStructure supportIce;
@@ -47,6 +48,7 @@ namespace Aquarius.Prototype
         public void Cancel()
         {
             End(EndReason.Cancelled); retryTime = elapsed = stalledTime = 0; hasCandidate = false;
+            caughtJump=-1;
         }
         public void TickCooldown(float dt) { retryTime = Mathf.Max(0, retryTime - Mathf.Max(0, dt)); }
         void End(EndReason reason) { IsClimbing = false; support = null; supportIce=null; LastEndReason = reason; }
@@ -60,6 +62,8 @@ namespace Aquarius.Prototype
             if (!assistanceEnabled || IsClimbing || retryTime > 0 || movement.y < 0.1f || verticalSpeed > maximumUpwardCatchSpeed ||
                 timeSinceJump > jumpCatchWindow) return false;
             if (capsule == null) capsule = GetComponent<CharacterController>();
+            if (motor == null) motor = GetComponent<FirstPersonMotor>();
+            if (motor != null && caughtJump == motor.JumpCount) return false;
             if (capsule.isGrounded) return false;
             Vector3 feet = transform.position;
             Vector3 forward = transform.forward;
@@ -74,6 +78,7 @@ namespace Aquarius.Prototype
             // Rounded feet need extra vertical clearance on an incline, even when its top is walkable.
             float slopeClearance = capsule.radius * (1f / Mathf.Max(.2f, top.normal.y) - 1f);
             LandingPosition = new Vector3(inside.x, top.point.y + surfaceClearance + slopeClearance, inside.z);
+            if (motor != null && !motor.HasLandingSupport(LandingPosition,out _)) return false;
             raisedPosition = new Vector3(feet.x, LandingPosition.y, feet.z);
             attemptStart = feet; hasCandidate = true;
             // Verify destination, headroom, and both legs of the L-shaped route with the full capsule.
@@ -82,6 +87,7 @@ namespace Aquarius.Prototype
             { LastEndReason = EndReason.CandidateObstructed; return false; }
             support = top.collider;supportIce=support.GetComponentInParent<FrozenWaterStructure>();
             supportGeometryVersion=supportIce!=null?supportIce.GeometryVersion:0;
+            caughtJump=motor!=null?motor.JumpCount:-1;
             rising = true; IsClimbing = true;
             elapsed = stalledTime = 0; LastEndReason = EndReason.None;
             allowedTime = (Vector3.Distance(feet, raisedPosition) + Vector3.Distance(raisedPosition, LandingPosition)) /

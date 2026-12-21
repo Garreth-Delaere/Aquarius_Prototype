@@ -15,7 +15,7 @@ namespace Aquarius.Prototype {
  public int BreakCount {get;private set;}
  public float LastMomentum {get;private set;}
  WaterImpactAccumulator incoming;WaterContactCapsule[] shapes;Quaternion rest;Vector3 deflection;float clock,soundClock;int reset;bool initialized;
- public bool Initialize(){if(initialized)return true;if(water==null||fragments==null||crown==null||pieces==null||pieces.Length!=5||contacts==null||contacts.Length!=5)return false;incoming=new WaterImpactAccumulator(water.dropletBudget);shapes=new WaterContactCapsule[contacts.Length];rest=crown.localRotation;reset=story!=null?story.player.ResetVersion:0;clock=Mathf.Abs(transform.position.x*.17f+transform.position.z*.23f)%sampleInterval;initialized=true;return true;}
+ public bool Initialize(){if(initialized&&incoming!=null&&shapes!=null)return true;if(water==null||fragments==null||crown==null||pieces==null||pieces.Length!=5||contacts==null||contacts.Length!=5)return false;incoming=new WaterImpactAccumulator(water.dropletBudget);shapes=new WaterContactCapsule[contacts.Length];if(!initialized)rest=crown.localRotation;reset=story!=null?story.player.ResetVersion:0;clock=Mathf.Abs(transform.position.x*.17f+transform.position.z*.23f)%sampleInterval;initialized=true;return true;}
  void Awake(){Initialize();}
  void FixedUpdate(){Simulate(Time.fixedDeltaTime);}
  public void ResetTree(){if(!Initialize())return;Broken=false;BreakCount=0;LastMomentum=0;clock=soundClock=0;deflection=Vector3.zero;incoming.Reset();crown.localRotation=rest;foreach(var p in pieces)p.gameObject.SetActive(true);foreach(var c in contacts)c.enabled=true;fragments.Clear();}

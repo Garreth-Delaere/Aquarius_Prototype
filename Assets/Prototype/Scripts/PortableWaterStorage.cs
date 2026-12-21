@@ -22,6 +22,8 @@ namespace Aquarius.Prototype
         public Key refillKey=Key.E;
         public bool gateWithTutorial=true;
         [Header("Valley physical pickup; sandbox leaves this disabled")]
+        [Tooltip("Temporarily bank the gourd: no pickup, storage inputs or HUD. Stored water is preserved.")]
+        public bool bankedForNow;
         public bool requireGourdPickup;
         public bool GourdAcquired { get; private set; }
         public bool AwaitingAcquisitionInputRelease { get; private set; }
@@ -30,7 +32,7 @@ namespace Aquarius.Prototype
         public bool TryAcquireGourd()
         {
             Initialize();
-            if(!initialized||!requireGourdPickup||GourdAcquired)return false;
+            if(bankedForNow||!initialized||!requireGourdPickup||GourdAcquired)return false;
             GourdAcquired=true;AwaitingAcquisitionInputRelease=true;pickupHintRemaining=pickupInstructionDuration;
             CancelInput();IdleStatus();return true; // Existing reserve only: never top it up on pickup.
         }
@@ -39,12 +41,12 @@ namespace Aquarius.Prototype
         [Range(14,28)] public int indicatorFontSize=18;
         public int StoredQuantity { get; private set; }
         public string Status { get; private set; }="Ready";
-        public bool Available { get { Initialize();return initialized&&isActiveAndEnabled&&GateOpen(); } }
+        public bool Available { get { Initialize();return !bankedForNow&&initialized&&isActiveAndEnabled&&GateOpen(); } }
         public bool IndicatorVisible=>showIndicator&&Available;
         bool PickupInstructionsVisible=>pickupHintRemaining>0&&Available&&!DialogueBlocksStorage&&
             (narrative==null||narrative.tutorial==null||narrative.tutorial.traversal==null||string.IsNullOrEmpty(narrative.tutorial.traversal.CurrentHint));
-        public bool DrawKeyHeld=>isActiveAndEnabled&&Keyboard.current!=null&&drawKey!=Key.None&&Keyboard.current[drawKey].isPressed;
-        public bool RefillKeyHeld=>isActiveAndEnabled&&Keyboard.current!=null&&refillKey!=Key.None&&
+        public bool DrawKeyHeld=>!bankedForNow&&isActiveAndEnabled&&Keyboard.current!=null&&drawKey!=Key.None&&Keyboard.current[drawKey].isPressed;
+        public bool RefillKeyHeld=>!bankedForNow&&isActiveAndEnabled&&Keyboard.current!=null&&refillKey!=Key.None&&
             Keyboard.current[refillKey].isPressed&&!RefillBlockedByInteraction;
         CavernRescueOnboarding narrative;
         bool DialogueBlocksStorage=>narrative!=null&&narrative.isActiveAndEnabled&&narrative.ControlsLocked;
@@ -84,7 +86,9 @@ namespace Aquarius.Prototype
             resetVersion=player.ResetVersion;initialized=true;
         }
         void Awake(){Initialize();}
-        void Update(){SynchronizeReset();if(Application.isFocused&&PickupInstructionsVisible)pickupHintRemaining=Mathf.Max(0,pickupHintRemaining-Time.unscaledDeltaTime);}
+        bool bankPresentationReady,lastBanked;
+        void RefreshBankedPresentation(){if(bankPresentationReady&&lastBanked==bankedForNow)return;bankPresentationReady=true;lastBanked=bankedForNow;CancelInput();if(narrative!=null&&narrative.gourdPickup!=null)narrative.gourdPickup.gameObject.SetActive(!bankedForNow&&!GourdAcquired);}
+        void Update(){SynchronizeReset();RefreshBankedPresentation();if(Application.isFocused&&PickupInstructionsVisible)pickupHintRemaining=Mathf.Max(0,pickupHintRemaining-Time.unscaledDeltaTime);}
         bool GateOpen()
         {
             if(requireGourdPickup)return GourdAcquired;

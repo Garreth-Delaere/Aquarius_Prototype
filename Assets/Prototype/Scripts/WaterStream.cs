@@ -29,6 +29,7 @@ namespace Aquarius.Prototype
         [Range(1,3)] public float precisionHeadAcceleration=1.6f;
         [Range(1,2)] public float precisionSpeedMultiplier=1.5f;
         [Min(0)] public float precisionReversalBraking=16;
+        WaterAppearanceProfile research;
         bool precisionControl;
         public bool PrecisionControlActive=>precisionControl&&IsHeld;
         public void SetPrecisionControl(bool active){precisionControl=active&&IsHeld;}
@@ -251,6 +252,7 @@ namespace Aquarius.Prototype
             Projectiles = GetComponent<WaterProjectileSystem>();
             if (Projectiles == null) Projectiles = gameObject.AddComponent<WaterProjectileSystem>();
             Projectiles.Bind(this);
+            research = GetComponent<WaterAppearanceProfile>();if(research==null)research=gameObject.AddComponent<WaterAppearanceProfile>();
             display = GetComponent<WaterDropletRenderer>();
             display.Initialize(dropletBudget);
             ice = GetComponent<WaterIceSurface>();
@@ -693,6 +695,7 @@ namespace Aquarius.Prototype
         void SimulateFluidStep(float dt)
         {
             elapsed += dt;
+            bool experiment=research!=null;
             float precision=PrecisionControlActive?Mathf.SmoothStep(0,1,swipe):0;
             if(droplets.Count>0&&separationBits.Count>0)
                 for(int i=0;i<separationColliders.Length;i++)if(separationColliders[i]!=null)separationBounds[i]=SeparationBounds(separationColliders[i]);
@@ -743,6 +746,7 @@ namespace Aquarius.Prototype
                     // Distributed moving lanes retain a readable stream while particles flow within it.
                     int count = Mathf.Max(1, selected.Count);
                     float phase = count == 1 ? 1f : 1f - slot / (float)(count - 1);
+                    if(experiment)phase=1-Mathf.Pow(1-phase,research.leadingConcentration);
                     float headWeight = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.65f, 1f, phase));
                     headFollow = headWeight * swipe;
                     float ripple = Mathf.Sin(elapsed * (3f + swipe * 4f) - phase * 15f) * 0.025f;
@@ -751,6 +755,7 @@ namespace Aquarius.Prototype
                     Vector3 side = Vector3.Cross(Vector3.up, along).normalized;
                     if (side.sqrMagnitude < 0.01f) side = Vector3.right;
                     float lane = (slot % 5 - 2) * dropletRadius * 1.1f;
+                    if(experiment)lane*=Mathf.Lerp(.6f,1.2f,phase);
                     desired += side * lane + Vector3.up * (Mathf.Sin(slot * 2.4f + elapsed * 4f) * dropletRadius * 0.55f);
                     float roundness = restingRadius <= 0 ? 0 : 1f - Mathf.SmoothStep(0, 1,
                         Mathf.InverseLerp(compactTrailLength, Mathf.Max(compactTrailLength + 0.01f, restingRadius * 4f), guideLength));
@@ -800,6 +805,11 @@ namespace Aquarius.Prototype
                         acceleration = Vector3.Lerp(acceleration, headAcceleration, headWeight);
                     }
                     if(deliberateSculpting&&recollectWeight>0){float factor=Mathf.Lerp(1,recollectionResponse,recollectWeight);acceleration=(desired-drop.position)*Mathf.Lerp(gentleResponse,fastResponse,swipe)*factor-(drop.velocity-leadingVelocity)*heldDrag*Mathf.Sqrt(factor);}
+                    if(experiment){
+                        acceleration*=Mathf.Lerp(1,research.fastHeadResponse,headWeight*swipe);
+                        var heading=desired-drop.position;
+                        if(heading.sqrMagnitude>.000001f){heading.Normalize();float opposing=Vector3.Dot(drop.velocity,heading);if(opposing<0)drop.velocity-=heading*opposing*(1-Mathf.Exp(-research.reversalBraking*headWeight*swipe*dt));}
+                    }
                     slot++;
                 }
                 if(held&&precision>0&&headFollow>0){
@@ -946,11 +956,14 @@ namespace Aquarius.Prototype
                 var request=(target-lastRequestedTarget)/Mathf.Max(.0001f,dt);lastRequestedTarget=target;
                 var away=target-guide[0];bool rapidReturn=swipe>.35f&&request.magnitude>rapidReturnSpeed&&away.sqrMagnitude>.25f&&Vector3.Dot(request.normalized,away.normalized)<-.4f;
                 bool extending=request.magnitude>=minimumExtensionSpeed&&!rapidReturn;
-                if(extending)extensionCredit=extensionGrace;else extensionCredit=Mathf.Max(0,extensionCredit-dt);
+                bool experiment=research!=null;
+                if(extending)extensionCredit=experiment?research.stopGrace:extensionGrace;else extensionCredit=Mathf.Max(0,extensionCredit-dt);
                 if(rapidReturn)extensionCredit=0;
                 MaintainingExtension=extending||extensionCredit>0||progressiveFreezeActionActive;
                 recollectWeight=Mathf.MoveTowards(recollectWeight,MaintainingExtension?0:1,dt*10);
-                catchUp=progressiveFreezeActionActive?0:Mathf.Lerp(headSpeed*activeTailTravelFraction,recollectionSpeed,recollectWeight);
+                float activeCatchUp=headSpeed*activeTailTravelFraction;
+                if(experiment&&swipe>.35f)activeCatchUp=Mathf.Max(activeCatchUp,research.movingTailFollow*swipe);
+                catchUp=progressiveFreezeActionActive?0:Mathf.Lerp(activeCatchUp,recollectionSpeed*(experiment?research.recollectionMultiplier:1),recollectWeight);
             }else{MaintainingExtension=false;recollectWeight=0;}
             float excess = Mathf.Max(Mathf.Max(0, guideLength - maximum),
                 Mathf.Min(catchUp * dt, Mathf.Max(0, guideLength - restingLength)));

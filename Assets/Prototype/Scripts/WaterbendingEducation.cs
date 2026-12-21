@@ -134,13 +134,13 @@ namespace Aquarius.Prototype
         {
             switch(CurrentLesson)
             {
-                case Lesson.Draw:return bending.water.BudgetFull&&!bending.water.IsHeld?"Water limit reached. Aim at ice and click LMB.":"Hold RMB over water to draw and guide it.";
-                case Lesson.Sculpt:return bending.water.IsHeld?"Guide water with your mouse and movement.":"Hold RMB over water.";
+                case Lesson.Draw:return bending.water.BudgetFull&&!bending.water.IsHeld?("Water limit reached. Aim at ice and press "+bending.FreezeControl+"."):(bending.TargetControlActive?"Press RMB over water to acquire it; press again to release.":"Hold RMB over water to draw and guide it.");
+                case Lesson.Sculpt:return bending.water.IsHeld?"Guide water with your mouse and movement.":(bending.TargetControlActive?"Press RMB over water.":"Hold RMB over water.");
                 case Lesson.MomentumPractice:return "Sweep water into the loose objects. Faster gestures hit harder.";
                 case Lesson.Distance:return "Scroll to extend your water, then bring it closer.";
-                case Lesson.Freeze:return "You can freeze it with LMB.";
+                case Lesson.Freeze:return ("You can freeze it with "+bending.FreezeControl+".");
                 case Lesson.StandOnIce:return null;
-                case Lesson.Melt:return bending.water.FrozenCount==0?"Draw and freeze a small shape.":"Aim at ice and click LMB to melt it.";
+                case Lesson.Melt:return bending.water.FrozenCount==0?"Draw and freeze a small shape.":("Aim at ice and press "+bending.FreezeControl+" to melt it.");
                 case Lesson.TemporaryIce:return "The ice will also melt slowly over time.";
                 default:return null;
             }
@@ -154,7 +154,7 @@ namespace Aquarius.Prototype
             // simulation feedback and the temporary-ice narrative separate from learned controls.
             if(player.GetComponent<MechanicCues>()!=null&&shown==CurrentHint&&CurrentLesson!=Lesson.TemporaryIce&&!shown.Contains("limit"))return;
             if(lessonAge<prominentInstructionDuration&&CurrentLesson!=Lesson.TemporaryIce&&CurrentLesson!=Lesson.FreePractice&&shown==CurrentHint){
-                string key=CurrentLesson==Lesson.Draw?"HOLD RMB":CurrentLesson==Lesson.Distance?"SCROLL":CurrentLesson==Lesson.Freeze||CurrentLesson==Lesson.Melt?"LMB":CurrentLesson==Lesson.StandOnIce?"WASD / SPACE":"MOUSE";
+                string key=CurrentLesson==Lesson.Draw?bending.DrawControl:CurrentLesson==Lesson.Distance?"SCROLL":CurrentLesson==Lesson.Freeze||CurrentLesson==Lesson.Melt?bending.FreezeControl:CurrentLesson==Lesson.StandOnIce?"WASD / SPACE":"MOUSE";
                 string action=CurrentLesson==Lesson.Draw?"Draw and guide water.":CurrentLesson==Lesson.Sculpt?"Move to stretch and curve your water.":CurrentLesson==Lesson.Distance?"Push water farther away, then bring it closer.":CurrentLesson==Lesson.Freeze?"Freeze your water.":CurrentLesson==Lesson.Melt?"Aim at ice to melt it.":"Walk or jump onto your ice.";
                 MechanicCard.Draw(key,action,lessonAge,prominentKeySize);return;
             }

@@ -12,11 +12,12 @@ namespace Aquarius.Prototype
         [Tooltip("Enables Ctrl precision control. Ordinary bending always retains original camera behaviour.")]
         public bool enableBendingFocus=true;
         public bool allowBendingCameraLock=true;
+        public float Pitch=>pitch;
         bool ctrlRequested;
         public bool BendingActive=>controlledWater!=null&&controlledWater.IsHeld&&!ExternalInputBlocked&&!ExternalCursorReleased;
         public bool BendingFocusActive=>enableBendingFocus&&BendingActive;
         public bool CameraLocked=>ConsumesCrouch(ctrlRequested);
-        public bool ConsumesCrouch(bool ctrl)=>ctrl&&allowBendingCameraLock&&BendingFocusActive;
+        public bool ConsumesCrouch(bool ctrl)=>false; // Ctrl remains crouch; no camera-lock modifier.
         public void ClearFocusInput(){ctrlRequested=false;AppliedLookMultiplier=1;}
         [HideInInspector] public float bendingLookMultiplier=.6f; // Archived experiment; ordinary look is always unchanged.
         public float AppliedLookMultiplier {get;private set;}=1;
@@ -58,7 +59,7 @@ namespace Aquarius.Prototype
             // Pointer delta is already accumulated per frame; do not multiply by deltaTime.
             ApplyLookDelta(Mouse.current.delta.ReadValue(),Keyboard.current!=null&&(Keyboard.current.leftCtrlKey.isPressed||Keyboard.current.rightCtrlKey.isPressed));
         }
-        public void ApplyLookDelta(Vector2 raw,bool ctrlHeld=false){
+        public void ApplyLookDelta(Vector2 raw,bool ctrlHeld=false,float dt=-1){
             ctrlRequested=ctrlHeld;if(ExternalInputBlocked){ClearFocusInput();return;}
             AppliedLookMultiplier=CameraLocked?0:1;
             Vector2 delta=PointerDegrees(raw)*AppliedLookMultiplier;
@@ -70,12 +71,11 @@ namespace Aquarius.Prototype
         void OnGUI()
         {
             if(ExternalInputBlocked)return;
-            GUI.Label(new Rect(Screen.width / 2f - 4, Screen.height / 2f - 10, 20, 20), "+");
             if (!showControlsOverlay) return;
             if (controlsStyle == null) controlsStyle = new GUIStyle(GUI.skin.label)
             { wordWrap = true, normal = { textColor = Color.white } };
             controlsStyle.fontSize = controlsFontSize;
-            const string controls = "\u2022 WASD \u2014 move\n\u2022 Hold Left Shift \u2014 sprint\n\u2022 Ctrl \u2014 lock view while bending; crouch otherwise\n\u2022 Mouse \u2014 look\n\u2022 Space \u2014 jump\n\u2022 Hold RMB \u2014 draw / guide water\n\u2022 Scroll \u2014 push / pull water\n\u2022 Click LMB \u2014 freeze held water / melt aimed ice\n\u2022 F \u2014 shove\n\u2022 R \u2014 return to start\n\u2022 Esc \u2014 release cursor";
+            string controls="• WASD — move\n• Shift — sprint\n• Space — jump\n• RMB — acquire / release water\n• LMB — direct water to aimed surface\n• Mouse — guide water horizontally / vertically\n• Scroll — push / pull water\n• F — freeze / melt ice\n• E — interact / shove\n• R — return to start\n• Esc — release cursor";
             float width = Mathf.Min(460, Screen.width - 32);
             float height = controlsStyle.CalcHeight(new GUIContent(controls), width);
             GUI.Box(new Rect(8, 8, width + 16, height + 16), GUIContent.none);

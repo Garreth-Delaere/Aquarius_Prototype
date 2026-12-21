@@ -27,11 +27,17 @@ namespace Aquarius.Prototype
         readonly Collider[] hits=new Collider[64];
         readonly HashSet<FireGhoul> touched=new HashSet<FireGhoul>();
         readonly HashSet<ShoveableRock> touchedRocks=new HashSet<ShoveableRock>();
+        public Key ShoveKey=>GetComponent<StreamManipulator>()!=null&&GetComponent<StreamManipulator>().TargetControlActive?Key.E:Key.F;
         float shoveClock,dodgeClock,dodgeAge=100,swingAge=100;
         bool contactApplied=true;
         Vector3 dodgeDirection;int reset;
         void Awake(){if(player==null)player=GetComponent<FirstPersonMotor>();if(survival==null)survival=GetComponent<CombatSurvival>();reset=player.ResetVersion;}
-        void Update(){Simulate(Time.deltaTime);if(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&Keyboard.current!=null&&Keyboard.current.fKey.wasPressedThisFrame)TryShove();}
+        void Update(){Simulate(Time.deltaTime);if(Application.isFocused&&Cursor.lockState==CursorLockMode.Locked&&Keyboard.current!=null&&Keyboard.current[ShoveKey].wasPressedThisFrame)ProcessShovePress();}
+        // E belongs to an environmental action first. The same edge cannot also shove.
+        public bool ProcessShovePress(){
+            if(ShoveKey==Key.E&&survival!=null&&survival.story!=null){var story=survival.story;if(story.ProcessInteractionInput(true)||story.InteractionPressConsumed||story.HasInteractionTarget||story.ControlsLocked)return false;}
+            return TryShove();
+        }
         public void Simulate(float dt)
         {
             if(player==null)return;dt=Mathf.Max(0,dt);

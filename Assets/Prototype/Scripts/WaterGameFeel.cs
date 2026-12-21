@@ -9,7 +9,7 @@ namespace Aquarius.Prototype
         [Range(.03f,.06f)] public float hitstopDuration=.045f;
         [Min(0)] public float cameraImpulse=.055f;
         [Range(0,1)] public float impactVolume=.65f;
-        [Header("Hard liquid impacts — shared crowd limits")]
+        [Header("Hard liquid impacts â€” shared crowd limits")]
         [Range(.015f,.06f)] public float hardHitstopDuration=.028f;
         [Range(.05f,.3f)] public float hardFeedbackInterval=.1f;
         [Min(0)] public float hardCameraImpulse=.09f;
@@ -73,7 +73,7 @@ namespace Aquarius.Prototype
             if((kind==Impact.Melt||kind==Impact.Defeat||freeze)&&Application.isPlaying&&Time.timeScale>0&&(!freeze||hitstopCooldown<=0)&&(motor==null||motor.GetComponent<CombatSurvival>()==null||!motor.GetComponent<CombatSurvival>().IsDead))
             {if(stopRemaining<=0)previousScale=Time.timeScale;stopRemaining=Mathf.Clamp(hitstopDuration,.03f,.06f);Time.timeScale=0;HitstopCount++;if(freeze)hitstopCooldown=freezingFeedbackCooldown;}
         }
-        [Header("Scored water strike detail — shared existing 256-particle pool")]
+        [Header("Scored water strike detail â€” shared existing 256-particle pool")]
         [Range(.02f,.15f)] public float scoredSplashInterval=.05f;
         float scoredSplashClock;
         public int ScoredSplashCount {get;private set;}
@@ -100,6 +100,14 @@ namespace Aquarius.Prototype
                 stopRemaining=Mathf.Clamp(hardHitstopDuration,.015f,.06f);Time.timeScale=0;HitstopCount++;
             }
         }
+        float liquidMotionGate;
+        // Reuses a quiet existing water clip. No particles, shake, hitstop or gameplay events.
+        public void LiquidMotion(Vector3 point,float speed,int quantity,float intensity){
+            Initialize();if(Time.time<liquidMotionGate||quantity<=0)return;liquidMotionGate=Time.time+.4f;
+            sound.transform.position=point;float volume=.055f*impactVolume*Mathf.Clamp01(speed/12)*Mathf.Sqrt(Mathf.Clamp01(quantity/160f))*intensity;
+            sound.PlayOneShot(clips[(int)Impact.WaterPush],volume);
+            SoundPlayed?.Invoke(clips[(int)Impact.WaterPush],volume,sound.pitch);
+        }
         void LateUpdate(){Simulate(Time.unscaledDeltaTime);}
         public void Simulate(float dt)
         {
@@ -109,7 +117,7 @@ namespace Aquarius.Prototype
             impulseAge+=dt;CameraOffset=impulseAge<.35f?(hardDirectionalImpulse?hardDirection:Vector3.up)*(-Mathf.Cos(impulseAge*28)*Mathf.Exp(-impulseAge*14)*impulseStrength):Vector3.zero;
             for(int j=0;j<3;j++){rippleAge[j]+=dt;float t=rippleAge[j];if(fracture[j]){ripples[j].enabled=t<.22f;ripples[j].widthMultiplier=.06f*Mathf.Clamp01(1-t/.22f);continue;}ripples[j].enabled=t>=0&&t<1.6f;if(!ripples[j].enabled)continue;float radius=.35f+t*4;ripples[j].widthMultiplier=.08f*(1-t/1.6f);for(int i=0;i<48;i++){float a=i*Mathf.PI*2/48;ripples[j].SetPosition(i,rippleCentre[j]+new Vector3(Mathf.Cos(a),0,Mathf.Sin(a))*radius);}}
         }
-        public void ResetFeedback(){if(stopRemaining>0&&Time.timeScale==0)Time.timeScale=previousScale;scoredSplashClock=0;stopRemaining=freezeSoundCooldown=hitstopCooldown=hardFeedbackGate=hardSplashGate=0;hardDirectionalImpulse=false;CameraOffset=Vector3.zero;impulseAge=10;if(pool!=null)pool.Clear();if(shards!=null)shards.Clear();if(sound!=null)sound.Stop();if(ripples!=null)for(int i=0;i<3;i++){rippleAge[i]=10;ripples[i].enabled=false;}if(fall!=null)landingVersion=fall.LandingCount;}
+        public void ResetFeedback(){liquidMotionGate=0;if(stopRemaining>0&&Time.timeScale==0)Time.timeScale=previousScale;scoredSplashClock=0;stopRemaining=freezeSoundCooldown=hitstopCooldown=hardFeedbackGate=hardSplashGate=0;hardDirectionalImpulse=false;CameraOffset=Vector3.zero;impulseAge=10;if(pool!=null)pool.Clear();if(shards!=null)shards.Clear();if(sound!=null)sound.Stop();if(ripples!=null)for(int i=0;i<3;i++){rippleAge[i]=10;ripples[i].enabled=false;}if(fall!=null)landingVersion=fall.LandingCount;}
         void OnDisable(){ResetFeedback();}
         void OnDestroy(){ResetFeedback();if(clips!=null)foreach(var c in clips)Dispose(c);if(ownedMaterial!=null)Dispose(ownedMaterial);if(shardMaterial!=null)Dispose(shardMaterial);if(shardMesh!=null)Dispose(shardMesh);if(softTexture!=null)Dispose(softTexture);}
         static void Dispose(Object o){if(Application.isPlaying)Destroy(o);else DestroyImmediate(o);}

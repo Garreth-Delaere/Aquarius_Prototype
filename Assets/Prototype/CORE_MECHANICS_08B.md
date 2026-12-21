@@ -1,6 +1,6 @@
 # Core Mechanics 08B — environmental destruction and Ctrl response
 
-Implemented for human playtesting. Core08A is human-approved. Combat07 has not begun. No commit or push.
+Human-playtested. Water representation feedback continues in [Water Research01A](WATER_RESEARCH_01A.md); tree size/fragility feedback is banked for Core08C. Historical implementation report below. Combat07 has not begun. No commit or push.
 
 ## Playtest and tuning
 

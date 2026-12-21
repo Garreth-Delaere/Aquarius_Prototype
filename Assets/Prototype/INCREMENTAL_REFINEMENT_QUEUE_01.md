@@ -766,7 +766,7 @@ Existing six cave props share the calculation, with mass, resistance, lift and b
 Reported sharp water edges and discrepancies between the cosmetic liquid ribbon and frozen/physical geometry remain for a dedicated water research task. Renderer, material, geometry and water movement are unchanged in Core08A. Do not mix that research with impact tuning or begin it without authorization.
 
 
-### Core Mechanics08B — implemented; awaiting human playtest approval
+### Core Mechanics08B — human playtested; representation and tree feedback recorded
 
 Fast Ctrl-only gain, guide response, head acceleration/speed and opposing-velocity braking are independently configurable. Central guide input and inward reversal respond immediately, with finite edge easing. Slow shaping and ordinary input remain; damage/tuning and water rendering are unchanged.
 
@@ -777,3 +777,75 @@ Valley01 adds18 sparse responsive outdoor props and5 fragile dead trees. Trees r
 ### Water Research01 — banked; not implemented
 
 Consider lakes, rivers, waterfalls and manipulated water together: colour, transparency, surface appearance and motion currently differ. Retain rubber-like appearance, insufficient transparency, insufficient secondary particles, head-to-tail volume distribution, sharp geometry artifacts, liquid/ice silhouette mismatch and missing dynamic water-motion audio as research concerns. Do not mix rendering research into08B or begin it without authorization.
+
+
+### Water Research01A — human selected/approved Variant B; historical comparison below
+
+Editor-only live menu **Aquarius → Water Research01A** compares original droplets, current08B ribbon reference, A droplets, B rounded continuous and C hybrid. Saved mode remains current reference; no winner selected. Both references retain approved08B gameplay, with the original renderer/source and current project preserved in checkpoints. A/B/C share one physical profile and accurate resource units: leading concentration1.55, fast head response1.3, reversal braking8, stop grace0.16s, recollection multiplier1.2 (16.8m/s), moving fast-tail follow2.5m/s. Slow deliberate construction and14m maximum extension remain. B/C use fixed768-triangle rounded/tapered geometry, optional spatial smoothing and identical guide bounds. Existing64-particle spray and quiet gated water audio support comparison without new simulation.
+
+55 focused native checks,45 approved08B checks and32 actual Play Mode checks pass. All experiments retain slow8.40m walkable bridges, physical stationary recollection, internal motion, full water accounting and tree impacts. Live display changes preserve physical state. Warm rendering allocates zero managed bytes over200 calls; CPU-only measurements are not live FPS. Tutorial skip, Ctrl lock, fountain conclusion and scene restart pass. [Report, switching instructions, tuning, screenshots and limitations](WATER_RESEARCH_01A.md).
+
+Remaining: human fluidity/snappiness/readability/performance comparison; cosmetic liquid versus real ice silhouette differences, sharp ice edges and possible tight-bend surface folds. No ice rewrite, material/transparency production pass or preferred variant selection. Preserve checkpoints. Do not begin Water Research01B before human feedback. No commit/push.
+
+### Core Mechanics08C — banked environmental feedback; not implemented
+
+08B trees are too small and require overly powerful strikes. Enlarge and naturalize dead-tree anatomy, lower excessive break requirements, introduce living vegetation and recognizable willows near sources. Supplied WillowTree.fbx preserved under .checkpoints/WaterResearch01A/supplied/ and imported only in isolated validation: one mesh,4564 vertices,5240 triangles, UV0, two material slots. Leaf colour/opacity PNGs and trunk PSD require explicit material binding/export; see report/source manifest. No tree, terrain or destruction changes in WaterResearch01A.
+
+
+### Core Mechanics09A — implemented; awaiting human playtest approval
+
+Approved B active. Valley01 RMB toggle acquisition/release; LMB deliberate Withered selection/release; horizontal gestures create opposite-side curved physical guidance; F progressive freeze/melt; existing shove moved to V to resolve conflict. Ctrl camera lock inactive in the optional experiment, recoverable through the original paths/checkpoints. H/contextual cards and concise nonblocking spirit advice updated; combat instruction appears with active Withered. Ordinary movement, jumping, dodging,14m freeform construction, water depth, gourd and chapter progression remain.
+
+One new optional TargetDirectedBending component uses bounded sphere selection/visibility, capped smooth yaw/pitch, scalar displacement/velocity/direction recognition and one cubic guide from the real water position. No direct damage/launch or water spawning. Curved motion drives existing collision/accumulation. Combat guide3m, concentration1.7, moving tail4.5m/s, idle return18m/s; normal B settings return on disengagement. No automatic cycling, orbit, target hit guarantee or separate projectile. Terrain can intercept a sweep. Existing three/four-strike durability and damage-free tactical freezing retained.
+
+80 focused native checks,45 prior baseline checks and33 actual Play Mode checks pass. Both real approach directions, gentle versus powerful physical momentum/launch, one-strike safeguards, blocked misses, jitter/reversals at30/60/144Hz, camera bounds, death/range/freezing/release, jumping/dodging, long ice bridge walking, gourd quantity, tutorial skip, fountain and restart checked. Warm recognition/guidance allocated zero bytes across1000 calls, approximately0.002–0.004ms/call across runs excluding simulation/rendering; no gameplay-FPS claim. [Report, controls, tuning, screenshots and recovery](CORE_MECHANICS_09A.md).
+
+Human playtest still required for gesture satisfaction, camera comfort during launches, compact water weight, group awareness and live performance. Baselines preserved in .checkpoints/CoreMechanics09A/before.zip and approved-B-baseline.zip. No terrain, tree, water shader/material, enemy model or damage-tuning changes. No commit/push. Stop and await approval; do not begin subsequent roadmap tasks.
+
+
+### Core09A correction — activation repaired, E shove, gourd banked
+
+Saved scene lacked TargetDirectedBending; prior selector silently returned. Component restored with all4785 unrelated scene records preserved, including current water appearance. Selector now adds/enables/wires it, applies banked storage to the currently loaded scene, marks it dirty and confirms. E uses existing environmental interaction first; otherwise shove. Same press cannot interact and shove. HUD/controls updated. PortableWaterStorage Banked For Now enables temporary removal of pickup/Q/storage E/HUD/tutorial acquisition while preserving code and reserve. Refill binding must be revisited before a future gourd reintroduction.
+
+Renderer/tree cache recovery fixes match null-reference paths observed after script reload.17 focused checks,78 combat/control checks and34 Play Mode checks pass, including banked skip, contextual fountain E, completion and restart. [Report](CORE09A_ACTIVATION_FIX.md). Await human test; no subsequent implementation, commit or push.
+
+
+### Core Mechanics09B — horizontal manipulation/adaptive pitch; awaiting human approval
+
+One optional HorizontalWaterControl component: freeform mouse X retains original yaw plus lateral sweep; mouse Y drives a damped, bounded horizontal depth guide; scroll changes world Y. Guide height stays world-fixed between wheel inputs, with player-relative height bounds. Existing depth/close safety reused. Adaptive pitch follows stable guide intent within a screen comfort region, with hysteresis, smoothing,20°/s cap and60° automatic limit. Selected enemy tracking has exclusive camera priority. Forward input can boost existing curved sweeps; backward input recollects. No new projectile/damage system or modifier. F anchors the guide in world space while ordinary look resumes.
+
+43 focused checks,78 baseline/regression checks and39 native Play Mode checks pass: frame-rate comparisons, axes, reversals, real forward contact/launch without wheel, stable adaptive pitch, curved combat, ascending mouse/wheel construction and actual traversal, freeze/melt160-unit accounting, E/banked gourd, skip and chapter restart. Warm guide processing allocates zero bytes; no live-FPS claim. [Settings, controls, evidence, recovery and limitations](CORE_MECHANICS_09B.md).
+
+Human evaluation: fatigue, perceived power, camera comfort, vertical inspection/target selection while holding water, precise uphill construction and rapid height changes. These can expose limitations of guide-based bounded tracking; no hidden camera mode added. Full construction extension14m and current water appearance unchanged. Disable HorizontalWaterControl before a fresh Play session for09A comparison; full incoming checkpoint preserved. No subsequent implementation, commit or push.
+
+
+### Core Mechanics09B Revision — unified manipulation/depth response; awaiting human approval
+
+Human playtesting rejected horizontal mouse-plane manipulation and adaptive pitch. Those runtime/activation tools are archived. Ordinary camera pitch/yaw returns; target selection is camera assistance only. Removed recognition, cubic attacks, enemy destination correction and target-specific water physics. One persistent virtual mouse guide applies identically with or without a selected enemy; selection/release changes no water state. F freezes the anchored body progressively; RMB toggle, contextual E and banked storage remain.
+
+Depth scroll0.6→1m/step, same-direction rapid steps build to3× within0.18s; slow/fractional precision, reversal intention and existing limits remain. Fast wheel motion now drives the existing physical follower; no automatic attack or direct damage. Definitive Continuous B retains exact generator/settings and underlying droplets; references/A/C and obsolete comparison tools archived.
+
+42 focused and32 native Play Mode checks passed. Same settled sequence: previous4.84m/s versus revised17.68m/s leading-water peak. Manual mouse/wheel geometry7.51m span/1.91m vertical extent,160-unit freeze/melt; separate native motor bridge traversal, durability/tactical freezing, contextual E, trees, skip and chapter restart preserved. [Full report, settings, limitations and recovery](CORE_MECHANICS_09B_REVISION.md). Human camera comfort, fatigue, guide/camera divergence after unlock and freehand ramp precision remain to assess. Do not begin subsequent work before approval.
+
+
+### Core Mechanics10A — guidance alignment/projected aim sphere; awaiting human approval
+
+Feedback: offset mainly after camera unlock; use a small translucent3D sphere with slight visual lag. Human authorized trying gentle return when idle. Confirmed persistent virtual/camera divergence; add bounded quiet return only after lock release, paused by mouse/scroll/walking. Disable saved0.9m right/0.55m down neutral bias. No water teleport or camera snap.
+
+Replace static crosshair in Valley01 with surface-projected world sphere,45ms visual lag capped1.5°, shared current LMB candidate and orange validity; walls block both projection/selection. Marker-only translucent shaded overlay avoids centred water occluding the marker. No water material/rendering/physics changes.22 focused,42 controller and32 native chapter checks pass. [Report/settings/feedback](CORE_MECHANICS_10A.md).
+
+[Roadmap banked](EXPRESSIVE_WATER_COMBAT_ROADMAP.md):10B destination selection;10C momentum transfer; Water Research01B visual,01C auditory,01D impact feedback; Tutorial04A cracked gateway,04B momentum education; Combat07A regions,07B reactions,07C limb destruction,07D anatomical states,07E balance. Every task remains separate and requires preceding human approval. No subsequent implementation started; no commit/push.
+
+
+### Core Mechanics10A — minor revision; awaiting human approval
+
+Reticle/targeting approved. Separate pre-ability projection visibility from enemy-selection permission; preserve death/completion guards. Sphere added to earlier five playable/test scenes and independent camera fallback supports scenes without waterbending. Static crosshair removed. Valley01 resting offset restored to0.9m right/-0.55m down using existing blend/fade/clearance. Camera aiming ray and approved quiet post-lock alignment remain independent of resting position. No water physics/rendering, camera rotation or10B changes.
+
+21 focused,22 reticle/alignment,42 controller and32 native chapter checks pass. [Report/settings/recovery](CORE_MECHANICS_10A_MINOR.md). Human opening readability, resting transitions and freehand aiming remain to approve. Stop before10B.
+
+
+### Core Mechanics10B — directed water movement; awaiting human approval
+
+10A/minor approved. Replace persistent LMB camera lock with exact current-ray surface snapshot; preserve delayed sphere presentation. New GUID-preserving DirectedWaterMovement guides from actual leading-body position/velocity through the existing solver. No damage on selection, enemy-centre correction, target tracking, automatic camera movement, projectile or predefined arc. Actual collisions/accumulated contacts remain. Arrival/3s timeout leads to smoothed bottom-right recollection; RMB/F/repeated LMB interrupt as appropriate. Early sphere and ordinary camera/input/quantity systems preserved. Range20m, response8, guide convergence12m/s, arrival0.18m, return8; configurable.
+
+42 directed,28 non-lock preservation and32 native chapter checks pass: walls/floors/loose props/enemy points/tree selection, physical contact/interception, moving starts, free camera, return, interruptions/reset, construction/quantities and narrative. [Full report, limitations and tuning](CORE_MECHANICS_10B.md). Archived old lock source/assertions; unrelated water physics/rendering and terrain unchanged. Human precision, fluidity and return feel remain to approve. Do not start10C; no commit/push.

@@ -14,7 +14,7 @@ namespace Aquarius.Prototype
         {
             get
             {
-                if(!isActiveAndEnabled||storage==null||view==null||!storage.requireGourdPickup||storage.GourdAcquired)return false;
+                if(!isActiveAndEnabled||storage==null||storage.bankedForNow||view==null||!storage.requireGourdPickup||storage.GourdAcquired)return false;
                 storage.Initialize();if(storage.player==null)return false;
                 Vector3 delta=InteractionPoint-view.transform.position;float length=delta.magnitude;
                 if(length>pickupDistance||length<.001f||Vector3.Dot(view.transform.forward,delta/length)<.45f)return false;

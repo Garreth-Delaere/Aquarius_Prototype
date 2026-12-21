@@ -1,0 +1,1 @@
+Recoverable pre-10B camera-lock source and lock-specific validation. Outside Assets: not compiled/imported. Full exact baseline and dependent files: .checkpoints/CoreMechanics10B/before.zip. Current directed-water implementation: Assets/Prototype/CORE_MECHANICS_10B.md. Restore scoped files in an isolated project, not over unrelated later work.

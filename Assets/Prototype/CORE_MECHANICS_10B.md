@@ -1,5 +1,8 @@
 # Core Mechanics10B — directed water movement
 
+Human-approved controller baseline. [Core10C](CORE_MECHANICS_10C.md) now adds measured one-use momentum transfer without replacing these controls. Set WaterMomentum → Directed Power Scaling to0 for the10B mechanical comparison. The original implementation report follows.
+
+
 Implemented; awaiting human playtest approval.10A/minor approval retained.10C and all later tasks have not begun. No commit/push.
 
 ## Start and controls

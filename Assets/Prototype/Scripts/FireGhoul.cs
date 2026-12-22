@@ -245,7 +245,7 @@ namespace Aquarius.Prototype
                 if(freezeRemaining<=0||restraintIce==null||!restraintIce.IsSolid||!HasRestraintIce()||restraintIce.RecoverableWaterCount<=0)ClearRestraint(true);
                 else {damageClock=Mathf.Max(0,damageClock-dt);sampleClock-=dt;if(sampleClock<=0){SampleLiquid(Mathf.Max(dt,waterSampleInterval));sampleClock=waterSampleInterval;}return;}
             }
-            if(Arriving){var from=transform.position;AdvanceArrival(dt);if(encounter!=null&&encounter.fountain!=null)transform.position=from+encounter.fountain.ConstrainEnemyStep(from,transform.position-from,body.radius);return;}
+            if(Arriving){var from=transform.position;AdvanceArrival(dt);if(encounter!=null&&encounter.fountain!=null)transform.position=from+encounter.fountain.ConstrainEnemyStep(from,transform.position-from,body.radius);damageClock=Mathf.Max(0,damageClock-dt);sampleClock-=dt;if(sampleClock<=0){SampleLiquid(Mathf.Max(dt,waterSampleInterval));sampleClock=waterSampleInterval;}return;}
             damageClock=Mathf.Max(0,damageClock-dt);landingRecovery=Mathf.Max(0,landingRecovery-dt);
             AdvanceBalance(dt);
             if(encounter!=null){var camera=encounter.story.bending.view;var v=camera.WorldToViewportPoint(transform.position+Vector3.up);PursuitInView=v.z>0&&v.x>=0&&v.x<=1&&v.y>=0&&v.y<=1;bool close=Vector3.Distance(player.transform.position,transform.position)<=encounter.closeThreatDistance||attackClock>0;float multiplier=PursuitInView||close?1:encounter.offscreenSpeedMultiplier;PursuitSpeedMultiplier=Mathf.Lerp(PursuitSpeedMultiplier,multiplier,1-Mathf.Exp(-encounter.pursuitSpeedResponsiveness*dt));}
@@ -450,7 +450,7 @@ namespace Aquarius.Prototype
             if(hit.IncomingCount>0&&splashClock<=0&&!hit.FirstContact&&!strike){feedback?.Emit(WaterGameFeel.Impact.WaterPush,point,Mathf.Lerp(.12f,.65f,strength*hit.Response));splashClock=impactCooldown;}
         }
         void LaunchFromWater(Vector3 transfer,Vector3 motion){
-            IsWaterborne=true;WaterLaunchCount++;launchAge=0;
+            Arriving=emerging=false;body.enabled=true;IsWaterborne=true;WaterLaunchCount++;launchAge=0;
             launchDirection=Vector3.ProjectOnPlane(motion,Vector3.up).normalized;if(launchDirection.sqrMagnitude<.01f)launchDirection=transform.forward;
             velocity=new Vector3(transfer.x,Mathf.Clamp(Mathf.Max(transfer.y,launchLift*Mathf.Sqrt(Mathf.Clamp(knockbackMultiplier,.2f,2))),1,7),transfer.z);
             knockdownRemaining=0;knockdownProtection=0;desired=Vector3.zero;attackClock=attackExecutionRemaining=0;recovering=false;windup=0;ResetNavigation();
@@ -458,7 +458,7 @@ namespace Aquarius.Prototype
         public void PlaceWaiting(Vector3 feet,Quaternion facing){Initialize();ResetEnemy();body.enabled=false;transform.SetPositionAndRotation(feet,facing);body.enabled=true;Active=false;windup=anticipation;}
         void OnFreezingFront(IReadOnlyList<WaterStream.Droplet> section,Vector3? previous)
         {
-            if ((!enableFreezingDamage&&!enableTacticalFreezing) || !initialized || Defeated || !isActiveAndEnabled || Arriving) return;
+            if ((!enableFreezingDamage&&!enableTacticalFreezing) || !initialized || Defeated || !isActiveAndEnabled) return;
             if (lastFreezeAction == water.ProgressiveFreezeActionId) return;
             Capsule(out var bottom,out var top);
             float radius = body.radius+water.dropletRadius+freezeContactPadding;
@@ -514,7 +514,7 @@ namespace Aquarius.Prototype
         // A live creature descending must keep its health, water-strike history and encounter owner.
         public void BeginDescent(Vector3 from,Vector3 crest,Vector3 end,float duration){Initialize();StartFall(from,crest,end,duration);}
         void StartFall(Vector3 from,Vector3 crest,Vector3 end,float duration){
-            body.enabled=false;emerging=false;entryStart=from;entryCrest=crest;entryEnd=end;entryLength=Mathf.Max(.5f,duration);entryClock=0;Arriving=true;landingRecovery=0;transform.position=from;Active=true;
+            body.enabled=true;emerging=false;entryStart=from;entryCrest=crest;entryEnd=end;entryLength=Mathf.Max(.5f,duration);entryClock=0;Arriving=true;landingRecovery=0;transform.position=from;Active=true;
             desired=velocity=Vector3.zero;attackClock=attackExecutionRemaining=0;recovering=false;ResetNavigation();
         }
         public void ReceiveShove(Vector3 force,float stagger)

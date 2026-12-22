@@ -134,8 +134,8 @@ namespace Aquarius.Prototype
         {
             switch(CurrentLesson)
             {
-                case Lesson.Draw:return bending.water.BudgetFull&&!bending.water.IsHeld?("Water limit reached. Aim at ice and press "+bending.FreezeControl+"."):(bending.TargetControlActive?"Press RMB over water to acquire it; press again to release.":"Hold RMB over water to draw and guide it.");
-                case Lesson.Sculpt:return bending.water.IsHeld?"Guide water with your mouse and movement.":(bending.TargetControlActive?"Press RMB over water.":"Hold RMB over water.");
+                case Lesson.Draw:return bending.water.BudgetFull&&!bending.water.IsHeld?("Water limit reached. Aim at ice and press "+bending.FreezeControl+"."):(bending.TargetControlActive?"Hold RMB over water to grasp and guide it. Release to let go.":"Hold RMB over water to draw and guide it.");
+                case Lesson.Sculpt:return bending.water.IsHeld?"Guide water with your mouse and movement.":(bending.TargetControlActive?"Hold RMB over water.":"Hold RMB over water.");
                 case Lesson.MomentumPractice:return "Sweep water into the loose objects. Faster gestures hit harder.";
                 case Lesson.Distance:return "Scroll to extend your water, then bring it closer.";
                 case Lesson.Freeze:return ("You can freeze it with "+bending.FreezeControl+".");

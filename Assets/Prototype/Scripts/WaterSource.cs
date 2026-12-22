@@ -56,9 +56,10 @@ namespace Aquarius.Prototype
                 { waterSurfaceRenderer = candidate; break; }
         }
         public int DrawsRemaining => infiniteSupply ? int.MaxValue : Mathf.Max(0, drawLimit - drawsUsed);
+        public bool CanBeginDraw(WaterStream water)=>isActiveAndEnabled&&DrawsRemaining>0&&water!=null&&!water.IsHeld&&!water.BudgetFull;
         public bool TryBeginDraw(WaterStream water, Vector3 position)
         {
-            if (!isActiveAndEnabled || DrawsRemaining == 0 || water == null || water.IsHeld || water.BudgetFull) return false;
+            if (!CanBeginDraw(water)) return false;
             water.BeginSource(position);
             if (!water.IsHeld) return false;
             if (!infiniteSupply) drawsUsed++;

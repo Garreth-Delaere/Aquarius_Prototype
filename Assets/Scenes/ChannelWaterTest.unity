@@ -7676,7 +7676,12 @@ MonoBehaviour:
   bending: {fileID: 955309999}
   look: {fileID: 955309996}
   material: {fileID: 2100000, guid: d40dd997bb8044ef95d092ab71947414, type: 2}
-  projectionDistance: 100
+  projectionDistance: 20
+  targetAcquisitionTolerance: 3.5
+  targetReleaseTolerance: 5.5
+  latchingResponsiveness: 12
+  upperChestOffset: 0.55
+  waterColor: {r: 0.25, g: 0.78, b: 1, a: 0.32}
   sphereRadius: 0.075
   visualLag: 0.045
   maximumLagDegrees: 1.5

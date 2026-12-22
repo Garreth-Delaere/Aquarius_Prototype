@@ -1,4 +1,8 @@
-Current status:10A and its minor revision human-approved. [10B directed water movement](CORE_MECHANICS_10B.md) implemented and awaiting human approval.10C and all subsequent tasks remain pending. No automatic progression.
+Current focus: **[10D-B — Natural Momentum Dissipation](CORE_MECHANICS_10D_B.md) implemented; awaiting human playtest approval.** Continuous RMB/aim combat retained. Energetic freeform guide overshoot and physical settling added; calm precision and actual-speed recollection retained.23 focused and29 retained checks pass. No later task has begun. Earlier entries below are historical.
+
+Current status: [10D-A — Continuous Grasp & Aim-Driven Combat](CORE_MECHANICS_10D_A.md) implemented; awaiting human playtest approval. Hold RMB, aim-assisted physical combat, no offensive LMB, F freeze/melt.29 focused checks pass.10D-B residual swirling/freeform dissipation and Water Research01B remain pending. No automatic progression. Earlier entries below are historical.
+
+Current status: approved dynamic extension retained. [10C Revision05 — flow continuity, live-guide return and tracked attacks](CORE_MECHANICS_10C_REVISION_05.md) implemented; awaiting human playtest approval. Water Research01B remains pending. No automatic progression.
 
 # Aquarius — Expressive Water Combat
 ## Development Roadmap

@@ -1130,6 +1130,9 @@ MonoBehaviour:
   maximumStreamLength: 14
   tailFollowFraction: 0.2
   deliberateSculpting: 1
+  speedDependentExtension: 1
+  fullExtensionSpeed: 12
+  extensionResponse: 8
   minimumExtensionSpeed: 0.08
   activeTailTravelFraction: 0.08
   extensionGrace: 0.65
@@ -161688,6 +161691,7 @@ GameObject:
   - component: {fileID: 955310031}
   - component: {fileID: 955310032}
   - component: {fileID: 955310034}
+  - component: {fileID: 955310035}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -161854,6 +161858,9 @@ MonoBehaviour:
   rapidScrollMultiplier: 3
   rapidScrollWindow: 0.18
   scrollMotionStrength: 1
+  depthMovementSmoothing: 0.045
+  depthAccelerationResponsiveness: 600
+  depthAccelerationOnset: 0.1
   minimumManipulationDistance: 1
   maximumManipulationDistance: 10
   manipulationAreaFraction: 0.8
@@ -161866,6 +161873,7 @@ MonoBehaviour:
   useHeldWaterOffset: 1
   heldWaterHorizontalOffset: 0.9
   heldWaterVerticalOffset: -0.55
+  fullRestOffsetDistance: 3
   heldOffsetBlendSpeed: 10
   offsetObstacleRadius: 0.3
   offsetDownFadeStart: 35
@@ -328602,11 +328610,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.DirectedWaterMovement
   bending: {fileID: 955309999}
   maximumTargetingDistance: 20
-  guidanceResponsiveness: 8
-  maximumMovementSpeed: 12
+  guidanceResponsiveness: 12
+  maximumMovementSpeed: 16
   arrivalTolerance: 0.18
   movementTimeout: 3
-  returnResponsiveness: 8
+  returnResponsiveness: 12
+  directedAcceleration: 80
+  followThroughDuration: 0.2
+  directedFollowerResponsiveness: 18
 --- !u!114 &955310034
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -328622,9 +328633,34 @@ MonoBehaviour:
   bending: {fileID: 955309999}
   look: {fileID: 955309996}
   material: {fileID: 2100000, guid: d40dd997bb8044ef95d092ab71947414, type: 2}
-  projectionDistance: 100
+  projectionDistance: 20
+  targetAcquisitionTolerance: 3.5
+  targetReleaseTolerance: 5.5
+  latchingResponsiveness: 12
+  upperChestOffset: 0.55
+  waterColor: {r: 0.25, g: 0.78, b: 1, a: 0.32}
   sphereRadius: 0.075
   visualLag: 0.045
   maximumLagDegrees: 1.5
   neutralColor: {r: 0.65, g: 0.92, b: 1, a: 0.32}
   enemyColor: {r: 1, g: 0.42, b: 0.08, a: 0.42}
+--- !u!114 &955310035
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955309994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f07c6759cc884e95832aebe61300bbce, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.WaterMomentum
+  bending: {fileID: 955309999}
+  movement: {fileID: 955310032}
+  samplingResponsiveness: 12
+  minimumMeaningfulMomentum: 80
+  maximumEffectiveMomentum: 800
+  preservationDuration: 1.5
+  decayRate: 0.9
+  directedPowerScaling: 1

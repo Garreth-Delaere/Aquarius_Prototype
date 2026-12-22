@@ -27,7 +27,7 @@ namespace Aquarius.Prototype
         readonly Collider[] hits=new Collider[64];
         readonly HashSet<FireGhoul> touched=new HashSet<FireGhoul>();
         readonly HashSet<ShoveableRock> touchedRocks=new HashSet<ShoveableRock>();
-        public Key ShoveKey=>GetComponent<StreamManipulator>()!=null&&GetComponent<StreamManipulator>().TargetControlActive?Key.E:Key.F;
+        public Key ShoveKey=>Key.E;
         float shoveClock,dodgeClock,dodgeAge=100,swingAge=100;
         bool contactApplied=true;
         Vector3 dodgeDirection;int reset;

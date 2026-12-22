@@ -1,5 +1,12 @@
 # Aquarius Prototype
 
+Current playtest: [Core Mechanics10D-B — natural momentum dissipation](Assets/Prototype/CORE_MECHANICS_10D_B.md), awaiting human approval. Energetic freeform motion carries through the live guide and curves back as physical momentum dissipates. Calm precision, hold-RMB grasp, aim-driven combat, F construction and actual-speed tail recollection are preserved.
+
+After compilation reopen Valley01. **Aquarius → Core10D-B → Select freeform settling** selects WaterStream. Tune Natural Freeform Follow Through, Residual Damping0.55 and Momentum Decay1.25/s; disabling the first restores incoming settling.23 focused and29 combat/grasp checks pass; human feel remains to evaluate. Runtime change is localized to WaterStream; no scene, camera, targeting, scroll, damage, rendering or audio changes. Recoverable checkpoint and source archive retained. No next task, commit or push.
+
+Earlier approved baseline notes follow:
+
+
 Current playtest: [Core Mechanics10B — directed water movement](Assets/Prototype/CORE_MECHANICS_10B.md), awaiting human approval. LMB snapshots the current aimed physical surface and guides the existing water body towards it; no camera lock remains. Camera movement stays ordinary, and water physically returns to its approved bottom-right guide after arrival/timeout. RMB releases, F freezes actual in-flight geometry, and another click redirects immediately. Early projected sphere, orange enemy validity, scroll, E, Continuous B and banked storage remain.
 
 After compilation reopen Valley01. **Aquarius → Core10B → Select directed water movement** selects/repairs the setup. Tune **Player → DirectedWaterMovement**: range20m, response8, convergence speed12m/s, arrival0.18m, timeout3s, return response8.42 directed,28 preservation and32 native Play Mode checks pass. These are scripted checks; human targeting/flow/return comfort remains to evaluate. Previous target lock is recoverably archived.10C has not begun; no commit/push.

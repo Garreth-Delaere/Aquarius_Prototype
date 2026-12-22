@@ -122,7 +122,7 @@ namespace Aquarius.Prototype
                 return; // Finish the visible success even if its underlying lesson has advanced.
             }
             var encounter=story.player.GetComponent<CombatSurvival>()?.encounter;
-            if(TargetControls&&encounter!=null&&encounter.HasBegun&&encounter.ActiveCount>0&&!completed.Contains("targetCombat")){Offer("targetCombat","LMB","Aim at a surface or Withered and click LMB to direct your water.");return;}
+            if(TargetControls&&encounter!=null&&encounter.HasBegun&&encounter.ActiveCount>0&&!completed.Contains("targetCombat")){Offer("targetCombat","HOLD RMB","Guide moving water towards an orange Withered.");return;}
             var rock=story.player.GetComponent<PlayerDefence>()?.tutorialRock;
             if(rock!=null&&rock.CanIntroduce){Offer("rockShove",ShoveKey,"Shove the loose rock aside.");return;}
             if (story.CanPickUp) { Offer("pickup", "E", "Pick up the weakened creature."); return; }
@@ -140,7 +140,7 @@ namespace Aquarius.Prototype
             {
                 // Fast play can satisfy the next lesson while the preceding card is moving.
                 // Queue those observed successes rather than silently losing their reference entries.
-                if (e.Acquired && !completed.Contains("draw")) { Offer("draw", story.bending.DrawControl, TargetControls?"Press RMB to acquire or release water.":"Draw and guide water."); return; }
+                if (e.Acquired && !completed.Contains("draw")) { Offer("draw", story.bending.DrawControl, TargetControls?"Hold RMB to grasp and guide water. Release to let go.":"Draw and guide water."); return; }
                 if (e.Sculpted && !completed.Contains("sculpt")) { Offer("sculpt", "MOUSE", "Move to stretch and curve your water."); return; }
                 if(e.MomentumIntroduced&&!completed.Contains("momentum")){Offer("momentum","MOUSE","Sweep water into the loose objects. Faster gestures hit harder.");return;}
                 if (e.DistanceAdjusted && !completed.Contains("distance")) { Offer("distance", DepthKey, DepthInstruction); return; }
@@ -149,7 +149,7 @@ namespace Aquarius.Prototype
                 if (e.ManuallyMelted && !completed.Contains("melt")) { Offer("melt", FreezeKey, "Aim at ice to melt it."); return; }
                 switch (e.CurrentLesson)
                 {
-                    case WaterbendingEducation.Lesson.Draw: Offer("draw", story.bending.DrawControl, TargetControls?"Press RMB to acquire or release water.":"Draw and guide water."); return;
+                    case WaterbendingEducation.Lesson.Draw: Offer("draw", story.bending.DrawControl, TargetControls?"Hold RMB to grasp and guide water. Release to let go.":"Draw and guide water."); return;
                     case WaterbendingEducation.Lesson.Sculpt: Offer("sculpt", "MOUSE", "Move to stretch and curve your water."); return;
                     case WaterbendingEducation.Lesson.MomentumPractice: Offer("momentum","MOUSE","Sweep water into the loose objects. Faster gestures hit harder.");return;
                     case WaterbendingEducation.Lesson.Distance: Offer("distance", DepthKey, DepthInstruction); return;
@@ -201,7 +201,7 @@ namespace Aquarius.Prototype
         string DepthInstruction=>"Push water farther away, then bring it closer.";
         bool TargetControls=>story!=null&&story.bending!=null&&story.bending.TargetControlActive;
         string FreezeKey=>story.bending.FreezeControl;
-        string ShoveKey=>TargetControls?"E":"F";
+        string ShoveKey=>"E";
         string CtrlDescription=>story!=null&&story.look!=null&&story.look.enableBendingFocus&&story.look.allowBendingCameraLock&&!TargetControls?"Crouch / bending lock":"Crouch";
         void Add(string binding, string description)
         {
@@ -212,12 +212,12 @@ namespace Aquarius.Prototype
         {
             switch (id)
             {
-                case "targetCombat":Add("LMB","Direct water to aimed surface");Add("MOUSE","Guide water horizontally / vertically");break;
+                case "targetCombat":Add("RMB","Hold to guide water at orange Withered");Add("MOUSE","Guide water horizontally / vertically");break;
                 case "rockShove": Add(ShoveKey,"Shove objects");break;
                 case "jump": Add("WASD", "Move"); Add("SPACE", "Jump"); break;
                 case "sprint": Add("LEFT SHIFT", "Sprint"); break;
                 case "pickup": case "place": case "gourdPickup": Add("E", TargetControls?"Interact / shove":"Interact"); break;
-                case "draw": Add("RMB", TargetControls?"Acquire / release water":"Guide water");break;
+                case "draw": Add("RMB", TargetControls?"Hold to grasp / guide; release to let go":"Guide water");break;
                 case "precision": Add("LEFT CTRL",CtrlDescription);break;
                 case "momentum":Add("MOUSE","Shape / sweep water");break;
                 case "sculpt": Add("MOUSE", "Shape / sweep water"); break;

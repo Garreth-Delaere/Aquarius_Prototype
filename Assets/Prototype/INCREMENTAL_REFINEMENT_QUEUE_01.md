@@ -1,3 +1,7 @@
+Current focus: **[10D-B — Natural Momentum Dissipation](CORE_MECHANICS_10D_B.md) implemented; awaiting human playtest approval.** Continuous RMB/aim combat retained. Energetic freeform guide overshoot and physical settling added; calm precision and actual-speed recollection retained.23 focused and29 retained checks pass. No later task has begun. Earlier entries below are historical.
+
+Current focus: **Core Mechanics10D-A implemented; awaiting human approval.** [Behaviour, tuning and validation](CORE_MECHANICS_10D_A.md). Continuous hold-RMB grasp replaces toggle ownership; soft aim guides existing momentum without LMB attacks. Fresh-work/contact separation prevents passive repeats. F construction, live-guide return and exact accounting retained.29 scripted checks pass.10D-B and Water Research01B have not begun; no commit/push. Earlier queue entries below are historical.
+
 Current focus: **Combat03 — The Valley Awakens implemented; awaiting human playtest approval.** Combat02 is approved for progression. See [settings, validation and recording](COMBAT_03.md).
 
 Onboarding now requires actual extension and retraction, with H replacing the permanent learned-controls stack. The ordinary lake offers peaceful arrival and sanctuary; departure starts readable dusk, soil emergence and bounded recurring pursuit. Nine pooled Withered share identical stats with four cosmetic silhouettes and red eyes. F provides a zero-damage shove; Left Alt + A/S/D provides a grounded collision-respecting dodge without immunity. The ascent is spaced farther into the existing valley with two intermediate landings and selectable waterfalls. Local cave seams and the legacy fountain-basin collider are repaired.
@@ -849,3 +853,53 @@ Reticle/targeting approved. Separate pre-ability projection visibility from enem
 10A/minor approved. Replace persistent LMB camera lock with exact current-ray surface snapshot; preserve delayed sphere presentation. New GUID-preserving DirectedWaterMovement guides from actual leading-body position/velocity through the existing solver. No damage on selection, enemy-centre correction, target tracking, automatic camera movement, projectile or predefined arc. Actual collisions/accumulated contacts remain. Arrival/3s timeout leads to smoothed bottom-right recollection; RMB/F/repeated LMB interrupt as appropriate. Early sphere and ordinary camera/input/quantity systems preserved. Range20m, response8, guide convergence12m/s, arrival0.18m, return8; configurable.
 
 42 directed,28 non-lock preservation and32 native chapter checks pass: walls/floors/loose props/enemy points/tree selection, physical contact/interception, moving starts, free camera, return, interruptions/reset, construction/quantities and narrative. [Full report, limitations and tuning](CORE_MECHANICS_10B.md). Archived old lock source/assertions; unrelated water physics/rendering and terrain unchanged. Human precision, fluidity and return feel remain to approve. Do not start10C; no commit/push.
+
+
+### Core Mechanics10C — momentum generation/transfer; awaiting human approval
+
+10B enthusiastically approved. New bounded read-only whole-body sampler: lead-weighted velocity, moving quantity, coherence, acceleration and meaningful guide work; no fastest-drop/gesture-recognition power. Recent physical peak grace0.3s then decay2.5/s; consumed once by valid LMB. Active retargets do not refresh age; autonomous travel/return, tiny jitter, residual return and a single spike cannot farm power. New freeform motion can generate another transfer without a cooldown.
+
+Existing10B calm guidance retained. Captured intensity boosts actual guide/follower response; existing physical contacts/accumulation/tiers/damage/launches remain. No force/appearance changes to calm construction. Six sampler/transfer parameters and smoothed normalized feedback data exposed, no new effects/audio.
+
+43 momentum,42 directed,28 preservation and32 native chapter checks pass. Native aligned prop contact about6.7→17.1m/s; standard enemy calm16 damage/no launch versus energetic37/launch, one damage event each. Samples include jitter/spam/quantity/coherence/delay/reset/freeze and allocations. [Full report, tuning, limits and A/B](CORE_MECHANICS_10C.md). User feedback needed on power generation, aim timing and delivery precision. Stop before Water Research01B; no commit/push.
+
+
+### Core Mechanics 10C — Momentum and follow-through revision; awaiting human approval
+
+Foundation approved. LMB now strikes eligible orange Withered and recalls at all other surfaces/empty space. Fixed-point convergence and clear-on-arrival were confirmed sources of hesitation. A moving, acceleration-limited strike guide follows through, then steers according to actual velocity back to the approved bottom-right rest. Physical swept collision and all damage curves remain unchanged. No animation circle or water-position reset.
+
+Generation grace 0.3→1.5 s; decay 2.5→0.9/s. Base guide speed 12→16 m/s, heading rates 12 rad/s, acceleration 80 m/s², follow-through 0.2 s, active-only minimum follower response 18. Repeated clicks cannot restart generation age or manufacture energy. Existing control text updated only.
+
+61 focused checks,28 preservation checks and32 native Play Mode checks passed. Clear-space calm/sweep peak about11/32 m/s, no stationary arrival, continuous return; solid barriers remain solid. Both real enemy contacts reached the unchanged capped damage tier. Scripted fixtures; human feel and FPS not certified. Full [report, tuning, limitations and checkpoint](CORE_MECHANICS_10C_FOLLOW_THROUGH.md). Ask feedback on power contrast, oversized miss arcs, recall duration and resuming precise construction. Stop for approval; no subsequent work or commit/push.
+
+
+### Core Mechanics10C Revision02 — targeting assistance and fluid depth; awaiting human approval
+
+Removed LMB recall: invalid clicks are inert, conserve generated momentum and allow immediate retry. Automatic physical strike follow-through and curved return remain. Spherical reticle now remains visible at20m when no nearby surface exists. Gentle torso attraction uses3.5° acquisition/5.5° release and12/s response, shared orange selection/destination, line of sight, distance/state guards, neighbouring-target hysteresis and direct-hit fallback. Camera remains independent; no anatomical system.
+
+Scroll now requests depth; a velocity-continuous guide approaches it using0.045s smoothing and600m/s² guide acceleration. Existing notch distances/rapid gain, momentum, physical follower and damage rules preserved. A slower first preset was rejected after matched tests. Final first guide step1m→0.125m, physical peak17.7→15.2m/s,8m reach0.583→0.683s.78 focused,3 comparison,28 preservation and32 native Play Mode checks passed. Scripted fixtures; human targeting comfort, weight and fluidity remain to approve. [Report/settings/recovery](CORE_MECHANICS_10C_REVISION_02.md). Stop; no Water Research01B or subsequent work. No commit/push.
+
+
+### Core Mechanics10C Revision03 — final control refinements; awaiting human approval
+
+Revision02 foundations approved. Shared torso anchor raised0.55 local units towards upper chest without changing latch tolerances. Depth acceleration now ramps from rest over0.10s for substantial requests; small precision changes use shorter onset. Existing600m/s² guide ceiling,0.045s depth response, gain and physical water forces remain. Neutral/light-blue/orange reticle uses shared actual acquisition eligibility and source guard, with no preview stock consumption. Existing close+0.9/-0.55 bias remains through3m; actual smoothed depth fades it to zero at the existing10m maximum. Directed trajectory, downward safety and obstacle clearance remain independent/preserved.
+
+107 focused,3 matched onset,28 preservation and32 native Play Mode checks passed. First guide step0.125→0.00473m, physical peak15.22→15.04m/s,8m reach0.683→0.700s. Scripted results; human chest-height/onset/colour/centring approval still needed. [Full report, tuning and checkpoint](CORE_MECHANICS_10C_REVISION_03.md). Stop. Next after human approval: Water Research01B — Visual Momentum Feedback. No commit/push.
+
+
+### Core Mechanics10C Revision04 — dynamic extension/recollection; awaiting human approval
+
+Confirmed real simulation issue: above0.08m/s requested motion refreshed active extension indefinitely; tail travel8% of head speed retained long physical shapes even when steering slowly. Baseline fast→10s slow retained14m history/~11m physical span.
+
+New actual leading-speed equilibrium: full length at12m/s, response8/s; reuse14m/s extra recollection and2.2 physical response. Tail consumes old curved history continuously; spring/collision solver moves actual drops. No position reset, water loss or renderer manipulation. Progressive freezing preserves current actual shape. Checkbox retains the old stationary-gated comparison.
+
+Native input revised fast→slow span10.22→5.79m at1s→0.53m at2s; slow10s~0.54m; accelerate again10.40m. Identical-start slow/moderate/fast~0.54/5.38/10.13m.25 new physical checks,107 prior controls/physics,28 preservation and32 native Play Mode checks pass. Long-construction fixtures now use energetic shaping; compact precise freezing also retains160-unit accounting. [Report/settings/checkpoint](CORE_MECHANICS_10C_REVISION_04.md). Human catch-up pace and construction feel remain to approve. Stop before Water Research01B. No commit/push.
+
+
+### Core Mechanics10C Revision05 — continuity/reliable attacks; awaiting human approval
+
+Confirmed lane/tangent and B ring-frame discontinuities; transported physical/render frames remove reproduced mesh outliers without global guide smoothing. Live camera/depth/rest guide now drives return; gesture drive remains available, near-goal braking and late convergence avoid stale/distant handoff snaps. LMB tracks the chosen chest until physical impact, invalidation, interruption or existing3s deadline, with unchanged momentum/damage tuning and no extra generated power.
+
+Airborne descent diagnosis: Arriving exclusion, disabled collider and skipped liquid sampling made living arrivals unselectable/unhittable. Live arrivals now retain collider/contact sampling; strong water launch exits authored descent into existing waterborne physics. Orange/acquire/release and obstacle guards retained.
+
+54 focused checks passed; reused25 dynamic-extension,28 preservation and32 native Play Mode checks passed earlier in the iteration. Final affected return changes received focused rerun. Actual walking/running/reversing/descent contact, current-aim near/far return, power/quantity, walls and invalidations verified. No scene, material, shader, camera or damage/momentum asset changes. [Full report/tuning/checkpoint](CORE_MECHANICS_10C_REVISION_05.md). Human visual continuity, pursuit and return feel remain to approve. Stop before Water Research01B. No commit/push.

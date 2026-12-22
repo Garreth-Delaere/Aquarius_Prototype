@@ -33,6 +33,13 @@ namespace Aquarius.Prototype
         [Range(1,4)] public float rapidScrollMultiplier=3;
         [Range(.05f,.4f)] public float rapidScrollWindow=.18f;
         [Range(0,1)] public float scrollMotionStrength=1;
+        [Tooltip("Velocity-goal time constant in seconds; zero provides a previous-depth A/B comparison.")] [Range(0,.3f)] public float depthMovementSmoothing=.045f;
+        [Tooltip("Maximum depth guide acceleration in metres/second squared.")] [Min(1)] public float depthAccelerationResponsiveness=600;
+        [Tooltip("Time to build full depth acceleration from rest for a substantial request. Small adjustments use a shorter onset.")] [Range(0,.3f)] public float depthAccelerationOnset=.1f;
+        float depthAccelerationAge,depthOnsetDuration;bool depthResting=true;
+        float requestedHoldDistance,depthVelocity;bool depthReady;
+        public float RequestedHoldDistance=>depthReady?requestedHoldDistance:holdDistance;
+        public float DepthVelocity=>depthVelocity;
         float scrollAge=10,scrollBurst,scrollIntent;int scrollDirection;
         float guideYaw,guidePitch;bool orientationReady;int guideReset,guideAcquisition;
         Vector3 frozenGuide;bool frozenGuideReady;
@@ -49,7 +56,7 @@ namespace Aquarius.Prototype
         FirstPersonLook look;FirstPersonHeadBob focusCamera;WaterDropletRenderer waterDisplay;
         Vector2 focusPoint;bool focusPointReady;
         public Vector2 FocusPoint=>focusPoint;
-        public Quaternion ManipulationRotation=>TargetControlActive&&orientationReady?Quaternion.Euler(guidePitch,guideYaw,0):view.transform.rotation;
+        public Quaternion ManipulationRotation=>TargetControlActive&&orientationReady&&FocusActive?Quaternion.Euler(guidePitch,guideYaw,0):view.transform.rotation;
         public Vector3 GuideDirection=>ManipulationRotation*Vector3.forward;
         bool FocusActive{get{if(look==null)look=GetComponent<FirstPersonLook>();return look!=null&&look.CameraLocked;}}
         public Vector2 ManipulationHalfArea {
@@ -88,6 +95,7 @@ namespace Aquarius.Prototype
         public bool useHeldWaterOffset = false;
         public float heldWaterHorizontalOffset = .9f;
         public float heldWaterVerticalOffset = -.55f;
+        [Tooltip("Keep the full close-range offset up to this smoothed depth; fade to zero at maximum depth.")] [Min(.25f)] public float fullRestOffsetDistance=3;
         [Min(.1f)] public float heldOffsetBlendSpeed = 10f;
         [Min(.05f)] public float offsetObstacleRadius = .3f;
         [Range(0f, 89f)] public float offsetDownFadeStart = 35f;
@@ -110,11 +118,14 @@ namespace Aquarius.Prototype
         public float PointerGestureStrength=>swipe; // Shared processed pointer input, independent of camera lock.
         float holdDistance, swipe;
         bool wasCaptured;
+        WaterMomentum momentum;
         DirectedWaterMovement targetControl;
-        // Historical API name for the modern RMB/LMB/F/E control set; no target-lock state.
+        // Historical API name for the modern RMB/F/E control set; no target-lock state.
         public bool TargetControlActive{get{if(targetControl==null)targetControl=GetComponent<DirectedWaterMovement>();return targetControl!=null;}}
-        public string FreezeControl=>TargetControlActive?"F":"LMB";
-        public string DrawControl=>TargetControlActive?"RMB":"HOLD RMB";
+        public string FreezeControl=>"F";
+        public string DrawControl=>"HOLD RMB";
+        public bool IsGraspHeld {get;private set;}
+        bool graspNeedsRelease;
         string hint = "Aim at a water source or fallen water";
         RaycastHit[] hits = new RaycastHit[32];
         void LateUpdate()
@@ -126,31 +137,24 @@ namespace Aquarius.Prototype
             if (!wasCaptured) { wasCaptured = true; return; }
             if (Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame) { completeFreeze=false;StopGuided();IsFreezingInputHeld=false;UpdateIceHighlight(null);water.ResetWater(); ResetSourceDraws(); ResetHeldWaterOffset(); return; }
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) { completeFreeze=false;StopGuided(); IsFreezingInputHeld=false;UpdateIceHighlight(null);water.Release(); ResetHeldWaterOffset(); return; }
-            if(TargetControlActive){ProcessExperimentalInput(Mouse.current.rightButton.wasPressedThisFrame,Mouse.current.leftButton.wasPressedThisFrame,Keyboard.current!=null&&Keyboard.current.fKey.wasPressedThisFrame,Mouse.current.delta.ReadValue(),Mouse.current.scroll.ReadValue().y,Time.unscaledDeltaTime,portableWater!=null&&portableWater.DrawKeyHeld,portableWater!=null&&portableWater.RefillKeyHeld);return;}
-            bool fHeld=enableGuidedConstruction&&Keyboard.current!=null&&Keyboard.current.fKey.isPressed;
-            IsGuidedInputHeld=fHeld&&!completeFreeze;
-            if(fHeld&&!completeFreeze){IsFreezingInputHeld=false;TickGuidedConstruction(Time.unscaledDeltaTime);return;}
-            if(guidedActive){guidedActive=false;water.EndGuidedConstruction();}
-            bool click=Mouse.current.leftButton.wasPressedThisFrame;
-            if(click){ProcessPrimaryClick();if(!completeFreeze)return;}
-            if(completeFreeze&&!water.IsHeld)completeFreeze=false;
-            ProcessGameplayInput(Mouse.current.rightButton.isPressed||completeFreeze,Mouse.current.rightButton.wasPressedThisFrame,
-                false,
+            ProcessGraspInput(Mouse.current.rightButton.isPressed,Keyboard.current!=null&&Keyboard.current.fKey.wasPressedThisFrame,
                 Mouse.current.delta.ReadValue(),Mouse.current.scroll.ReadValue().y,Time.unscaledDeltaTime,
-                completeFreeze,!completeFreeze&&portableWater!=null&&portableWater.DrawKeyHeld,!completeFreeze&&portableWater!=null&&portableWater.RefillKeyHeld);
+                portableWater!=null&&portableWater.DrawKeyHeld,portableWater!=null&&portableWater.RefillKeyHeld);
         }
-        // Native09A controls, also exercised directly by deterministic editor checks.
-        public void ProcessExperimentalInput(bool waterPressed,bool targetPressed,bool freezePressed,Vector2 raw,float wheel,float dt,bool draw=false,bool refill=false){
-            if(!TargetControlActive)return;
+        // Historical editor signature only. The first boolean now represents continuous grasp; LMB is ignored.
+        public void ProcessExperimentalInput(bool waterPressed,bool targetPressed,bool freezePressed,Vector2 raw,float wheel,float dt,bool draw=false,bool refill=false){ProcessGraspInput(waterPressed,freezePressed,raw,wheel,dt,draw,refill);}
+        public void ProcessGraspInput(bool graspHeld,bool freezePressed,Vector2 raw,float wheel,float dt,bool draw=false,bool refill=false){
+            IsGraspHeld=graspHeld;
+            if(!graspHeld)graspNeedsRelease=false;
             if(portableWater!=null&&portableWater.bankedForNow){draw=refill=false;}
-            if(ExternalInputBlocked){completeFreeze=false;targetControl.Cancel();water.Release();portableWater?.CancelInput();return;}
-            targetControl.Validate();if(refill)targetControl.Cancel();
-            if(waterPressed&&water.IsHeld){completeFreeze=false;water.Release();targetControl.Cancel();ResetHeldWaterOffset();return;}
-            if(freezePressed){if(water.IsHeld){frozenGuide=water.SmoothedTarget;frozenGuideReady=true;}targetControl.Cancel();ProcessPrimaryClick();}
-            else if(targetPressed&&!completeFreeze)targetControl.TryDirect();
-            bool acquire=waterPressed&&!water.IsHeld&&!completeFreeze;
-            ProcessGameplayInput(water.IsHeld||acquire||draw||completeFreeze,acquire,false,raw,wheel,dt,completeFreeze,draw,refill);
-            if(!water.IsHeld){completeFreeze=false;targetControl.Cancel();}
+            if(ExternalInputBlocked){completeFreeze=false;targetControl?.Cancel();water.Release();portableWater?.CancelInput();return;}
+            if(targetControl==null)targetControl=GetComponent<DirectedWaterMovement>();targetControl?.Validate();if(refill)targetControl?.Cancel();
+            if(freezePressed){if(water.IsHeld){frozenGuide=water.SmoothedTarget;frozenGuideReady=true;graspNeedsRelease=graspHeld;}targetControl?.Cancel();ProcessPrimaryClick();}
+            // F commits the existing progressive freeze. Keeping RMB down after completion never auto-draws another body.
+            if(!graspHeld&&!CompleteFreezeActive){water.Release();targetControl?.Cancel();ResetHeldWaterOffset();ProcessGameplayInput(false,false,false,raw,wheel,dt,false);return;}
+            bool acquire=graspHeld&&!water.IsHeld&&!completeFreeze&&!graspNeedsRelease;
+            ProcessGameplayInput((graspHeld&&!graspNeedsRelease)||water.IsHeld&&graspHeld||completeFreeze||draw,acquire,false,raw,wheel,dt,completeFreeze,draw,refill);
+            if(!water.IsHeld){completeFreeze=false;targetControl?.Cancel();}
         }
         public bool CompleteFreezeActive=>completeFreeze&&water!=null&&water.IsHeld;
         public void ProcessPrimaryClick()
@@ -221,7 +225,7 @@ namespace Aquarius.Prototype
             }
         }
         public void StopGuided(){IsGuidedInputHeld=false;GuidedFrontAvailable=false;guidedActive=false;guidedClock=0;water.EndGuidedConstruction();}
-        // Shared sculpting step; native LMB/F arbitration is handled above. Explicit melt flag remains for editor compatibility.
+        // Shared sculpting step; native grasp/F arbitration is handled above. Explicit melt flag remains for editor compatibility.
         public void ProcessGameplayInput(bool bendHeld,bool bendPressed,bool meltPressed,Vector2 pointerDelta,float wheel,float dt,
             bool freezeHeld,bool portableDrawHeld=false,bool portableRefillHeld=false)
         {if(ExternalInputBlocked){IsFreezingInputHeld=false;water.Release();portableWater?.CancelInput();return;}IsFreezingInputHeld=freezeHeld&&!meltPressed&&!portableRefillHeld;ProcessBendingInput(bendHeld,bendPressed,meltPressed,pointerDelta,wheel,dt,false,portableDrawHeld,portableRefillHeld,false,freezeHeld,false);}
@@ -260,12 +264,10 @@ namespace Aquarius.Prototype
             }
             if (!water.IsHeld)
             {
-                bool foundWater = water.TryPick(ray, reach, out int index, out float waterDistance) && !Obstructed(ray, waterDistance);
-                float sourceDistance = reach;
-                bool foundSource = TryFindSource(ray, out WaterSource aimedSource, out sourceDistance);
+                QueryAcquisition(ray,out bool foundWater,out int index,out float waterDistance,out bool foundSource,out WaterSource aimedSource,out float sourceDistance);
                 AimedWater = foundWater || foundSource;
                 bool pickup = foundWater && (!foundSource || waterDistance <= sourceDistance);
-                hint = pickup ? (TargetControlActive?"Press RMB to pick up / release water":"Hold RMB to bend fallen water") : aimedIce != null ? ("Press "+FreezeControl+" to melt the aimed ice") : foundSource ? (aimedSource.DrawsRemaining > 0 ? (aimedSource.infiniteSupply ? "RMB to draw water | Infinite supply" : "RMB to draw water | Draws left: " + aimedSource.DrawsRemaining) : "Basin empty - reuse loose water or find another supply") : "Aim at water to bend, or ice to melt";
+                hint = pickup ? ("Hold RMB to grasp water; release to let go") : aimedIce != null ? ("Press "+FreezeControl+" to melt the aimed ice") : foundSource ? (aimedSource.DrawsRemaining > 0 ? (aimedSource.infiniteSupply ? "Hold RMB to draw water | Infinite supply" : "Hold RMB to draw water | Draws left: " + aimedSource.DrawsRemaining) : "Basin empty - reuse loose water or find another supply") : "Aim at water to bend, or ice to melt";
                 if (bendPressed)
                 {
                     swipe = 0;
@@ -287,11 +289,16 @@ namespace Aquarius.Prototype
                     if(!FocusActive)UpdateHeldWaterOffset(dt);
                     if(heldAtStart)UpdateGestureGuide(pointerDelta,dt);
                 }
+                if(momentum==null)momentum=GetComponent<WaterMomentum>();if(momentum!=null)momentum.RecordGuide(CenteredManipulationTarget,dt);
                 water.SetPrecisionControl(FocusActive);
+                if(!CompleteFreezeActive&&IsGraspHeld&&targetControl!=null)targetControl.UpdateAimGuidance(ManipulationTarget,dt);
                 if(!CompleteFreezeActive&&TargetControlActive&&targetControl.ResolveGuide(ManipulationTarget,dt,out var directedGuide))
-                    water.SetTarget(directedGuide,Mathf.Max(swipe,scrollIntent),Vector3.Distance(view.transform.position,directedGuide));
-                else water.SetTarget(ManipulationTarget,CompleteFreezeActive?0:Mathf.Max(swipe,scrollIntent),holdDistance);
-                hint = TargetControlActive?"Freeze with F. Aim at ice + F to melt.":"You can freeze it with LMB. Aim at ice + LMB to melt.";
+                {
+                    water.SetDirectedFollowResponse(targetControl.directedFollowerResponsiveness);
+                    water.SetTarget(directedGuide,targetControl.MotionStrength(Mathf.Max(swipe,scrollIntent)),Vector3.Distance(view.transform.position,directedGuide));
+                }
+                else {water.SetDirectedFollowResponse(0);water.SetTarget(ManipulationTarget,CompleteFreezeActive?0:Mathf.Max(swipe,scrollIntent),holdDistance);}
+                hint = "Hold RMB to guide water. F to freeze; aim at ice + F to melt.";
                 // F has priority above; acquisition and shooting never consume the same press.
                 if (legacyUtilities && shootPressed && guideHeld && heldAtStart && !bendPressed && water.Projectiles != null)
                     water.Projectiles.TryShoot(new Ray(view.transform.position, view.transform.forward));
@@ -314,7 +321,7 @@ namespace Aquarius.Prototype
             }
             EnsureManipulationOrientation();origin=ManipulationTarget;return true;
         }
-        public void ResetHeldWaterOffset() { blendedHeldOffset = safeHeldOffset = Vector2.zero;orientationReady=frozenGuideReady=false;targetControl?.Cancel();scrollAge=10;scrollBurst=scrollIntent=0;scrollDirection=0; }
+        public void ResetHeldWaterOffset() { blendedHeldOffset = safeHeldOffset = Vector2.zero;orientationReady=frozenGuideReady=false;targetControl?.Cancel();requestedHoldDistance=holdDistance;depthVelocity=0;depthReady=true;depthAccelerationAge=depthOnsetDuration=0;depthResting=true;scrollAge=10;scrollBurst=scrollIntent=0;scrollDirection=0; }
         public void UpdateHeldWaterOffset(float dt)
         {
             if (FocusActive || !useHeldWaterOffset || water == null || view == null) { blendedHeldOffset=safeHeldOffset=Vector2.zero; return; }
@@ -323,7 +330,9 @@ namespace Aquarius.Prototype
                 Mathf.Max(offsetDownFadeStart + .1f, offsetDownFadeEnd), downAngle));
             Vector2 wanted = new Vector2(heldWaterHorizontalOffset, heldWaterVerticalOffset) * weight;
             blendedHeldOffset = Vector2.Lerp(blendedHeldOffset, wanted, 1f - Mathf.Exp(-Mathf.Max(.1f, heldOffsetBlendSpeed) * Mathf.Max(0, dt)));
-            safeHeldOffset = blendedHeldOffset;
+            float near=Mathf.Min(fullRestOffsetDistance,maximumManipulationDistance-.01f);
+            float depthWeight=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(near,Mathf.Max(near+.01f,maximumManipulationDistance),holdDistance));
+            safeHeldOffset = blendedHeldOffset*depthWeight;
             Vector3 offset = ManipulationRotation * new Vector3(safeHeldOffset.x,safeHeldOffset.y,0);
             float length = offset.magnitude;
             if (length < .001f) return;
@@ -359,7 +368,7 @@ namespace Aquarius.Prototype
         public float MinimumHoldDistance{
             get{float minimum=Mathf.Max(.25f,minimumManipulationDistance);if(useCloseDepthSafety)minimum=Mathf.Min(Mathf.Max(minimum,closeDepthSafetyDistance),Mathf.Max(minimum,maximumManipulationDistance));return minimum;}
         }
-        public void SetHoldDistance(float distance){float minimum=MinimumHoldDistance;holdDistance=Mathf.Clamp(distance,minimum,Mathf.Max(minimum,maximumManipulationDistance));}
+        public void SetHoldDistance(float distance){float minimum=MinimumHoldDistance;holdDistance=Mathf.Clamp(distance,minimum,Mathf.Max(minimum,maximumManipulationDistance));requestedHoldDistance=holdDistance;depthVelocity=0;depthReady=true;depthAccelerationAge=depthOnsetDuration=0;depthResting=true;}
         public void EnsureManipulationOrientation(){if(!orientationReady)UpdateManipulationOrientation(Vector2.zero);}
         void UpdateManipulationOrientation(Vector2 raw){
             if(look==null)look=GetComponent<FirstPersonLook>();var motor=GetComponent<FirstPersonMotor>();int version=motor!=null?motor.ResetVersion:0;
@@ -373,18 +382,47 @@ namespace Aquarius.Prototype
         }
         public void ApplyScrollDepth(float wheelSteps,float dt=1f/60){
             dt=Mathf.Clamp(dt,0,.1f);scrollAge+=dt;scrollIntent=Mathf.MoveTowards(scrollIntent,0,dt*8);
-            if(water==null||!water.IsHeld||Mathf.Abs(wheelSteps)<.001f)return;
-            wheelSteps=Mathf.Clamp(wheelSteps,-4,4);int direction=wheelSteps>0?1:-1;
-            bool repeated=direction==scrollDirection&&scrollAge<=rapidScrollWindow;
-            float rate=Mathf.Abs(wheelSteps)/Mathf.Max(1f/120,scrollAge);
-            scrollBurst=repeated&&rate>=1/rapidScrollWindow?Mathf.Min(1,scrollBurst+Mathf.Min(.5f,Mathf.Abs(wheelSteps)*.5f)):Mathf.Clamp01((Mathf.Abs(wheelSteps)-1)*.5f);
-            float gain=Mathf.Lerp(1,rapidScrollMultiplier,scrollBurst);
-            float before=holdDistance;SetHoldDistance(holdDistance+wheelSteps*scrollSensitivity*gain);
-            // Same physical follower as mouse gestures. No attack, teleport or direct damage.
-            if(Mathf.Abs(holdDistance-before)>.001f)scrollIntent=Mathf.Clamp01(scrollMotionStrength*Mathf.Max(scrollBurst,Mathf.Clamp01((Mathf.Abs(wheelSteps)-1)/2)));
-            scrollAge=0;scrollDirection=direction;ScrollCount++;
+            if(water==null||!water.IsHeld)return;if(!depthReady){requestedHoldDistance=holdDistance;depthVelocity=0;depthReady=true;depthAccelerationAge=depthOnsetDuration=0;depthResting=true;}
+            if(Mathf.Abs(wheelSteps)>=.001f){
+                wheelSteps=Mathf.Clamp(wheelSteps,-4,4);int direction=wheelSteps>0?1:-1;
+                bool repeated=direction==scrollDirection&&scrollAge<=rapidScrollWindow;
+                float rate=Mathf.Abs(wheelSteps)/Mathf.Max(1f/120,scrollAge);
+                scrollBurst=repeated&&rate>=1/rapidScrollWindow?Mathf.Min(1,scrollBurst+Mathf.Min(.5f,Mathf.Abs(wheelSteps)*.5f)):Mathf.Clamp01((Mathf.Abs(wheelSteps)-1)*.5f);
+                float gain=Mathf.Lerp(1,rapidScrollMultiplier,scrollBurst),before=requestedHoldDistance;
+                requestedHoldDistance=Mathf.Clamp(requestedHoldDistance+wheelSteps*scrollSensitivity*gain,MinimumHoldDistance,Mathf.Max(MinimumHoldDistance,maximumManipulationDistance));
+                if(Mathf.Abs(requestedHoldDistance-before)>.001f)scrollIntent=Mathf.Clamp01(scrollMotionStrength*Mathf.Max(scrollBurst,Mathf.Clamp01((Mathf.Abs(wheelSteps)-1)/2)));
+                scrollAge=0;scrollDirection=direction;ScrollCount++;
+            }
+            if(depthMovementSmoothing<=0){holdDistance=requestedHoldDistance;depthVelocity=0;depthResting=true;return;}
+            if(depthResting&&Mathf.Abs(requestedHoldDistance-holdDistance)>.002f){
+                depthResting=false;depthAccelerationAge=0;
+                // Only a new motion from rest ramps. Repeated notches/reversals never restart it.
+                depthOnsetDuration=depthAccelerationOnset*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.1f,.75f,Mathf.Abs(requestedHoldDistance-holdDistance)));
+            }
+            // Integrate a bounded velocity, including on frames without wheel events. Reversal brakes before withdrawing.
+            int steps=Mathf.Max(1,Mathf.CeilToInt(dt*120));float h=dt/steps,acceleration=Mathf.Max(1,depthAccelerationResponsiveness),cap=water.maximumFollowSpeed*Mathf.Max(1,water.fastFollowBoost);
+            for(int i=0;i<steps;i++){
+                float desired=Mathf.Clamp((requestedHoldDistance-holdDistance)/Mathf.Max(.01f,depthMovementSmoothing),-cap,cap);
+                depthAccelerationAge+=h;
+                float onset=depthOnsetDuration>0?Mathf.SmoothStep(0,1,Mathf.Clamp01(depthAccelerationAge/depthOnsetDuration)):1;
+                depthVelocity=Mathf.MoveTowards(depthVelocity,desired,acceleration*onset*h);
+                float next=holdDistance+depthVelocity*h;holdDistance=Mathf.Clamp(next,MinimumHoldDistance,Mathf.Max(MinimumHoldDistance,maximumManipulationDistance));if(next!=holdDistance)depthVelocity=0;
+            }
+            if(Mathf.Abs(requestedHoldDistance-holdDistance)<.003f&&Mathf.Abs(depthVelocity)<.05f)depthResting=true;
         }
 
+        // Shared nonmutating query for the real draw path and contextual reticle feedback.
+        void QueryAcquisition(Ray ray,out bool foundWater,out int index,out float waterDistance,out bool foundSource,out WaterSource aimedSource,out float sourceDistance){
+            foundWater=water.TryPick(ray,reach,out index,out waterDistance)&&!Obstructed(ray,waterDistance);
+            foundSource=TryFindSource(ray,out aimedSource,out sourceDistance);
+        }
+        public bool CanAcquireWater(Ray ray){
+            if(!isActiveAndEnabled||ExternalInputBlocked||water==null||!water.isActiveAndEnabled||water.IsHeld||CompleteFreezeActive)return false;
+            if(look==null)look=GetComponent<FirstPersonLook>();if(look!=null&&(look.ExternalInputBlocked||look.ExternalCursorReleased))return false;
+            QueryAcquisition(ray,out var loose,out _,out var looseDistance,out var sourceFound,out var aimedSource,out var sourceDistance);
+            if(loose&&(!sourceFound||looseDistance<=sourceDistance))return true;
+            return sourceFound&&aimedSource.CanBeginDraw(water);
+        }
         public bool TryFindSource(Ray ray, out WaterSource found, out float distance)
         {
             found = null; distance = reach;

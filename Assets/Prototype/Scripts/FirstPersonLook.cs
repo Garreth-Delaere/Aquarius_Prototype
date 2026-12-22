@@ -75,7 +75,7 @@ namespace Aquarius.Prototype
             if (controlsStyle == null) controlsStyle = new GUIStyle(GUI.skin.label)
             { wordWrap = true, normal = { textColor = Color.white } };
             controlsStyle.fontSize = controlsFontSize;
-            string controls="• WASD — move\n• Shift — sprint\n• Space — jump\n• RMB — acquire / release water\n• LMB — direct water to aimed surface\n• Mouse — guide water horizontally / vertically\n• Scroll — push / pull water\n• F — freeze / melt ice\n• E — interact / shove\n• R — return to start\n• Esc — release cursor";
+            string controls="• WASD — move\n• Shift — sprint\n• Space — jump\n• Hold RMB — grasp and guide water; release to let go\n• Mouse — guide water horizontally / vertically\n• Scroll — push / pull water\n• F — freeze / melt ice\n• E — interact / shove\n• R — return to start\n• Esc — release cursor";
             float width = Mathf.Min(460, Screen.width - 32);
             float height = controlsStyle.CalcHeight(new GUIContent(controls), width);
             GUI.Box(new Rect(8, 8, width + 16, height + 16), GUIContent.none);

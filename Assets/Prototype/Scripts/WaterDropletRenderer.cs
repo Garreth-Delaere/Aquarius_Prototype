@@ -174,7 +174,9 @@ namespace Aquarius.Prototype
         readonly Mesh mesh;readonly MeshRenderer renderer;
         readonly Vector3[] vertices=new Vector3[Rings*Sides+2],normals=new Vector3[Rings*Sides+2],centres=new Vector3[Rings];
         readonly float[] radii=new float[Rings];
+        readonly Vector3[] ringSides=new Vector3[Rings],ringTangents=new Vector3[Rings];bool ringReady;
         public bool Visible=>renderer!=null&&renderer.enabled;
+        Vector3 frameSide,frameForward=Vector3.forward,frameTail=Vector3.forward;bool frameReady,tailReady;
         public int TriangleCount=>768;
         public LeadingSurface(Transform parent,Material material){
             var old=parent.Find("Pooled flowing water ribbon - visual only");if(old!=null){old.gameObject.SetActive(false);var oldMesh=old.GetComponent<MeshFilter>().sharedMesh;if(Application.isPlaying){UnityEngine.Object.Destroy(oldMesh);UnityEngine.Object.Destroy(old.gameObject);}else{UnityEngine.Object.DestroyImmediate(oldMesh);UnityEngine.Object.DestroyImmediate(old.gameObject);}}
@@ -201,6 +203,8 @@ namespace Aquarius.Prototype
             float roundRadius=Mathf.Pow(Mathf.Max(.000001f,volume)*3/(4*Mathf.PI),1f/3);
             float blend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(roundRadius*1.5f,roundRadius*4,length));
             var forward=stream.ControlledCentre(0)-stream.ControlledCentre(.15f);if(forward.sqrMagnitude<.00001f)forward=velocity.sqrMagnitude>.01f?velocity:Vector3.forward;forward.Normalize();
+            float frameDt=Application.isPlaying?Mathf.Max(0,Time.deltaTime):1f/60;
+            if(frameReady)forward=Vector3.RotateTowards(frameForward,forward,40*blend*frameDt,0);frameForward=forward;frameReady=true;
             float integral=0;for(int k=1;k<Rings;k++)integral+=Vector3.Distance(centres[k-1],centres[k])*Mathf.PI*(radii[k-1]*radii[k-1]+radii[k]*radii[k])*.5f;
             float scale=Mathf.Sqrt(volume/Mathf.Max(.00001f,integral));
             for(int k=0;k<Rings;k++)radii[k]*=scale;
@@ -208,17 +212,22 @@ namespace Aquarius.Prototype
             // longitudinal round caps rather than inflating coincident rings into flat discs.
             float nose=radii[3],tip=radii[Rings-4];var noseCentre=centres[3];var tailCentre=centres[Rings-4];
             var tailDirection=centres[Rings-5]-tailCentre;if(tailDirection.sqrMagnitude<.000001f)tailDirection=forward;tailDirection.Normalize();
+            if(tailReady)tailDirection=Vector3.RotateTowards(frameTail,tailDirection,40*blend*frameDt,0);frameTail=tailDirection;tailReady=true;
             for(int k=0;k<3;k++){float a=k/3f*Mathf.PI*.5f;centres[k]=noseCentre+forward*(nose*Mathf.Cos(a));radii[k]=nose*Mathf.Sin(a);int j=Rings-1-k;centres[j]=tailCentre-tailDirection*(tip*Mathf.Cos(a));radii[j]=tip*Mathf.Sin(a);}
             for(int k=0;k<Rings;k++){float a=k/(float)(Rings-1)*Mathf.PI;centres[k]=Vector3.Lerp(centre+forward*(roundRadius*Mathf.Cos(a)),centres[k],blend);radii[k]=Mathf.Max(.001f,Mathf.Lerp(roundRadius*Mathf.Sin(a),radii[k],blend));}
-            var lastSide=Vector3.zero;
+            var lastSide=frameSide;
             for(int k=0;k<Rings;k++){
                 int a=Mathf.Max(0,k-1),b=Mathf.Min(Rings-1,k+1);var tangent=centres[b]-centres[a];if(tangent.sqrMagnitude<.000001f)tangent=-forward;tangent.Normalize();
-                var side=Vector3.ProjectOnPlane(lastSide,tangent);if(side.sqrMagnitude<.001f)side=Vector3.Cross(Mathf.Abs(tangent.y)>.94f?Vector3.right:Vector3.up,tangent);side.Normalize();lastSide=side;var up=Vector3.Cross(tangent,side);
+                Vector3 side;
+                if(ringReady){tangent=Vector3.RotateTowards(ringTangents[k],tangent,24*frameDt,0);side=Quaternion.FromToRotation(ringTangents[k],tangent)*ringSides[k];}
+                else side=Vector3.ProjectOnPlane(lastSide,tangent);
+                side=Vector3.ProjectOnPlane(side,tangent);if(side.sqrMagnitude<.001f)side=Vector3.Cross(Mathf.Abs(tangent.y)>.94f?Vector3.right:Vector3.up,tangent);side.Normalize();
+                ringSides[k]=side;ringTangents[k]=tangent;if(k==0)frameSide=side;lastSide=side;var up=Vector3.Cross(tangent,side);
                 float slope=(radii[b]-radii[a])/Mathf.Max(.001f,Vector3.Distance(centres[b],centres[a]));
                 for(int j=0;j<Sides;j++){float angle=j*Mathf.PI*2/Sides;var radial=side*Mathf.Cos(angle)+up*Mathf.Sin(angle);int i=k*Sides+j;vertices[i]=owner.InverseTransformPoint(centres[k]+radial*radii[k]);normals[i]=owner.InverseTransformDirection((radial-tangent*slope).normalized);}
             }
             vertices[Rings*Sides]=owner.InverseTransformPoint(centres[0]);vertices[Rings*Sides+1]=owner.InverseTransformPoint(centres[Rings-1]);normals[Rings*Sides]=owner.InverseTransformDirection(forward);normals[Rings*Sides+1]=owner.InverseTransformDirection(-forward);
-            mesh.vertices=vertices;mesh.normals=normals;mesh.RecalculateBounds();renderer.enabled=true;
+            ringReady=true;mesh.vertices=vertices;mesh.normals=normals;mesh.RecalculateBounds();renderer.enabled=true;
         }
         public void Hide(){if(renderer!=null)renderer.enabled=false;}
         public void Dispose(){if(mesh==null)return;if(Application.isPlaying)UnityEngine.Object.Destroy(mesh);else UnityEngine.Object.DestroyImmediate(mesh);}

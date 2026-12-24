@@ -57,7 +57,7 @@ namespace Aquarius.Prototype
             lastMoveHadGround=(flags&CollisionFlags.Below)!=0;
             if (!lastMoveHadGround) return false;
             float impact=peakDownwardSpeed;peakDownwardSpeed=0;
-            if(previouslyGrounded && impact<=safeImpactSpeed)return false;
+            if(previouslyGrounded)return false; // Sustained contact is not a new landing.
             LandingCount++;LastImpactSpeed=impact;
             LastLandingSeverity=Mathf.Pow(Mathf.InverseLerp(safeImpactSpeed,Mathf.Max(safeImpactSpeed+.1f,lethalImpactSpeed),impact),severityExponent);
             LastLandingProtected=false;

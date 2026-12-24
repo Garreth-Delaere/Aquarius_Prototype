@@ -32,6 +32,8 @@ namespace Aquarius.Prototype {
    if(!Validate()||dt<=0)return;
    if(!guideReady){priorGuide=point;guideReady=true;return;}
    var velocity=(point-priorGuide)/Mathf.Max(.001f,dt);priorGuide=point;
+   // Player translation still moves the water visually, but does not count as deliberate offensive work.
+   if(motor!=null)velocity-=motor.LocomotionVelocity;
    if(velocity.sqrMagnitude>.0625f){workVelocity=velocity;workAge=0;}
   }
   void LateUpdate(){Sample(Time.unscaledDeltaTime);}
@@ -53,7 +55,10 @@ namespace Aquarius.Prototype {
     bool freshWork=workAge<=elapsed*1.1f;
     bool continuingWork=(freshWork||workAge<=1/Mathf.Max(.1f,samplingResponsiveness))&&Vector3.Dot(workVelocity,BodyVelocity)>0&&workVelocity.magnitude>=Mathf.Max(.25f,BodyVelocity.magnitude*.5f);
     bool accelerating=Vector3.Dot(RecentAcceleration,BodyVelocity)>.1f;
-    float generated=Mathf.Min(MeasuredMomentum,physical);
+    // Credit is bounded by the deliberate guide work that created it. This prevents
+    // a tiny correction or a scroll follower from being promoted into a full-power strike.
+    float workFraction=Mathf.Clamp01(Mathf.InverseLerp(1.5f,8f,workVelocity.magnitude));
+    float generated=Mathf.Min(MeasuredMomentum,physical)*workFraction;
     if(continuingWork&&(freshWork||accelerating)&&generated>=minimumMeaningfulMomentum&&generated>=credit){credit=generated;creditAge=0;ManualWorkVersion++;}
    }
    float feedback=active?Mathf.Max(AvailableOffensiveIntensity,Mathf.Min(PhysicalIntensity,movement.CurrentTransferPower)):AvailableOffensiveIntensity;CurrentOffensiveIntensity=Mathf.Lerp(CurrentOffensiveIntensity,feedback,1-Mathf.Exp(-Mathf.Max(.1f,samplingResponsiveness)*elapsed));

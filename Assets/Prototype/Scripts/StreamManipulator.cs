@@ -122,7 +122,7 @@ namespace Aquarius.Prototype
         DirectedWaterMovement targetControl;
         // Historical API name for the modern RMB/F/E control set; no target-lock state.
         public bool TargetControlActive{get{if(targetControl==null)targetControl=GetComponent<DirectedWaterMovement>();return targetControl!=null;}}
-        public string FreezeControl=>"F";
+        public string FreezeControl=>"LMB";
         public string DrawControl=>"HOLD RMB";
         public bool IsGraspHeld {get;private set;}
         bool graspNeedsRelease;
@@ -137,7 +137,7 @@ namespace Aquarius.Prototype
             if (!wasCaptured) { wasCaptured = true; return; }
             if (Keyboard.current != null && Keyboard.current.backspaceKey.wasPressedThisFrame) { completeFreeze=false;StopGuided();IsFreezingInputHeld=false;UpdateIceHighlight(null);water.ResetWater(); ResetSourceDraws(); ResetHeldWaterOffset(); return; }
             if (Keyboard.current != null && Keyboard.current.rKey.wasPressedThisFrame) { completeFreeze=false;StopGuided(); IsFreezingInputHeld=false;UpdateIceHighlight(null);water.Release(); ResetHeldWaterOffset(); return; }
-            ProcessGraspInput(Mouse.current.rightButton.isPressed,Keyboard.current!=null&&Keyboard.current.fKey.wasPressedThisFrame,
+            ProcessGraspInput(Mouse.current.rightButton.isPressed,Mouse.current.leftButton.wasPressedThisFrame,
                 Mouse.current.delta.ReadValue(),Mouse.current.scroll.ReadValue().y,Time.unscaledDeltaTime,
                 portableWater!=null&&portableWater.DrawKeyHeld,portableWater!=null&&portableWater.RefillKeyHeld);
         }
@@ -150,7 +150,7 @@ namespace Aquarius.Prototype
             if(ExternalInputBlocked){completeFreeze=false;targetControl?.Cancel();water.Release();portableWater?.CancelInput();return;}
             if(targetControl==null)targetControl=GetComponent<DirectedWaterMovement>();targetControl?.Validate();if(refill)targetControl?.Cancel();
             if(freezePressed){if(water.IsHeld){frozenGuide=water.SmoothedTarget;frozenGuideReady=true;graspNeedsRelease=graspHeld;}targetControl?.Cancel();ProcessPrimaryClick();}
-            // F commits the existing progressive freeze. Keeping RMB down after completion never auto-draws another body.
+            // LMB commits the existing progressive freeze. Keeping RMB down after completion never auto-draws another body.
             if(!graspHeld&&!CompleteFreezeActive){water.Release();targetControl?.Cancel();ResetHeldWaterOffset();ProcessGameplayInput(false,false,false,raw,wheel,dt,false);return;}
             bool acquire=graspHeld&&!water.IsHeld&&!completeFreeze&&!graspNeedsRelease;
             ProcessGameplayInput((graspHeld&&!graspNeedsRelease)||water.IsHeld&&graspHeld||completeFreeze||draw,acquire,false,raw,wheel,dt,completeFreeze,draw,refill);
@@ -292,13 +292,17 @@ namespace Aquarius.Prototype
                 if(momentum==null)momentum=GetComponent<WaterMomentum>();if(momentum!=null)momentum.RecordGuide(CenteredManipulationTarget,dt);
                 water.SetPrecisionControl(FocusActive);
                 if(!CompleteFreezeActive&&IsGraspHeld&&targetControl!=null)targetControl.UpdateAimGuidance(ManipulationTarget,dt);
-                if(!CompleteFreezeActive&&TargetControlActive&&targetControl.ResolveGuide(ManipulationTarget,dt,out var directedGuide))
+                Vector3 directedGuide=ManipulationTarget;bool directed=!CompleteFreezeActive&&TargetControlActive&&targetControl.ResolveGuide(ManipulationTarget,dt,out directedGuide);
+                var bodyController=GetComponent<CharacterController>();
+                bool cursorMoving=pointerDelta.sqrMagnitude>.0001f||Mathf.Abs(wheel)>.001f||Mathf.Abs(DepthVelocity)>.05f||(bodyController!=null&&bodyController.velocity.sqrMagnitude>.01f);
+                water.SetCursorFollowing(!directed,!CompleteFreezeActive,cursorMoving);
+                if(directed)
                 {
                     water.SetDirectedFollowResponse(targetControl.directedFollowerResponsiveness);
                     water.SetTarget(directedGuide,targetControl.MotionStrength(Mathf.Max(swipe,scrollIntent)),Vector3.Distance(view.transform.position,directedGuide));
                 }
                 else {water.SetDirectedFollowResponse(0);water.SetTarget(ManipulationTarget,CompleteFreezeActive?0:Mathf.Max(swipe,scrollIntent),holdDistance);}
-                hint = "Hold RMB to guide water. F to freeze; aim at ice + F to melt.";
+                hint = "Hold RMB to guide water. LMB to freeze; aim at ice + LMB to melt.";
                 // F has priority above; acquisition and shooting never consume the same press.
                 if (legacyUtilities && shootPressed && guideHeld && heldAtStart && !bendPressed && water.Projectiles != null)
                     water.Projectiles.TryShoot(new Ray(view.transform.position, view.transform.forward));

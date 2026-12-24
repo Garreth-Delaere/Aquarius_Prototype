@@ -31,6 +31,8 @@ namespace Aquarius.Prototype
         public bool LeadingSurfaceVisible=>surface!=null&&surface.Visible;
         public int LeadingSurfaceTriangles=>surface!=null?surface.TriangleCount:0;
         LeadingSurface surface;
+        [Min(.25f)] public float maximumSurfaceConnection=1.2f;
+        public int SurfaceWaterCount {get;private set;}
         public WaterImpactTuning impactTuning;
         [HideInInspector] [Range(.5f,.95f)] public float leadingDetailScale=.72f;
         [HideInInspector] [Range(0,.5f)] public float leadingStretch=.24f;
@@ -117,14 +119,16 @@ namespace Aquarius.Prototype
                     randomSeed = (uint)(i + 1)
                 };
             }
-            int displayed=count;
-            if(leading&&leadingCount>=2){
+            int displayed=count;SurfaceWaterCount=0;
+            if(stream.SelectedCount>=4){SurfaceWaterCount=1;stream.TryGetControlledDroplet(0,out var prior);for(int slot=1;slot<stream.SelectedCount;slot++){stream.TryGetControlledDroplet(slot,out var d);if(d.grounded||(d.position-prior.position).sqrMagnitude>maximumSurfaceConnection*maximumSurfaceConnection)break;SurfaceWaterCount++;prior=d;}}
+
+            if(leading&&leadingCount>=2&&SurfaceWaterCount>=4){
                 if(surface==null)surface=new LeadingSurface(transform,material);
                 float radius=stream.dropletRadius*visualSizeMultiplier*heldScale;
                 LeadingVisualRadius=radius*Mathf.Max(2.2f,ribbonWidth*ribbonLeadingThickness);
-                surface.ShowResearch(stream,leadingCentre,leadingVelocity,radius,research.tailTaper,research.visualSmoothing,1);
-                int write=0;for(int read=0;read<count;read++){
-                    if(stream.IsControlledDrop(read)&&!stream.Droplets[read].grounded)continue;
+                surface.ShowResearch(stream,leadingCentre,leadingVelocity,radius,research.tailTaper,research.visualSmoothing,1,SurfaceWaterCount);
+                int write=0,slot=0;for(int read=0;read<count;read++){
+                    bool held=stream.IsControlledDrop(read);bool covered=held&&slot<SurfaceWaterCount;if(held)slot++;if(covered&&!stream.Droplets[read].grounded)continue;
                     buffer[write++]=buffer[read];
                 }displayed=write;
                 UpdateSpray(leadingCentre,leadingVelocity,momentum);
@@ -188,21 +192,22 @@ namespace Aquarius.Prototype
             var uv=new Vector2[vertices.Length];for(int k=0;k<Rings;k++)for(int j=0;j<Sides;j++)uv[k*Sides+j]=new Vector2(j/(float)Sides,k/(float)(Rings-1));
             mesh.vertices=vertices;mesh.normals=normals;mesh.uv=uv;mesh.triangles=indices;
         }
-        public void ShowResearch(WaterStream stream,Vector3 centre,Vector3 velocity,float unitRadius,float taper,float smoothing,float volumeFraction){
+        public void ShowResearch(WaterStream stream,Vector3 centre,Vector3 velocity,float unitRadius,float taper,float smoothing,float volumeFraction,int count=-1){
+            if(count<0)count=stream.SelectedCount;
             // Rounded cross sections follow the real water positions, without a separate spherical head.
             float length=0;
             for(int k=0;k<Rings;k++){
-                float t=k/(float)(Rings-1);var raw=stream.ControlledCentre(t);
-                var rounded=(stream.ControlledCentre(Mathf.Max(0,t-.025f))+raw*2+stream.ControlledCentre(Mathf.Min(1,t+.025f)))*.25f;
+                float t=k/(float)(Rings-1);var raw=stream.ControlledCentre(t,count);
+                var rounded=(stream.ControlledCentre(Mathf.Max(0,t-.025f),count)+raw*2+stream.ControlledCentre(Mathf.Min(1,t+.025f),count))*.25f;
                 centres[k]=Vector3.Lerp(raw,rounded,smoothing);if(k>0)length+=Vector3.Distance(centres[k-1],centres[k]);
                 // Smooth rounded end caps and a broad, continuously tapering front half.
                 float ends=Mathf.Min(Mathf.Sin(Mathf.Min(1,t/.09f)*Mathf.PI*.5f),Mathf.Sin(Mathf.Min(1,(1-t)/.09f)*Mathf.PI*.5f));
                 radii[k]=Mathf.Max(.001f,Mathf.Lerp(1,taper,Mathf.SmoothStep(0,1,t))*ends);
             }
-            float volume=stream.SelectedCount*(4*Mathf.PI/3)*Mathf.Pow(unitRadius*.65f,3)*volumeFraction;
+            float volume=count*(4*Mathf.PI/3)*Mathf.Pow(unitRadius*.65f,3)*volumeFraction;
             float roundRadius=Mathf.Pow(Mathf.Max(.000001f,volume)*3/(4*Mathf.PI),1f/3);
             float blend=Mathf.SmoothStep(0,1,Mathf.InverseLerp(roundRadius*1.5f,roundRadius*4,length));
-            var forward=stream.ControlledCentre(0)-stream.ControlledCentre(.15f);if(forward.sqrMagnitude<.00001f)forward=velocity.sqrMagnitude>.01f?velocity:Vector3.forward;forward.Normalize();
+            var forward=stream.ControlledCentre(0,count)-stream.ControlledCentre(.15f,count);if(forward.sqrMagnitude<.00001f)forward=velocity.sqrMagnitude>.01f?velocity:Vector3.forward;forward.Normalize();
             float frameDt=Application.isPlaying?Mathf.Max(0,Time.deltaTime):1f/60;
             if(frameReady)forward=Vector3.RotateTowards(frameForward,forward,40*blend*frameDt,0);frameForward=forward;frameReady=true;
             float integral=0;for(int k=1;k<Rings;k++)integral+=Vector3.Distance(centres[k-1],centres[k])*Mathf.PI*(radii[k-1]*radii[k-1]+radii[k]*radii[k])*.5f;
@@ -215,14 +220,14 @@ namespace Aquarius.Prototype
             if(tailReady)tailDirection=Vector3.RotateTowards(frameTail,tailDirection,40*blend*frameDt,0);frameTail=tailDirection;tailReady=true;
             for(int k=0;k<3;k++){float a=k/3f*Mathf.PI*.5f;centres[k]=noseCentre+forward*(nose*Mathf.Cos(a));radii[k]=nose*Mathf.Sin(a);int j=Rings-1-k;centres[j]=tailCentre-tailDirection*(tip*Mathf.Cos(a));radii[j]=tip*Mathf.Sin(a);}
             for(int k=0;k<Rings;k++){float a=k/(float)(Rings-1)*Mathf.PI;centres[k]=Vector3.Lerp(centre+forward*(roundRadius*Mathf.Cos(a)),centres[k],blend);radii[k]=Mathf.Max(.001f,Mathf.Lerp(roundRadius*Mathf.Sin(a),radii[k],blend));}
-            var lastSide=frameSide;
+            var lastSide=frameSide;Vector3 priorTangent=Vector3.zero;
             for(int k=0;k<Rings;k++){
                 int a=Mathf.Max(0,k-1),b=Mathf.Min(Rings-1,k+1);var tangent=centres[b]-centres[a];if(tangent.sqrMagnitude<.000001f)tangent=-forward;tangent.Normalize();
                 Vector3 side;
-                if(ringReady){tangent=Vector3.RotateTowards(ringTangents[k],tangent,24*frameDt,0);side=Quaternion.FromToRotation(ringTangents[k],tangent)*ringSides[k];}
+                if(k>0){side=(Vector3.Dot(priorTangent,tangent)<-.999f?Quaternion.AngleAxis(180,lastSide):Quaternion.FromToRotation(priorTangent,tangent))*lastSide;}
                 else side=Vector3.ProjectOnPlane(lastSide,tangent);
                 side=Vector3.ProjectOnPlane(side,tangent);if(side.sqrMagnitude<.001f)side=Vector3.Cross(Mathf.Abs(tangent.y)>.94f?Vector3.right:Vector3.up,tangent);side.Normalize();
-                ringSides[k]=side;ringTangents[k]=tangent;if(k==0)frameSide=side;lastSide=side;var up=Vector3.Cross(tangent,side);
+                ringSides[k]=side;ringTangents[k]=tangent;if(k==0)frameSide=side;lastSide=side;priorTangent=tangent;var up=Vector3.Cross(tangent,side);
                 float slope=(radii[b]-radii[a])/Mathf.Max(.001f,Vector3.Distance(centres[b],centres[a]));
                 for(int j=0;j<Sides;j++){float angle=j*Mathf.PI*2/Sides;var radial=side*Mathf.Cos(angle)+up*Mathf.Sin(angle);int i=k*Sides+j;vertices[i]=owner.InverseTransformPoint(centres[k]+radial*radii[k]);normals[i]=owner.InverseTransformDirection((radial-tangent*slope).normalized);}
             }

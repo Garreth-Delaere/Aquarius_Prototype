@@ -15,6 +15,7 @@ namespace Aquarius.Prototype
         public Renderer bodyRenderer;
         public Transform ash;
         [Min(1)] public int health = 100;
+        [Tooltip("Configurable health multiplier for the current population balance pass.")][Min(.1f)] public float healthMultiplier=1.5f;
         public enum MeleeVariant { Standard, Small, Large }
         [Header("Melee identity — values are authored per pooled actor")]
         public MeleeVariant meleeVariant;
@@ -47,6 +48,7 @@ namespace Aquarius.Prototype
         public float AttackExecutionPose=>Mathf.Clamp01(attackExecutionRemaining/Mathf.Max(.05f,attackExecutionDuration));
         [Header("Aggregated liquid damage - no water expenditure")]
         [Min(0)] public float slowLiquidDamage=14,strongLiquidDamage=27;
+        [Tooltip("Damage multiplier for low-intensity contacts below the solid impact threshold.")][Range(.1f,1f)] public float weakLiquidDamageMultiplier=.35f;
         [Min(.1f)] public float liquidDamageInterval=.12f;
         [HideInInspector,Min(.1f)] public float minimumDamageSpeed=2.2f;
         [Range(30,150)] [HideInInspector] public float redirectAttackAngle=55;
@@ -215,7 +217,7 @@ namespace Aquarius.Prototype
             if (!initialized) return;
             body.enabled = false; transform.SetPositionAndRotation(spawn, rotation); body.enabled = true;
             attackExecutionRemaining=0;locomotion?.ResetMotion();LastImpactTier=WaterImpactTier.Weak;
-            RemainingHealth = health; Active = false; LiquidImpactCount = FreezeHitCount = LastLiquidContacts = 0;
+            RemainingHealth = health*Mathf.Max(.1f,healthMultiplier); Active = false; LiquidImpactCount = FreezeHitCount = LastLiquidContacts = 0;
             ClearRestraint(false);thawGraceRemaining=0;TacticalFreezeCount=HardImpactCount=0;IsWaterborne=false;WaterLaunchCount=WaterLandingCount=0;launchAge=0;
             incomingImpact?.Reset();lastFreezeAction = -1;
             waterBalance=waterBalanceClock=shoveFollowupRemaining=knockdownRemaining=knockdownProtection=0;
@@ -438,7 +440,9 @@ namespace Aquarius.Prototype
             }
             if(strike){
                 incomingImpact.CommitDamage();damageClock=liquidDamageInterval;LiquidDamageCount++;
-                LastImpactTier=ClassifyImpact(magnitude);RemainingHealth=Mathf.Max(0,RemainingHealth-DamageForSpeed(magnitude));
+                LastImpactTier=ClassifyImpact(magnitude);float damage=DamageForSpeed(magnitude);
+                if(magnitude<Mathf.Lerp(MinimumImpactSpeed,SolidImpactSpeed,.25f))damage*=Mathf.Clamp01(weakLiquidDamageMultiplier);
+                RemainingHealth=Mathf.Max(0,RemainingHealth-damage);
                 if(!Defeated)appearance?.PlayDamage(LastImpactTier==WaterImpactTier.Weak?WitheredSoundscape.Sound.Twig:WitheredSoundscape.Sound.Fracture,LastImpactTier==WaterImpactTier.Weak?.4f:LastImpactTier==WaterImpactTier.Solid?.7f:1);
                 feedback?.WaterStrike(point,motion,LastImpactTier,config);
                 flash=config.flashDuration;attackClock=attackExecutionRemaining=0;recovering=false;

@@ -39,6 +39,8 @@ namespace Aquarius.Prototype
         [Header("Magic ice hover")]
         [Range(0f, 0.1f)] public float hoverAmplitude = 0.06f;
         [Min(0f)] public float hoverFrequency = 0.35f;
+        [Tooltip("Strength of the cool tint applied as the physical ice volume melts.")]
+        [Range(.35f,1f)] public float meltReadability=.85f;
         [Tooltip("Surface contact tolerance in metres. Floors, walls and grounded ice connections stop hover.")]
         [Range(0.001f, 0.05f)] public float anchorContactTolerance = 0.02f;
         [Header("Guided ribbon continuity")]
@@ -106,7 +108,7 @@ namespace Aquarius.Prototype
             guidedRingSpacing=template.guidedRingSpacing;guidedBankStrength=template.guidedBankStrength;guidedMaximumBankAngle=template.guidedMaximumBankAngle;guidedBankChangePerMetre=template.guidedBankChangePerMetre;
             guidedWidthVariation=template.guidedWidthVariation;guidedEdgeIrregularity=template.guidedEdgeIrregularity;
             allowUnderfootFreezing = template.allowUnderfootFreezing; maximumUnderfootLift = template.maximumUnderfootLift; underfootClearance = template.underfootClearance;
-            hoverAmplitude = template.hoverAmplitude; hoverFrequency = template.hoverFrequency; anchorContactTolerance = template.anchorContactTolerance;
+            hoverAmplitude = template.hoverAmplitude; hoverFrequency = template.hoverFrequency; meltReadability=template.meltReadability; anchorContactTolerance = template.anchorContactTolerance;
             minimumPlatformWidth=template.minimumPlatformWidth;maximumPlatformWidth=template.maximumPlatformWidth;sideFlare=template.sideFlare;
             iceMaterial = template.iceMaterial; dropletsPerSection = template.dropletsPerSection;
             surfacePadding = template.surfacePadding; thickness = template.thickness;
@@ -471,7 +473,7 @@ namespace Aquarius.Prototype
             if(iceRenderer==null || (!wasWarning && fraction<=0))return;
             if(fraction<=0){iceRenderer.SetPropertyBlock(null);wasWarning=false;return;}
             if(warningProperties==null)warningProperties=new MaterialPropertyBlock();
-            Color color=Color.Lerp(originalColor,new Color(.3f,.67f,.8f,originalColor.a),Mathf.Clamp01(fraction)*.65f);color.a=originalColor.a;
+            Color color=Color.Lerp(originalColor,new Color(.3f,.67f,.8f,originalColor.a),Mathf.Clamp01(fraction)*Mathf.Clamp01(meltReadability));color.a=originalColor.a;
             warningProperties.SetColor(BaseColorId,color);warningProperties.SetColor(ColorId,color);iceRenderer.SetPropertyBlock(warningProperties);wasWarning=true;
         }
         public void Clear()

@@ -84,6 +84,8 @@ namespace Aquarius.Prototype
         public bool ExternalInputBlocked { get => externalInputBlocked || (combat != null && combat.IsDead); set => externalInputBlocked=value; }
         public bool SprintRequested { get; private set; }
         public float HorizontalSpeed=>horizontalVelocity.magnitude;
+        // Measured capsule translation used by systems that must distinguish locomotion from deliberate gestures.
+        public Vector3 LocomotionVelocity=>actualHorizontalVelocity;
         public float DownwardSpeed => Mathf.Max(0,-verticalVelocity);
         public bool IsClimbing => ledge != null && ledge.IsClimbing;
         public int JumpCount { get; private set; }
@@ -267,6 +269,13 @@ namespace Aquarius.Prototype
             if(IsSliding)fallDamage?.CancelFall();else fallDamage?.TrackDescent(verticalVelocity);
             Vector3 beforeMove = transform.position;
             Vector3 planar=horizontalVelocity;if(defence!=null&&defence.DodgeVelocityForStep(dt,out var dodgeVelocity))planar=dodgeVelocity;
+            // Forward pressure against a steep face must not balance gravity and pin
+            // a falling capsule. Reuse the current support probe; preserve lateral steering.
+            if(!grounded&&verticalVelocity<0&&HasGroundProbe&&Vector3.Angle(normal,Vector3.up)>ordinaryLimit+.5f){
+                var wallNormal=Vector3.ProjectOnPlane(normal,Vector3.up).normalized;
+                planar-=wallNormal*Mathf.Min(0,Vector3.Dot(planar,wallNormal));
+                planar+=Vector3.ProjectOnPlane(Vector3.down,normal).normalized*slideSpeed;
+            }
             CollisionFlags flags = controller.Move((planar + Vector3.up * verticalVelocity + combatImpulse) * dt);
             combatImpulse=Vector3.MoveTowards(combatImpulse,Vector3.zero,12*dt);
             groundedLastMove=(flags&CollisionFlags.Below)!=0;

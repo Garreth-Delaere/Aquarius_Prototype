@@ -17,7 +17,7 @@ namespace Aquarius.Prototype
         public Transform[] entryStarts,entryCrests,entryLandings;
         [Tooltip("Prefer authored cliff entrances ahead towards the fountain, independent of camera facing.")]
         public bool preferForwardArrivals;
-        [Range(1,24)] public int maximumActive=12;
+        [Range(1,32)] public int maximumActive=24;
         [Range(.2f,1)] public float offscreenSpeedMultiplier=.6f;
         [Min(.1f)] public float pursuitSpeedResponsiveness=3;
         [Min(2)] public float closeThreatDistance=3.5f;
@@ -36,7 +36,7 @@ namespace Aquarius.Prototype
         public const string FirstWarning="Oh no... I was afraid this was going to happen...";
         public const string DarknessWarning="It's getting dark. The Withers will come out again.";
         public const string WaterAdvice="Strike with moving water. Faster sweeps hit harder; reverse for another strike.\nFreeze them in place when you need breathing room!";
-        public string CombatWaterAdvice=>story!=null&&story.bending.TargetControlActive?"Hold RMB and guide moving water towards an orange Withered.\nPress F to freeze them when you need breathing room!":WaterAdvice;
+        public string CombatWaterAdvice=>story!=null&&story.bending.TargetControlActive?"Hold RMB and guide moving water towards an orange Withered.\nPress LMB to freeze them when you need breathing room!":WaterAdvice;
         public bool DarknessWarningIssued {get;private set;}
         public float NightProgress {get;private set;}
         public float ProgressionPressure {get;private set;}

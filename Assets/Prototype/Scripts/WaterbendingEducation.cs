@@ -113,7 +113,7 @@ namespace Aquarius.Prototype
             {supportTime+=dt;if(supportTime>=iceSupportTime)Supported=true;}else supportTime=0;
             bool firstMelt=!ManuallyMelted&&bending.MeltCount>meltStart&&water.ManualMeltRecoveredTotal>recoveredStart;
             ManuallyMelted|=firstMelt;
-            if(firstMelt){temporaryAge=0;TemporaryIceIntroduced=true;story.ShowCompanionRemark("The ice will also melt slowly over time.",temporaryExplanationTime);}
+            if(firstMelt){temporaryAge=0;TemporaryIceIntroduced=true;story.ShowCompanionRemark("Don't forget that your ice will melt over time.",temporaryExplanationTime);}
 
             Lesson next=firstMelt?Lesson.TemporaryIce:!Acquired?Lesson.Draw:!Sculpted?Lesson.Sculpt:!MomentumIntroduced?Lesson.MomentumPractice:!DistanceAdjusted?Lesson.Distance:!Constructed?Lesson.Freeze:!Supported?Lesson.StandOnIce:!ManuallyMelted?Lesson.Melt:Lesson.TemporaryIce;
             if(next==Lesson.TemporaryIce)
@@ -141,7 +141,7 @@ namespace Aquarius.Prototype
                 case Lesson.Freeze:return ("You can freeze it with "+bending.FreezeControl+".");
                 case Lesson.StandOnIce:return null;
                 case Lesson.Melt:return bending.water.FrozenCount==0?"Draw and freeze a small shape.":("Aim at ice and press "+bending.FreezeControl+" to melt it.");
-                case Lesson.TemporaryIce:return "The ice will also melt slowly over time.";
+                case Lesson.TemporaryIce:return "Don't forget that your ice will melt over time.";
                 default:return null;
             }
         }

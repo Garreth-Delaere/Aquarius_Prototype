@@ -1,8 +1,26 @@
 # Aquarius Prototype
 
-Current playtest: [Core Mechanics10D-B — natural momentum dissipation](Assets/Prototype/CORE_MECHANICS_10D_B.md), awaiting human approval. Energetic freeform motion carries through the live guide and curves back as physical momentum dissipates. Calm precision, hold-RMB grasp, aim-driven combat, F construction and actual-speed tail recollection are preserved.
+Current playtest: [Farhan Task 01](Assets/Prototype/FARHAN_TASK_01.md), awaiting human approval. Stranded water detaches without losing physical units, separated clusters no longer produce stretched ribbon bridges, and jumping/holding into steep walls no longer produces endless landing dust or persistent wall sticking in the reproduced cases. Approved cursor following is unchanged.
 
-After compilation reopen Valley01. **Aquarius → Core10D-B → Select freeform settling** selects WaterStream. Tune Natural Freeform Follow Through, Residual Damping0.55 and Momentum Decay1.25/s; disabling the first restores incoming settling.23 focused and29 combat/grasp checks pass; human feel remains to evaluate. Runtime change is localized to WaterStream; no scene, camera, targeting, scroll, damage, rendering or audio changes. Recoverable checkpoint and source archive retained. No next task, commit or push.
+Reopen the scene after compilation. Focused integrity, freeze/melt, collision, contact-damage and native jump/wall tests passed. [Development queue](Assets/Prototype/FARHAN_PLAYTEST_QUEUE.md): Tasks 02–10 remain pending. Recovery checkpoint preserved; no commit/push.
+
+Earlier iteration notes follow:
+
+Current playtest: [Return to Basics — Phase A.3](Assets/Prototype/RETURN_TO_BASICS_PHASE_A_3.md), awaiting human approval. The approved A.2 is recoverably preserved. A short final approach reaches the manipulation position before its broad, diminishing circles, without stopping and relaunching. Maximum radius 2.2m, duration 7s and 3.5 turns remain.
+
+Stop Play, compile and reopen the scene. **Aquarius → Return to basics → Select cursor guidance** selects the settings. Scripted actual-water arrival, curvature, interruption and preservation checks passed. Calm following and the tested scroll path are unchanged. Phase B and all other queued work remain paused. No commit/push.
+
+Earlier iteration notes follow:
+
+Current playtest: [Return to Basics — Phase A.2](Assets/Prototype/RETURN_TO_BASICS_PHASE_A_2.md), awaiting human approval. Incoming vertical/diagonal gestures now enter a stable gesture-aligned circle, without a short bend into the horizontal plane. First revolutions are broader: maximum radius 2.2m, duration 7s; 3.5 turns, 0.14s lag and 2m/s threshold unchanged.
+
+Stop Play, compile and reopen the scene. **Aquarius → Return to basics → Select cursor guidance** selects the existing settings. Scripted actual-droplet comparisons, freezing, collision, recollection and quantity checks passed. The inherited brief circular-fixture droplet reversal remains documented. Recovery checkpoints preserved; subsequent work paused. No commit/push.
+
+Earlier iteration notes follow:
+
+Current playtest: [Return to Basics — Phase A.1](Assets/Prototype/RETURN_TO_BASICS_PHASE_A_1.md), awaiting human approval. Phase A is approved. Larger, longer diminishing circles now join directly from incoming movement without a pre-entry stop. Calm following is unchanged.
+
+Stop Play, compile and reopen the scene. **Aquarius → Return to basics → Select cursor guidance** selects the existing settings. Maximum radius 1.1m, duration 4.2s, turns 3.5; lag 0.14s and minimum speed 2m/s unchanged. Focused scripted comparisons and preservation checks passed. Phase B remains pending. Recovery archives preserved; no commit/push.
 
 Earlier approved baseline notes follow:
 

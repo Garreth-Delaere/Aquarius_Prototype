@@ -16389,7 +16389,7 @@ MonoBehaviour:
   - {fileID: 2073294647}
   - {fileID: 1061147847}
   preferForwardArrivals: 1
-  maximumActive: 16
+  maximumActive: 24
   offscreenSpeedMultiplier: 0.6
   pursuitSpeedResponsiveness: 3
   closeThreatDistance: 3.5

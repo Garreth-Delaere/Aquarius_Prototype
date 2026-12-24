@@ -81,14 +81,14 @@ namespace Aquarius.Prototype
         [Range(1f, 4f)] public float fastFollowBoost = 3f;
         [Tooltip("Leading-section response toward the cursor. Zero restores the earlier head feel; tail forces are unchanged.")]
         [Range(0f, 30f)] public float headResponsiveness = 0f;
-        [Header("Freeform momentum settling")]
-        [Tooltip("Allow energetic freeform water to carry through its guide before settling. Disable before Play for the incoming comparison.")]
-        public bool naturalFreeformFollowThrough=true;
-        [Tooltip("Energetic guide damping ratio and leading-body drag fraction; calm guidance is unchanged.")]
-        [Range(.35f,.95f)] public float freeformResidualDamping=.55f;
-        [Tooltip("Decay per second of the residual energy envelope and inherited speed allowance.")]
-        [Range(.5f,6)] public float freeformMomentumDecay=1.25f;
-        float freeformEnergy,freeformBlend;Vector3 freeformRequest;bool freeformRequestReady;
+        [Header("Phase A — simple cursor guidance")]
+        public WaterCursorMotion cursorMotion=new WaterCursorMotion();
+        bool cursorFollowing=true,cursorCirculation=true,cursorIntentExplicit,cursorIntent;
+        Vector3 lastCursorRequest;bool cursorRequestReady;
+        public void SetCursorFollowing(bool enabled,bool allowCirculation,bool moving){
+            if(enabled&&!cursorFollowing){if(LeadingMotion(out var p,out var v,out _)){cursorMotion.Reset(p,v);guidedTarget=p;followVelocity=v;}else cursorMotion.Clear();}
+            cursorFollowing=enabled;cursorCirculation=allowCirculation;cursorIntent=moving;cursorIntentExplicit=true;
+        }
         public Vector3 SmoothedTarget => guidedTarget;
         [Header("Continuous tail-to-tip freezing")]
         public bool enableProgressiveFreezing = true;
@@ -109,6 +109,10 @@ namespace Aquarius.Prototype
         public int PartialStructureCount { get; private set; }
         public string PartialFreezeMessage { get; private set; }
         float nextPartialFreezeTime;
+        [Header("Stranded-water recovery")]
+        [Min(.25f)] public float strandedDistance=1.2f;
+        [Min(.1f)] public float strandedDelay=.65f;
+        [Min(0)] public float detachedRejoinDelay=.5f;
         [Header("World collision")]
         public LayerMask environmentMask = ~0;
         public Transform ignoredPlayer;
@@ -140,6 +144,7 @@ namespace Aquarius.Prototype
         public struct Droplet
         {
             internal Vector3 laneSide;
+            internal float strandedAge,rejoinDelay;internal bool obstructed;
             public Vector3 position, velocity;
             internal uint impactId; // Stable through list compaction, freezing and melting; not physical quantity.
             // Read-only contact history: preserve incoming motion before collision projects it away.
@@ -201,9 +206,10 @@ namespace Aquarius.Prototype
             return false;
         }
         // A small local average for the cosmetic leading surface; no simulation state changes.
-        public Vector3 ControlledCentre(float fraction){
-            if(selected.Count==0)return guidedTarget;float index=Mathf.Clamp01(fraction)*(selected.Count-1);int lower=Mathf.FloorToInt(index);float t=index-lower;Vector3 point=Vector3.zero;
-            for(int j=-2;j<=2;j++){int a=Mathf.Clamp(lower+j,0,selected.Count-1),b=Mathf.Clamp(lower+j+1,0,selected.Count-1);point+=Vector3.Lerp(droplets[selected[a]].position,droplets[selected[b]].position,t);}return point/5;
+        public Vector3 ControlledCentre(float fraction)=>ControlledCentre(fraction,selected.Count);
+        internal Vector3 ControlledCentre(float fraction,int count){
+            if(selected.Count==0)return guidedTarget;float index=Mathf.Clamp01(fraction)*(count-1);int lower=Mathf.FloorToInt(index);float t=index-lower;Vector3 point=Vector3.zero;
+            for(int j=-2;j<=2;j++){int a=Mathf.Clamp(lower+j,0,count-1),b=Mathf.Clamp(lower+j+1,0,count-1);point+=Vector3.Lerp(droplets[selected[a]].position,droplets[selected[b]].position,t);}return point/5;
         }
         public int ReclaimedAcquisitionCount {get;private set;}
         public int ManualMeltRecoveredTotal {get;private set;}
@@ -377,7 +383,7 @@ namespace Aquarius.Prototype
         public void StopSourceEmission() { drawing=false;emission=0; }
         public void Release()
         {
-            freeformEnergy=freeformBlend=0;freeformRequestReady=false;precisionControl=false;directedFollowResponse=directedFollowGoal=0;StopProgressiveFreezing();growingIce=null;
+            cursorMotion.Clear();cursorIntentExplicit=cursorRequestReady=false;precisionControl=false;directedFollowResponse=directedFollowGoal=0;StopProgressiveFreezing();growingIce=null;
             // Only the held selection gets a new clock. Repeated idle Release calls do not prolong loose water.
             foreach (int index in selected)
                 if (index >= 0 && index < droplets.Count)
@@ -399,7 +405,7 @@ namespace Aquarius.Prototype
         public bool FreezeHeld()
         {
             if (!IsHeld || selected.Count == 0)
-            { FreezeMessage = "Hold water to freeze it, or aim at ice and press F to melt that structure."; return false; }
+            { FreezeMessage = "Hold water to freeze it, or aim at ice and press LMB to melt that structure."; return false; }
             if (ice == null) Initialize();
             var snapshot = new List<Droplet>(selected.Count);
             foreach (int index in selected) snapshot.Add(droplets[index]);
@@ -514,7 +520,7 @@ namespace Aquarius.Prototype
             if(growingIce!=null&&(!frozen.Contains(growingIce)||!growingIce.IsSolid||growingIce.Surface.AppliedMeltFraction>0||
                 growingIce.Snapshot.Count>=Mathf.Clamp(maximumGrowingIceQuantity,160,640)))growingIce=null;
             if(growingIce==null&&PartialStructureCount>=Mathf.Clamp(maximumPartialStructures,1,24))
-            {PartialFreezeMessage="Ice limit - aim at an earlier structure and press F to melt it";freezeCredit=0;return 0;}
+            {PartialFreezeMessage="Ice limit - aim at an earlier structure and press LMB to melt it";freezeCredit=0;return 0;}
             float gap=ice.ConnectionGap;
             int coherent=1;
             for(int i=selected.Count-2;i>=selected.Count-quantity;i--)
@@ -716,42 +722,22 @@ namespace Aquarius.Prototype
             elapsed += dt;
             bool experiment=research!=null;
             float precision=PrecisionControlActive?Mathf.SmoothStep(0,1,swipe):0;
-            float residualDecay=Mathf.Exp(-Mathf.Max(.1f,freeformMomentumDecay)*dt);
-            float residualDamping=Mathf.Clamp(freeformResidualDamping,.35f,.95f);
             if(droplets.Count>0&&separationBits.Count>0)
                 for(int i=0;i<separationColliders.Length;i++)if(separationColliders[i]!=null)separationBounds[i]=SeparationBounds(separationColliders[i]);
             if (IsHeld)
             {
-                // Guide convergence retains an energetic freeform velocity; each actual droplet still uses spring/drag and swept collision.
-                // Fast swipes remain stronger, but never bypass the physical following step.
-                float response = Mathf.Max(0.1f, followResponsiveness) * Mathf.Lerp(1f, 1.35f * Mathf.Max(1f, fastFollowBoost), swipe);
-                var intent=target-guidedTarget;
-                if(precision>0&&Vector3.Dot(followVelocity,intent)<0)followVelocity*=Mathf.Exp(-precisionReversalBraking*precision*dt);
-                response*=Mathf.Lerp(1,precisionGuideMultiplier,precision);
-                directedFollowResponse=Mathf.Lerp(directedFollowResponse,directedFollowGoal,1-Mathf.Exp(-18*dt));
-                response=Mathf.Max(response,directedFollowResponse);
-                float speedLimit=Mathf.Max(.1f,maximumFollowSpeed)*Mathf.Lerp(1,Mathf.Max(1,fastFollowBoost),swipe)*Mathf.Lerp(1,precisionSpeedMultiplier,precision);
-                float requestSpeed=freeformRequestReady?Vector3.Distance(target,freeformRequest)/Mathf.Max(.0001f,dt):0;
-                freeformRequest=target;freeformRequestReady=true;
-                bool freeform=naturalFreeformFollowThrough&&directedFollowGoal<=0&&!progressiveFreezeActionActive&&precision<=0;
-                float measured=LeadingMotion(out _,out var physicalMotion,out _)?physicalMotion.magnitude:0;
-                float energy=freeform?Mathf.SmoothStep(0,1,Mathf.InverseLerp(fullExtensionSpeed/3,fullExtensionSpeed,measured)):0;
-                freeformEnergy=freeform?Mathf.Max(energy,freeformEnergy*residualDecay):0;
-                float residual=freeformEnergy*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(2,8,requestSpeed)));
-                freeformBlend=freeform?Mathf.MoveTowards(freeformBlend,residual,dt*12):0;
-                if(freeform&&freeformBlend>.0001f){
-                    // A damped physical spring admits overshoot. Its vector velocity and the live
-                    // destination determine the curve; there is no orbit animation or random kick.
-                    float omega=Mathf.Lerp(2*response,Mathf.Max(.1f,followResponsiveness),freeformBlend);
-                    float ratio=Mathf.Lerp(1,residualDamping,freeformBlend),decay=omega*ratio;
-                    float frequency=omega*Mathf.Sqrt(Mathf.Max(.000001f,1-ratio*ratio));
-                    var x=guidedTarget-target;var v=followVelocity;float fade=Mathf.Exp(-decay*dt),sin=Mathf.Sin(frequency*dt),cos=Mathf.Cos(frequency*dt);
-                    var next=target+fade*(x*cos+(v+decay*x)*(sin/frequency));
-                    followVelocity=fade*(v*cos-(decay*v+omega*omega*x)*(sin/frequency));
-                    float inherited=Mathf.Max(speedLimit,v.magnitude*residualDecay);
-                    followVelocity=Vector3.ClampMagnitude(followVelocity,inherited);
-                    guidedTarget=Vector3.MoveTowards(guidedTarget,next,inherited*dt);
-                }else guidedTarget=Vector3.SmoothDamp(guidedTarget,target,ref followVelocity,1/response,speedLimit,dt);
+                if(cursorFollowing){
+                    if(!cursorMotion.Ready)cursorMotion.Reset(guidedTarget,followVelocity);
+                    bool moving=cursorIntentExplicit?cursorIntent:cursorRequestReady&&(target-lastCursorRequest).sqrMagnitude>1e-8f;
+                    lastCursorRequest=target;cursorRequestReady=true;
+                    guidedTarget=cursorMotion.Step(target,dt,Mathf.Max(.1f,maximumFollowSpeed)*Mathf.Max(1,fastFollowBoost),moving,cursorCirculation&&!progressiveFreezeActionActive);
+                    followVelocity=cursorMotion.Velocity;
+                }else{
+                    // Recovered enemy-directed foundation is parked here until Phase B.
+                    float response=Mathf.Max(.1f,followResponsiveness)*Mathf.Lerp(1,1.35f*Mathf.Max(1,fastFollowBoost),swipe);
+                    directedFollowResponse=Mathf.Lerp(directedFollowResponse,directedFollowGoal,1-Mathf.Exp(-18*dt));response=Mathf.Max(response,directedFollowResponse);
+                    guidedTarget=Vector3.SmoothDamp(guidedTarget,target,ref followVelocity,1/response,Mathf.Max(.1f,maximumFollowSpeed)*Mathf.Lerp(1,Mathf.Max(1,fastFollowBoost),swipe),dt);
+                }
                 UpdateGuide(dt);
                 sourcePosition = guide[0]; // New droplets join the moving tail, never a permanent source tether.
                 if (drawing)
@@ -777,13 +763,13 @@ namespace Aquarius.Prototype
             int slot = 0;
             for (int i = 0; i < droplets.Count; i++)
             {
-                Droplet drop = droplets[i];
+                Droplet drop = droplets[i];drop.rejoinDelay=Mathf.Max(0,drop.rejoinDelay-dt);
                 bool held = IsHeld && selectedSet.Contains(i);
                 if (!held && drop.basinReturn > 0) continue;
                 if (!held && drop.grounded && drop.velocity.sqrMagnitude < 0.0009f)
-                {if(drop.incomingVelocity.sqrMagnitude>0){drop.incomingAge+=dt;if(drop.incomingAge>.08f)drop.incomingVelocity=Vector3.zero;droplets[i]=drop;}continue;}
+                {if(drop.incomingVelocity.sqrMagnitude>0){drop.incomingAge+=dt;if(drop.incomingAge>.08f)drop.incomingVelocity=Vector3.zero;droplets[i]=drop;}droplets[i]=drop;continue;}
                 Vector3 acceleration = Vector3.down * gravity;
-                float headFollow = 0;
+                float headFollow = 0,cursorWeight=0;Vector3 cursorDesired=Vector3.zero;
                 if (held)
                 {
                     // Distributed moving lanes retain a readable stream while particles flow within it.
@@ -791,7 +777,7 @@ namespace Aquarius.Prototype
                     float phase = count == 1 ? 1f : 1f - slot / (float)(count - 1);
                     if(experiment)phase=1-Mathf.Pow(1-phase,research.leadingConcentration);
                     float headWeight = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.65f, 1f, phase));
-                    headFollow = headWeight * Mathf.Max(swipe,freeformBlend);
+                    headFollow = headWeight * swipe;cursorWeight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.6f,.9f,phase));
                     float ripple = Mathf.Sin(elapsed * (3f + swipe * 4f) - phase * 15f) * 0.025f;
                     Vector3 along;
                     Vector3 desired = SampleGuide(Mathf.Clamp01(phase + ripple), out along);
@@ -832,6 +818,7 @@ namespace Aquarius.Prototype
                     float envelope = 0.15f + 0.85f * Mathf.Sin(Mathf.PI * phase);
                     float amplitude = Mathf.Max(0, wobbleAmplitude) * Mathf.Lerp(envelope, 0.5f, roundness);
                     desired += side * (Mathf.Sin(wave) * amplitude) + Vector3.up * (Mathf.Cos(wave * 0.83f + wavePhase * 1.7f) * amplitude * 0.5f);
+                    cursorDesired=desired;
                     // Counter gravity only while held. No tether survives release.
                     // Let the leading drops inherit some guide velocity during fast gestures.
                     // The tail retains its original lag, so improved aiming does not erase the snake.
@@ -848,13 +835,12 @@ namespace Aquarius.Prototype
                             - (drop.velocity - followVelocity) * (2f * response);
                         acceleration = Vector3.Lerp(acceleration, headAcceleration, headWeight);
                     }
-                    if(deliberateSculpting&&recollectWeight>0){float factor=Mathf.Lerp(1,recollectionResponse,recollectWeight*(1-freeformBlend*headWeight));acceleration=(desired-drop.position)*Mathf.Lerp(gentleResponse,fastResponse,swipe)*factor-(drop.velocity-leadingVelocity)*heldDrag*Mathf.Sqrt(factor);}
+                    if(deliberateSculpting&&recollectWeight>0){float factor=Mathf.Lerp(1,recollectionResponse,recollectWeight);acceleration=(desired-drop.position)*Mathf.Lerp(gentleResponse,fastResponse,swipe)*factor-(drop.velocity-leadingVelocity)*heldDrag*Mathf.Sqrt(factor);}
                     if(experiment){
                         acceleration*=Mathf.Lerp(1,research.fastHeadResponse,headWeight*swipe);
                         var heading=desired-drop.position;
                         if(heading.sqrMagnitude>.000001f){heading.Normalize();float opposing=Vector3.Dot(drop.velocity,heading);if(opposing<0)drop.velocity-=heading*opposing*(1-Mathf.Exp(-research.reversalBraking*headWeight*swipe*dt));}
                     }
-                    if(freeformBlend>0)acceleration+=drop.velocity*heldDrag*(1-residualDamping)*freeformBlend*headWeight;
                     slot++;
                 }
                 if(held&&precision>0&&headFollow>0){
@@ -863,13 +849,28 @@ namespace Aquarius.Prototype
                     if(distance>.001f){var direction=intent/distance;float away=Vector3.Dot(drop.velocity,direction);if(away<0)drop.velocity-=direction*(away*(1-Mathf.Exp(-precisionReversalBraking*precision*headFollow*dt)));}
                 }
                 float velocityLimit=held?12*Mathf.Lerp(1,Mathf.Max(1,fastFollowBoost),headFollow)*Mathf.Lerp(1,precisionSpeedMultiplier,precision*headFollow):22;
-                // Gesture intensity may fall in one frame; existing physical speed must not be clipped with it.
-                if(held&&freeformBlend>0)velocityLimit=Mathf.Max(velocityLimit,drop.velocity.magnitude*residualDecay);
-                drop.velocity=Vector3.ClampMagnitude(drop.velocity+acceleration*dt,velocityLimit);
+                var integrated=drop.velocity+acceleration*dt;
+                if(held&&cursorFollowing){
+                    // One positional path drives the leading body; there is no second head spring.
+                    var controlled=Vector3.ClampMagnitude((cursorDesired-drop.position)/dt,Mathf.Max(.1f,maximumFollowSpeed)*Mathf.Max(1,fastFollowBoost));
+                    integrated=Vector3.Lerp(integrated,controlled,cursorWeight);
+                    velocityLimit=Mathf.Lerp(velocityLimit,Mathf.Max(.1f,maximumFollowSpeed)*Mathf.Max(1,fastFollowBoost),cursorWeight);
+                }
+                drop.velocity=Vector3.ClampMagnitude(integrated,velocityLimit);
                 if (!held) drop.velocity *= Mathf.Exp(-0.15f * dt);
                 drop.incomingAge+=dt;if(drop.incomingAge>.08f)drop.incomingVelocity=Vector3.zero;
-                MoveWithCollision(ref drop, dt, held);
+                var before=drop.position;MoveWithCollision(ref drop, dt, held);
+                var error=cursorDesired-before;
+                bool stranded=held&&!progressiveFreezeActionActive&&drop.obstructed&&error.sqrMagnitude>strandedDistance*strandedDistance&&Vector3.Dot(drop.position-before,error.normalized)<dt*.15f;
+                drop.strandedAge=stranded?drop.strandedAge+dt:Mathf.Max(0,drop.strandedAge-dt*2);
                 droplets[i] = drop;
+            }
+            if(IsHeld){for(int k=selected.Count-1;k>=0;k--){int i=selected[k];var d=droplets[i];if(d.strandedAge<strandedDelay)continue;
+                selected.RemoveAt(k);selectedSet.Remove(i);d.strandedAge=0;d.rejoinDelay=detachedRejoinDelay;d.shapeId=nextShapeId++;d.looseAge=0;d.looseLifetime=GetLooseLifetime(d.position);droplets[i]=d;
+            }if(selected.Count==0)Release();}
+            if(IsHeld&&cursorFollowing){
+                bool blocked=false;for(int i=0;i<Mathf.Min(12,selected.Count);i++){var d=droplets[selected[i]];if(d.incomingAge<=dt*1.1f&&d.incomingVelocity.sqrMagnitude>.09f){blocked=true;break;}}
+                if(blocked&&LeadingMotion(out var actual,out var velocity,out _)&&Vector3.Distance(actual,guidedTarget)>Mathf.Max(.15f,restingRadius*1.5f)){cursorMotion.Obstructed(actual,velocity);guidedTarget=actual;followVelocity=velocity;}
             }
         }
         bool InTutorialLifetimeRegion(Vector3 position) => useTutorialLifetimes && tutorialLifetimeSpace != null &&
@@ -942,7 +943,7 @@ namespace Aquarius.Prototype
             {
                 int i = (gatherCursor + scanned) % droplets.Count; scanned++;
                 if (selectedSet.Contains(i)) continue;
-                var drop = droplets[i];
+                var drop = droplets[i];if(drop.rejoinDelay>0)continue;
                 int nearest = -1; float nearestSquared = radiusSquared;
                 for (int anchor = 0; anchor <= samples; anchor++)
                 {
@@ -1070,7 +1071,7 @@ namespace Aquarius.Prototype
         }
         void MoveWithCollision(ref Droplet drop, float dt, bool held)
         {
-            drop.partialSeparationMask=UpdatedSeparationMask(drop.position,drop.partialSeparationMask);
+            drop.obstructed=false;drop.partialSeparationMask=UpdatedSeparationMask(drop.position,drop.partialSeparationMask);
             drop.grounded = false;
             float radius = dropletRadius * 0.6f;
             Vector3 delta = drop.velocity * dt;
@@ -1084,7 +1085,7 @@ namespace Aquarius.Prototype
                 for (int j = 0; j < count; j++)
                     if (ValidForDrop(hits[j].collider,drop.partialSeparationMask) && hits[j].distance < nearest) { nearest = hits[j].distance; hit = j; }
                 if (hit < 0) { drop.position += delta; break; }
-                Vector3 normal = hits[hit].normal;
+                Vector3 normal = hits[hit].normal;drop.obstructed=true;
                 Vector3 travelled = delta / length * Mathf.Clamp(nearest - 0.003f, 0, length);
                 drop.position += travelled;
                 delta = Vector3.ProjectOnPlane(delta - travelled, normal);

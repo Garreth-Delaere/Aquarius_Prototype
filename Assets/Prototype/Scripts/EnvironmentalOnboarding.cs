@@ -112,7 +112,7 @@ namespace Aquarius.Prototype
             // A failed construction has brief feedback; never retain the old all-controls HUD.
             if (ShowWaterFeedback()) return;
             if (bending.water.BudgetFull && !bending.water.IsHeld) { CurrentPrompt = "Reuse loose water or melt an earlier ice structure"; return; }
-            if (!bending.water.IsHeld && bending.AimedIce != null && !melted) { CurrentPrompt = "Press F - melt the ice you are aiming at"; return; }
+            if (!bending.water.IsHeld && bending.AimedIce != null && !melted) { CurrentPrompt = "Press LMB - melt the ice you are aiming at"; return; }
             if (bending.water.IsHeld)
             {
                 if (at.z >= freezePromptStartZ && !frozen) CurrentPrompt = "You can freeze it with F.";

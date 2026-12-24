@@ -223,7 +223,7 @@ namespace Aquarius.Prototype
                 case "sculpt": Add("MOUSE", "Shape / sweep water"); break;
                 case "distance": Add("SCROLL", "Push / pull water"); break;
                 case "freeze": Add(FreezeKey, "Freeze water"); break;
-                case "melt": Add(FreezeKey, "Freeze / melt ice"); break;
+                case "melt": Add("LMB", "Freeze / melt ice"); break;
                 case "gourdDraw": Add("Q", "Draw stored water"); storedBaseline = lowestStored; break;
                 case "gourdRefill": Add("E", "Interact / refill"); break;
             }

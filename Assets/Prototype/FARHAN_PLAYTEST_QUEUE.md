@@ -207,7 +207,7 @@ I've distinguished Farhan's proposed mechanics from confirmed problems to avoid 
 - **03B — Physical momentum balancing and scroll-only dominant strategy:** implemented, awaiting approval.
 - **03B.1 — Locomotion independence, health, and population:** implemented, awaiting approval.
 - **03B.2 — Earned momentum:** implemented, awaiting approval.
-- **03C — Combat flow, energetic follow-through, acceleration space and momentum continuity between targets:** pending.
+- **03C — Combat flow, energetic follow-through, acceleration space and momentum continuity between targets:** implemented, awaiting approval.
 - **04A — Actual enemy population:** pending; author additional standard Withered beyond the current 16-object pool.
 - **04B — Enemy physicality and ragdoll:** pending; directional stumbling, bounded tumble/ragdoll, terrain collisions, recovery, and separate displacement/damage.
 

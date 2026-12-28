@@ -20,6 +20,8 @@ namespace Aquarius.Prototype
         public bool deliberateSculpting=true;
         [Tooltip("Continuous physical-speed equilibrium. Disable before Play for the previous stationary-gated comparison.")] public bool speedDependentExtension=true;
         [Tooltip("Measured leading-water speed reaching the existing maximum stream length (metres/second).")] [Min(1)] public float fullExtensionSpeed=12;
+        [Tooltip("Higher values keep the stream compact until the leading water approaches full extension speed.")]
+        [Min(1)] public float extensionSpeedExponent = 1f;
         [Tooltip("Response per second of measured movement and excess-length catch-up.")] [Min(.1f)] public float extensionResponse=8;
         public float ExtensionMovementSpeed {get;private set;}
         public float DesiredExtensionLength {get;private set;}
@@ -56,8 +58,8 @@ namespace Aquarius.Prototype
         [Min(0.1f)] public float magnetRadius = 0.5f;
         [Range(0.05f, 0.5f)] public float magnetScanInterval = 0.1f;
         [Min(0)] public float gravity = 9.81f;
-        [Min(1)] public float gentleResponse = 28f;
-        [Min(1)] public float fastResponse = 65f;
+        [Min(1)] public float gentleResponse = 17f;
+        [Min(1)] public float fastResponse = 39f;
         [Min(1)] public float heldDrag = 7f;
         [Header("Close-range sculpting (medium/far unchanged)")]
         public bool closeRangeSculpting = true;
@@ -68,7 +70,7 @@ namespace Aquarius.Prototype
         float manipulationDistance = float.PositiveInfinity;
         [Header("Held water motion")]
         [Min(0.1f)] public float followResponsiveness = 4.5f;
-        [Min(0.1f)] public float maximumFollowSpeed = 12f;
+        [Min(0.1f)] public float maximumFollowSpeed = 9f;
         [Min(0f)] public float wobbleAmplitude = 0.22f;
         [Min(0f)] public float wobbleSpeed = 0.6f;
         [Range(0.25f, 2f)] public float wobbleCycles = 1.1f;
@@ -220,7 +222,7 @@ namespace Aquarius.Prototype
         // One arithmetic scan per enemy sample, independent of droplet count/contact density.
         // No water is consumed and no per-droplet physics query or impact is generated.
         public bool TryGetLiquidMotion(Vector3 capsuleBottom,Vector3 capsuleTop,float radius,float sweptTime,
-            out Vector3 position,out Vector3 velocity,out int contacts,WaterImpactAccumulator impact=null,WaterContactCapsule[] compound=null)
+            out Vector3 position,out Vector3 velocity,out int contacts,WaterImpactAccumulator impact=null,WaterContactCapsule[] compound=null,Vector3 heldLocomotion=default)
         {
             position=velocity=Vector3.zero;contacts=0;
             float r=Mathf.Max(.01f,radius)+dropletRadius;
@@ -239,7 +241,18 @@ namespace Aquarius.Prototype
                 Vector3 point;
                 if(compound!=null&&compound.Length>0){bool accepted=false;point=default;foreach(var c in compound){float cr=c.Radius+dropletRadius;if(SegmentDistanceSquared(from,d.position,c.Bottom,c.Top,out point)<=cr*cr){accepted=true;break;}}if(!accepted)continue;}
                 else if(SegmentDistanceSquared(from,d.position,capsuleBottom,capsuleTop,out point)>r*r)continue;
-                if(impact!=null){if(d.impactId==0){d.impactId=++nextImpactId;if(d.impactId==0)d.impactId=++nextImpactId;droplets[i]=d;}impact.Contact(d.impactId,motion);}
+                if(impact!=null)
+                {
+                    if(d.impactId==0){d.impactId=++nextImpactId;if(d.impactId==0)d.impactId=++nextImpactId;droplets[i]=d;}
+                    Vector3 strikeMotion = motion;
+                    if (heldLocomotion.sqrMagnitude > 0 && IsControlledDrop(i))
+                    {
+                        Vector3 direction = motion.normalized;
+                        float carriedSpeed = Mathf.Clamp(Vector3.Dot(heldLocomotion, direction), 0, motion.magnitude);
+                        strikeMotion -= direction * carriedSpeed;
+                    }
+                    impact.Contact(d.impactId,strikeMotion);
+                }
                 contacts++;position+=point;velocity+=motion;
             }
             if(contacts==0)return false;
@@ -405,7 +418,7 @@ namespace Aquarius.Prototype
         public bool FreezeHeld()
         {
             if (!IsHeld || selected.Count == 0)
-            { FreezeMessage = "Hold water to freeze it, or aim at ice and press LMB to melt that structure."; return false; }
+            { FreezeMessage = "Hold water to freeze it, or aim at ice and press F to melt that structure."; return false; }
             if (ice == null) Initialize();
             var snapshot = new List<Droplet>(selected.Count);
             foreach (int index in selected) snapshot.Add(droplets[index]);
@@ -520,7 +533,7 @@ namespace Aquarius.Prototype
             if(growingIce!=null&&(!frozen.Contains(growingIce)||!growingIce.IsSolid||growingIce.Surface.AppliedMeltFraction>0||
                 growingIce.Snapshot.Count>=Mathf.Clamp(maximumGrowingIceQuantity,160,640)))growingIce=null;
             if(growingIce==null&&PartialStructureCount>=Mathf.Clamp(maximumPartialStructures,1,24))
-            {PartialFreezeMessage="Ice limit - aim at an earlier structure and press LMB to melt it";freezeCredit=0;return 0;}
+            {PartialFreezeMessage="Ice limit - aim at an earlier structure and press F to melt it";freezeCredit=0;return 0;}
             float gap=ice.ConnectionGap;
             int coherent=1;
             for(int i=selected.Count-2;i>=selected.Count-quantity;i--)
@@ -1004,8 +1017,13 @@ namespace Aquarius.Prototype
                 if(speedDependentExtension){
                     // Observe the actual simulated leading body, not raw pointer motion or a retained peak.
                     float measured=LeadingMotion(out _,out var velocity,out _)?velocity.magnitude:0;
+                    // Bound stale particle velocity by the current deliberate guide motion.
+                    // This lets a continuously slow gesture recollect instead of preserving
+                    // the peak speed from an earlier sweep.
+                    measured=Mathf.Min(measured,Mathf.Max(0,headSpeed)*1.5f);
                     ExtensionMovementSpeed=Mathf.Lerp(ExtensionMovementSpeed,measured,1-Mathf.Exp(-Mathf.Max(.1f,extensionResponse)*dt));
-                    float intensity=Mathf.SmoothStep(0,1,Mathf.Clamp01(ExtensionMovementSpeed/Mathf.Max(1,fullExtensionSpeed)));
+                    float speedFraction = Mathf.Clamp01(ExtensionMovementSpeed / Mathf.Max(1, fullExtensionSpeed));
+                    float intensity = Mathf.SmoothStep(0, 1, Mathf.Pow(speedFraction, Mathf.Max(1, extensionSpeedExponent)));
                     DesiredExtensionLength=Mathf.Lerp(restingLength,maximum,intensity);
                     float error=guideLength-DesiredExtensionLength;
                     float advection=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-Mathf.Max(restingLength,DesiredExtensionLength*.25f),0,error));

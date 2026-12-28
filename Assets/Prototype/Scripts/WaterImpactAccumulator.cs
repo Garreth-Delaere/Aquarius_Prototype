@@ -24,9 +24,9 @@ namespace Aquarius.Prototype {
  public void CommitDamage(){damageCommitted=true;}
  public void CommitLaunch(){launchCommitted=true;}
  public void Reset(){seen.Clear();momentum=lastDirection=Vector3.zero;quiet=0;damageCommitted=launchCommitted=false;}
- public WaterImpactFrame Sample(WaterStream water,Vector3 bottom,Vector3 top,float radius,float dt,WaterImpactTuning tuning,float resistance=1,WaterContactCapsule[] compound=null){
+ public WaterImpactFrame Sample(WaterStream water,Vector3 bottom,Vector3 top,float radius,float dt,WaterImpactTuning tuning,float resistance=1,WaterContactCapsule[] compound=null,Vector3 heldLocomotion=default){
  this.tuning=tuning;this.resistance=Mathf.Max(.1f,resistance);incoming=meaningful=0;freshVelocity=Vector3.zero;decideDirection=true;frame=default;
- frame.Contact=water.TryGetLiquidMotion(bottom,top,radius,dt,out frame.Point,out _,out frame.ContactCount,this,compound);
+ frame.Contact=water.TryGetLiquidMotion(bottom,top,radius,dt,out frame.Point,out _,out frame.ContactCount,this,compound,heldLocomotion);
  // Continuing arrivals retain force briefly; once incoming water stops, it dissipates rapidly.
  float decay=Mathf.Exp(-tuning.accumulationDecayRate*Mathf.Max(0,dt)*(incoming>0?.25f:1));momentum*=decay;
  momentum+=sampleMomentum;sampleMomentum=Vector3.zero;

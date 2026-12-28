@@ -27,7 +27,7 @@ namespace Aquarius.Prototype {
   public FireGhoul TrackedTarget=>trackedTarget;
   public bool RearmRequiresWork=>assistAttempted;
   public float ManualGuideSpeed {get;private set;}
-  bool assistAttempted,manualGuideReady;uint spentWork;int ownership=-1;
+  bool assistAttempted,manualGuideReady,attackRequested;uint spentWork;int ownership=-1;
   Vector3 lastManualGuide;float carriedSpeed;FireGhoul lastImpact;
   public int DirectiveCount {get;private set;} public int RecallCount {get;private set;} public int ArrivalCount {get;private set;} public int TimeoutCount {get;private set;} public int FollowThroughCount {get;private set;}
   WaterMomentum momentum;float launchPower,powerAge,decayDebt,retention=1,peakPhysicalSpeed;
@@ -48,13 +48,29 @@ namespace Aquarius.Prototype {
   }
   void Body(out Vector3 point,out Vector3 velocity){if(!bending.water.LeadingMotion(out point,out velocity,out _)){point=bending.water.ControlledCentre(0);velocity=Vector3.zero;}}
   void Begin(){
-   Body(out var point,out guideVelocity);GuidePosition=point;previousVelocity=guideVelocity;peakPhysicalSpeed=carriedSpeed=guideVelocity.magnitude;
-   if(momentum==null)momentum=GetComponent<WaterMomentum>();launchPower=momentum!=null&&momentum.enabled?momentum.Consume():0;LastLaunchIntensity=launchPower;
+   Body(out var point,out guideVelocity);
+   if(momentum==null)momentum=GetComponent<WaterMomentum>();
+   // Preserve the measured physical lead velocity at the handoff. The ordinary
+   // follower can report a briefly damped head on the click frame; use the
+   // momentum sampler only as a read of the same already-moving water, never as
+   // an added impulse.
+   if(momentum!=null&&momentum.enabled&&momentum.BodyVelocity.sqrMagnitude>guideVelocity.sqrMagnitude)
+    guideVelocity=Vector3.Lerp(guideVelocity,momentum.BodyVelocity,.65f);
+   GuidePosition=point;previousVelocity=guideVelocity;peakPhysicalSpeed=carriedSpeed=guideVelocity.magnitude;
+   launchPower=momentum!=null&&momentum.enabled?momentum.Consume():0;LastLaunchIntensity=launchPower;
    spentWork=momentum!=null?momentum.ManualWorkVersion:0;powerAge=momentum!=null?momentum.LastConsumedAge:0;decayDebt=momentum!=null?Mathf.Max(0,powerAge-momentum.preservationDuration):0;retention=1;age=phaseAge=blockedAge=0;
    var curve=momentum!=null?Vector3.Cross(momentum.BodyVelocity,momentum.RecentAcceleration):Vector3.zero;turnNormal=curve.sqrMagnitude>.01f?curve.normalized:Vector3.up;
   }
   // Archived click entry retained only so historical Editor fixtures compile. No native offensive button.
-  public bool TryDirect()=>false;
+  public bool TryDirect(){
+   Validate();if(!enabled||bending==null||bending.water==null||!bending.water.IsHeld)return false;
+   if(reticle==null)reticle=GetComponent<WaterAimReticle>();reticle?.SampleAim();
+   var target=reticle!=null?reticle.TargetCandidate:null;
+   if(target==null||!reticle.CanTrack(target,bending.water.ControlledCentre(0),maximumTargetingDistance))return false;
+   if(momentum==null)momentum=GetComponent<WaterMomentum>();
+   if(momentum==null||momentum.AvailableOffensiveIntensity<=.02f)return false;
+   attackRequested=true;return true;
+  }
   bool Separated(){
    if(!WaterAimReticle.LiveTarget(lastImpact))return true;lastImpact.Capsule(out var bottom,out var top);var axis=top-bottom;float squared=axis.sqrMagnitude;
    float radius=lastImpact.GetComponent<CharacterController>().radius+bending.water.dropletRadius*2+.1f;
@@ -82,13 +98,14 @@ namespace Aquarius.Prototype {
     return;
    }
    if(target==null)return;
+   if(!attackRequested)return;
    bool fresh=momentum!=null&&momentum.ManualWorkVersion>spentWork&&momentum.AvailableOffensiveIntensity>0;
    // A previous strike may re-arm from rest once the water has genuinely separated.
    // New manual work is still accepted immediately, but stationary overlap cannot loop damage.
    if(assistAttempted&&!Separated()&&!fresh)return;
    if(!reticle.CanTrack(target,bending.water.ControlledCentre(0),maximumTargetingDistance))return;
    if(!Active)Begin();else{launchPower=momentum!=null?momentum.Consume():0;powerAge=momentum!=null?momentum.LastConsumedAge:0;decayDebt=momentum!=null?Mathf.Max(0,powerAge-momentum.preservationDuration):0;spentWork=momentum!=null?momentum.ManualWorkVersion:0;age=0;}
-   assistAttempted=true;trackedTarget=target;targetImpacts=target.LiquidImpactCount;DestinationPoint=reticle.AimPoint;State=MovementState.Directed;phaseAge=blockedAge=targetLostAge=0;DirectiveCount++;
+   attackRequested=false;assistAttempted=true;trackedTarget=target;targetImpacts=target.LiquidImpactCount;DestinationPoint=reticle.AimPoint;State=MovementState.Directed;phaseAge=blockedAge=targetLostAge=0;DirectiveCount++;
   }
   float CollisionLoss(float dt){float loss=0;for(int i=0;i<Mathf.Min(12,bending.water.SelectedCount);i++)if(bending.water.TryGetControlledDroplet(i,out var p)&&p.incomingAge<=Mathf.Max(.035f,dt*1.5f)&&p.incomingVelocity.magnitude>1)loss=Mathf.Max(loss,1-Mathf.Clamp01(p.velocity.magnitude/p.incomingVelocity.magnitude));return loss;}
   Vector3 Steer(Vector3 direction,Vector3 desired,float radians){
@@ -113,7 +130,7 @@ namespace Aquarius.Prototype {
    if(State==MovementState.FollowThrough&&(phaseAge>=followThroughDuration||blockedAge>.1f))Return();
    controlStrength=Mathf.Lerp(controlStrength,0,1-Mathf.Exp(-directedFollowerResponsiveness*dt));
    float power=CurrentTransferPower,home=Vector3.Distance(head,freeform);Vector3 desired;float desiredSpeed;
-   if(State==MovementState.Directed){desired=DestinationPoint-head;float weakRest=power<.05f?restAttackSpeed:0;desiredSpeed=Mathf.Max(ManualGuideSpeed,Mathf.Max(weakRest,carriedSpeed*retention));}
+   if(State==MovementState.Directed){desired=DestinationPoint-head;desiredSpeed=Mathf.Max(ManualGuideSpeed,carriedSpeed*retention);}
    else if(State==MovementState.FollowThrough){desired=physicalSpeed>1?physicalVelocity:guideVelocity;desiredSpeed=Mathf.Max(physicalSpeed,guideVelocity.magnitude)*Mathf.Exp(-(momentum!=null?momentum.decayRate:1)*dt);}
    else{
     // Physical energy lost to collisions cannot be recovered by recall or repeated clicks.
@@ -128,12 +145,12 @@ namespace Aquarius.Prototype {
    }
    desiredSpeed=Mathf.Min(desiredSpeed,bending.water.maximumFollowSpeed*Mathf.Max(1,bending.water.fastFollowBoost));
    var heading=Steer(guideVelocity,desired,Mathf.Max(.1f,IsDirecting?guidanceResponsiveness:returnResponsiveness)*dt);
-   float acceleration=State==MovementState.Directed&&power<.05f?restAttackAcceleration:directedAcceleration;
+   float acceleration=directedAcceleration;
    guideVelocity=heading*Mathf.MoveTowards(guideVelocity.magnitude,desiredSpeed,acceleration*dt);
    // Bounded moving lead. Collisions still constrain every actual droplet through existing swept tests.
    var lead=head+guideVelocity.normalized*Mathf.Clamp(.35f+guideVelocity.magnitude*.12f,.35f,3.5f);GuidePosition=Vector3.MoveTowards(GuidePosition,lead,Mathf.Max(2,guideVelocity.magnitude)*dt);result=GuidePosition;return true;
   }
   public void Cancel(){trackedTarget=null;controlStrength=0;returnGuideReady=false;State=MovementState.Freeform;DestinationPoint=Vector3.zero;guideVelocity=Vector3.zero;age=phaseAge=blockedAge=powerAge=launchPower=decayDebt=0;retention=1;if(bending!=null&&bending.water!=null)bending.water.SetDirectedFollowResponse(0);}
-  void OnDisable(){Cancel();}
+  void OnDisable(){attackRequested=false;Cancel();}
  }
 }

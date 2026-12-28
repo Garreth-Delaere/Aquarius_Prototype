@@ -1126,12 +1126,13 @@ MonoBehaviour:
   dropletsPerDraw: 160
   dropletBudget: 4096
   emissionRate: 100
-  dropletRadius: 0.075
+  dropletRadius: 0.08079
   maximumStreamLength: 14
   tailFollowFraction: 0.2
   deliberateSculpting: 1
   speedDependentExtension: 1
-  fullExtensionSpeed: 12
+  fullExtensionSpeed: 16
+  extensionSpeedExponent: 2
   extensionResponse: 8
   minimumExtensionSpeed: 0.08
   activeTailTravelFraction: 0.08
@@ -1145,15 +1146,15 @@ MonoBehaviour:
   precisionReversalBraking: 16
   tailCatchUpSpeed: 5.25
   gatheringSpeed: 3.75
-  compactTrailLength: 0.25
+  compactTrailLength: 0.15
   restingRadius: 0.22
   pickupRadius: 1.8
   magneticGathering: 1
   magnetRadius: 0.5
   magnetScanInterval: 0.1
   gravity: 9.81
-  gentleResponse: 28
-  fastResponse: 65
+  gentleResponse: 17
+  fastResponse: 39
   heldDrag: 7
   closeRangeSculpting: 1
   closeRangeFullDistance: 2
@@ -1161,7 +1162,7 @@ MonoBehaviour:
   closeRangeTailMultiplier: 0.2
   closeRangeHistorySpacing: 0.14
   followResponsiveness: 4.5
-  maximumFollowSpeed: 12
+  maximumFollowSpeed: 9
   wobbleAmplitude: 0.22
   wobbleSpeed: 0.85
   wobbleCycles: 1.1
@@ -1215,7 +1216,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 07045df291af9d240955ed6ed76f99ad, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.WaterDropletRenderer
-  material: {fileID: 2100000, guid: 7eed6ffd55a5ac349a8aa5ed0dddb933, type: 2}
+  material: {fileID: 2100000, guid: 863274e6ba4440b880abf908599ca5ce, type: 2}
   visualSizeMultiplier: 1.55
   meshDetail: 1
   smallBodyScale: 0.85
@@ -14857,6 +14858,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 1927106908}
   ash: {fileID: 1286692827}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -24645,6 +24647,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 1701857564}
   ash: {fileID: 943321964}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -31151,6 +31154,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 1610597457}
   ash: {fileID: 682945228}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -44969,6 +44973,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 2008523633}
   ash: {fileID: 2037779039}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -56601,6 +56606,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 1363193598}
   ash: {fileID: 1203982849}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -57268,6 +57274,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 866065649}
   ash: {fileID: 1293170048}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -75189,6 +75196,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 846044843}
   ash: {fileID: 1297933304}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -105260,6 +105268,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 903783277}
   ash: {fileID: 1075669643}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -113468,6 +113477,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 1679861058}
   ash: {fileID: 1779603793}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -145803,6 +145813,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 1143500080}
   ash: {fileID: 1721408244}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -159059,6 +159070,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 983769644}
   ash: {fileID: 173421619}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -161765,6 +161777,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.FirstPersonLook
   cameraPivot: {fileID: 1287747886}
   controlledWater: {fileID: 19624481}
+  bendingLookSmoothing: 0.095
   reduceLookWhileBending: 1
   enableBendingFocus: 1
   allowBendingCameraLock: 1
@@ -161854,7 +161867,7 @@ MonoBehaviour:
   iceTargetOutlineMaterial: {fileID: 2100000, guid: 10ed32a7841f4f5f966c9ab746f9d8b1, type: 2}
   reach: 6
   fastSwipePixelsPerSecond: 1500
-  scrollSensitivity: 1
+  scrollSensitivity: 0.6
   rapidScrollMultiplier: 3
   rapidScrollWindow: 0.18
   scrollMotionStrength: 1
@@ -191735,6 +191748,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 1232807019}
   ash: {fileID: 1644504872}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -216126,6 +216140,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 1073649582}
   ash: {fileID: 27114888}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -218048,6 +218063,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 2128561061}
   ash: {fileID: 364064220}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -221678,6 +221694,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 815405168}
   ash: {fileID: 130803615}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -230818,6 +230835,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 1531285243}
   ash: {fileID: 897756125}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -237924,6 +237942,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 428825609}
   ash: {fileID: 968827572}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -288722,6 +288741,7 @@ MonoBehaviour:
   bodyRenderer: {fileID: 2059790923}
   ash: {fileID: 309474034}
   health: 100
+  healthMultiplier: 0.74
   meleeVariant: 0
   knockbackMultiplier: 1
   remainsSpread: 1
@@ -328603,7 +328623,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 955309994}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2d391180a4d9b704f916b0e0cbcca512, type: 3}
   m_Name: 

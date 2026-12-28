@@ -178,7 +178,7 @@ namespace Aquarius.Prototype
         readonly Mesh mesh;readonly MeshRenderer renderer;
         readonly Vector3[] vertices=new Vector3[Rings*Sides+2],normals=new Vector3[Rings*Sides+2],centres=new Vector3[Rings];
         readonly float[] radii=new float[Rings];
-        readonly Vector3[] ringSides=new Vector3[Rings],ringTangents=new Vector3[Rings];bool ringReady;
+        readonly Vector3[] ringSides=new Vector3[Rings],ringTangents=new Vector3[Rings];
         public bool Visible=>renderer!=null&&renderer.enabled;
         Vector3 frameSide,frameForward=Vector3.forward,frameTail=Vector3.forward;bool frameReady,tailReady;
         public int TriangleCount=>768;
@@ -232,7 +232,7 @@ namespace Aquarius.Prototype
                 for(int j=0;j<Sides;j++){float angle=j*Mathf.PI*2/Sides;var radial=side*Mathf.Cos(angle)+up*Mathf.Sin(angle);int i=k*Sides+j;vertices[i]=owner.InverseTransformPoint(centres[k]+radial*radii[k]);normals[i]=owner.InverseTransformDirection((radial-tangent*slope).normalized);}
             }
             vertices[Rings*Sides]=owner.InverseTransformPoint(centres[0]);vertices[Rings*Sides+1]=owner.InverseTransformPoint(centres[Rings-1]);normals[Rings*Sides]=owner.InverseTransformDirection(forward);normals[Rings*Sides+1]=owner.InverseTransformDirection(-forward);
-            ringReady=true;mesh.vertices=vertices;mesh.normals=normals;mesh.RecalculateBounds();renderer.enabled=true;
+            mesh.vertices=vertices;mesh.normals=normals;mesh.RecalculateBounds();renderer.enabled=true;
         }
         public void Hide(){if(renderer!=null)renderer.enabled=false;}
         public void Dispose(){if(mesh==null)return;if(Application.isPlaying)UnityEngine.Object.Destroy(mesh);else UnityEngine.Object.DestroyImmediate(mesh);}

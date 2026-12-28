@@ -417,7 +417,9 @@ namespace Aquarius.Prototype
             Capsule(out var bottom,out var top);
             var config=WaterImpactTuning.Resolve(impactTuning);
             if(incomingImpact==null)incomingImpact=new WaterImpactAccumulator(water.dropletBudget);
-            var hit=incomingImpact.Sample(water,bottom,top,body.radius+liquidContactPadding,interval,config,1/Mathf.Max(.2f,knockbackMultiplier));
+            Vector3 heldLocomotion = player != null ? player.LocomotionVelocity : Vector3.zero;
+            if (playerBody != null) heldLocomotion.y = playerBody.velocity.y;
+            var hit=incomingImpact.Sample(water,bottom,top,body.radius+liquidContactPadding,interval,config,1/Mathf.Max(.2f,knockbackMultiplier),heldLocomotion:heldLocomotion);
             if(IsFrozen)incomingImpact.CommitLaunch(); // Restraint cannot store a pending launch for thaw.
             LastLiquidContacts=hit.ContactCount;LastWaterVelocity=hit.Velocity;
             float magnitude=hit.Speed;

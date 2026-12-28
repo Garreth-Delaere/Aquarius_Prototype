@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_Name: WaterSilhouette
+  m_Shader: {fileID: 4800000, guid: 6fe034aa21bd4c9496fe9d262ee54b31, type: 3}
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_CustomRenderQueue: -1
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _CoreOpacity: 0.94
+    - _RimOpacity: 0.7
+    - _RimFalloff: 3
+    - _HighlightIntensity: 0.32
+    m_Colors:
+    - _CoreColor: {r: 0.055, g: 0.39, b: 0.63, a: 1}
+    - _RimColor: {r: 0.49, g: 0.78, b: 0.91, a: 1}

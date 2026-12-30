@@ -71,6 +71,8 @@ namespace Aquarius.Prototype
         [Header("Held water motion")]
         [Min(0.1f)] public float followResponsiveness = 4.5f;
         [Min(0.1f)] public float maximumFollowSpeed = 9f;
+        [Tooltip("Base speed limit for held droplets before fast-follow and precision multipliers.")]
+        [Min(.1f)] public float maximumHeldFollowerSpeed = 12f;
         [Min(0f)] public float wobbleAmplitude = 0.22f;
         [Min(0f)] public float wobbleSpeed = 0.6f;
         [Range(0.25f, 2f)] public float wobbleCycles = 1.1f;
@@ -152,6 +154,7 @@ namespace Aquarius.Prototype
             // Read-only contact history: preserve incoming motion before collision projects it away.
             public Vector3 incomingVelocity;
             public float incomingAge;
+            internal LiquidSweepHistory liquidSweep;
             internal uint partialSeparationMask;
             public bool grounded;
             internal bool manuallyRecovered; // Lesson provenance only; never used by simulation forces.
@@ -159,6 +162,47 @@ namespace Aquarius.Prototype
             public float basinReturn;
             public float looseAge, looseLifetime;
         }
+        // Eight fixed samples bound the work and cover the recent 90 Hz motion window.
+        internal struct LiquidSweepHistory
+        {
+            public const float MaxAge = .08f;
+            public float EndTime, StepDuration;
+            public int Count;
+            int next;
+            int straightSteps;
+            Vector3 a, b, c, d, e, f, g, h;
+
+            public void Record(Vector3 from, float endTime, float dt, bool straight)
+            {
+                if (Mathf.Abs(EndTime - (endTime - dt)) > .0001f ||
+                    Mathf.Abs(StepDuration - dt) > .0001f) Count = next = 0;
+                switch (next)
+                {
+                    case 0: a = from; break;
+                    case 1: b = from; break;
+                    case 2: c = from; break;
+                    case 3: d = from; break;
+                    case 4: e = from; break;
+                    case 5: f = from; break;
+                    case 6: g = from; break;
+                    default: h = from; break;
+                }
+                int bit = 1 << next;
+                straightSteps = straight ? straightSteps | bit : straightSteps & ~bit;
+                next = (next + 1) & 7;
+                Count = Mathf.Min(8, Count + 1);
+                EndTime = endTime;
+                StepDuration = dt;
+            }
+
+            public Vector3 Previous(int offset) => ((next - 1 - offset) & 7) switch
+            {
+                0 => a, 1 => b, 2 => c, 3 => d, 4 => e, 5 => f, 6 => g, _ => h
+            };
+            public bool IsStraight(int offset) => (straightSteps & (1 << ((next - 1 - offset) & 7))) != 0;
+        }
+
+        internal float LiquidSimulationTime => elapsed;
         uint nextImpactId; // Never reset while this stream exists.
         readonly List<Droplet> droplets = new List<Droplet>();
         readonly List<int> selected = new List<int>();
@@ -222,41 +266,105 @@ namespace Aquarius.Prototype
         // One arithmetic scan per enemy sample, independent of droplet count/contact density.
         // No water is consumed and no per-droplet physics query or impact is generated.
         public bool TryGetLiquidMotion(Vector3 capsuleBottom,Vector3 capsuleTop,float radius,float sweptTime,
-            out Vector3 position,out Vector3 velocity,out int contacts,WaterImpactAccumulator impact=null,WaterContactCapsule[] compound=null,Vector3 heldLocomotion=default)
+            out Vector3 position,out Vector3 velocity,out int contacts,WaterImpactAccumulator impact=null,WaterContactCapsule[] compound=null,Vector3 heldLocomotion=default,float actualSweepSince=float.NaN,
+            Transform glanceReceiver=null,float glanceTolerance=0f,float glanceMinimumSpeed=0f,bool allowHeldOffense=true)
         {
             position=velocity=Vector3.zero;contacts=0;
-            float r=Mathf.Max(.01f,radius)+dropletRadius;
+            bool glancing = glanceReceiver != null && glanceTolerance > 0f;
+            float r=Mathf.Max(.01f,radius)+dropletRadius+(glancing ? glanceTolerance : 0f);
             var minimum=Vector3.Min(capsuleBottom,capsuleTop)-Vector3.one*r;
             var maximum=Vector3.Max(capsuleBottom,capsuleTop)+Vector3.one*r;
             if(compound!=null&&compound.Length>0){minimum=Vector3.one*float.PositiveInfinity;maximum=Vector3.one*float.NegativeInfinity;foreach(var c in compound){float cr=c.Radius+dropletRadius;minimum=Vector3.Min(minimum,Vector3.Min(c.Bottom,c.Top)-Vector3.one*cr);maximum=Vector3.Max(maximum,Vector3.Max(c.Bottom,c.Top)+Vector3.one*cr);}}
 
+            bool measuredSweep = !float.IsNaN(actualSweepSince) && (compound == null || compound.Length == 0);
+            float minimumSweepSpeed = impact != null ? impact.MinimumIncomingSpeed : 0f;
+            if (glancing) minimumSweepSpeed = Mathf.Max(minimumSweepSpeed, glanceMinimumSpeed);
+            int remainingObstructionChecks = 16;
             for(int i=0;i<droplets.Count;i++)
             {
                 var d=droplets[i];
                 Vector3 motion=d.incomingVelocity.sqrMagnitude>.000001f?d.incomingVelocity:d.velocity;
-                Vector3 from=d.position-motion*Mathf.Clamp(sweptTime,0,.08f);
-                if(Mathf.Min(from.x,d.position.x)>maximum.x||Mathf.Max(from.x,d.position.x)<minimum.x||
-                   Mathf.Min(from.y,d.position.y)>maximum.y||Mathf.Max(from.y,d.position.y)<minimum.y||
-                   Mathf.Min(from.z,d.position.z)>maximum.z||Mathf.Max(from.z,d.position.z)<minimum.z)continue;
+                Vector3 from = measuredSweep ? d.position : d.position - motion * Mathf.Clamp(sweptTime, 0, .08f);
                 Vector3 point;
-                if(compound!=null&&compound.Length>0){bool accepted=false;point=default;foreach(var c in compound){float cr=c.Radius+dropletRadius;if(SegmentDistanceSquared(from,d.position,c.Bottom,c.Top,out point)<=cr*cr){accepted=true;break;}}if(!accepted)continue;}
-                else if(SegmentDistanceSquared(from,d.position,capsuleBottom,capsuleTop,out point)>r*r)continue;
-                if(impact!=null)
+                if (measuredSweep && TryRecentLiquidSweep(d, actualSweepSince, minimum, maximum, capsuleBottom, capsuleTop, r*r, minimumSweepSpeed, out point, out var sweptMotion))
+                    motion = sweptMotion;
+                else
                 {
-                    if(d.impactId==0){d.impactId=++nextImpactId;if(d.impactId==0)d.impactId=++nextImpactId;droplets[i]=d;}
-                    Vector3 strikeMotion = motion;
-                    if (heldLocomotion.sqrMagnitude > 0 && IsControlledDrop(i))
-                    {
-                        Vector3 direction = motion.normalized;
-                        float carriedSpeed = Mathf.Clamp(Vector3.Dot(heldLocomotion, direction), 0, motion.magnitude);
-                        strikeMotion -= direction * carriedSpeed;
-                    }
-                    impact.Contact(d.impactId,strikeMotion);
+                    if (glancing) continue; // Forgiveness requires measured travel.
+                    if (!OverlapsLiquidBounds(from, d.position, minimum, maximum)) continue;
+                    if(compound!=null&&compound.Length>0){bool accepted=false;point=default;foreach(var c in compound){float cr=c.Radius+dropletRadius;if(SegmentDistanceSquared(from,d.position,c.Bottom,c.Top,out point)<=cr*cr){accepted=true;break;}}if(!accepted)continue;}
+                    else if(SegmentDistanceSquared(from,d.position,capsuleBottom,capsuleTop,out point)>r*r)continue;
                 }
+                bool controlled = impact != null && IsControlledDrop(i);
+                if(impact!=null && (allowHeldOffense || !controlled))
+                {
+                    Vector3 strikeMotion = controlled ? DiscountHeldLocomotion(motion, heldLocomotion) : motion;
+                    if (glancing)
+                    {
+                        if (strikeMotion.sqrMagnitude < minimumSweepSpeed * minimumSweepSpeed) continue;
+                        if (remainingObstructionChecks-- <= 0) break;
+                        var axis = capsuleTop - capsuleBottom;
+                        float t = Mathf.Clamp01(Vector3.Dot(point - capsuleBottom, axis) / Mathf.Max(.000001f, axis.sqrMagnitude));
+                        if (!ClearGlancePath(point, capsuleBottom + axis * t, glanceReceiver)) continue;
+                    }
+                    if(d.impactId==0){d.impactId=++nextImpactId;if(d.impactId==0)d.impactId=++nextImpactId;droplets[i]=d;}
+                    impact.Contact(d.impactId,strikeMotion,glancing);
+                }
+                else if (glancing && controlled) continue;
                 contacts++;position+=point;velocity+=motion;
             }
             if(contacts==0)return false;
             position/=contacts;velocity/=contacts;return true;
+        }
+
+        internal static Vector3 DiscountHeldLocomotion(Vector3 motion, Vector3 locomotion)
+        {
+            if (locomotion.sqrMagnitude <= 0f) return motion;
+            Vector3 direction = motion.normalized;
+            return motion - direction * Mathf.Clamp(Vector3.Dot(locomotion, direction), 0f, motion.magnitude);
+        }
+
+        bool ClearGlancePath(Vector3 from, Vector3 to, Transform receiver)
+        {
+            var delta = to - from;
+            float distance = delta.magnitude;
+            if (distance < .001f) return true;
+            int count = Physics.RaycastNonAlloc(from, delta / distance, hits, distance,
+                environmentMask, QueryTriggerInteraction.Ignore);
+            if (count == hits.Length) return false;
+            for (int i = 0; i < count; i++)
+                if (Valid(hits[i].collider) && !hits[i].transform.IsChildOf(receiver)) return false;
+            return true;
+        }
+
+        static bool OverlapsLiquidBounds(Vector3 from, Vector3 to, Vector3 minimum, Vector3 maximum) =>
+            Mathf.Min(from.x,to.x)<=maximum.x && Mathf.Max(from.x,to.x)>=minimum.x &&
+            Mathf.Min(from.y,to.y)<=maximum.y && Mathf.Max(from.y,to.y)>=minimum.y &&
+            Mathf.Min(from.z,to.z)<=maximum.z && Mathf.Max(from.z,to.z)>=minimum.z;
+
+        bool TryRecentLiquidSweep(Droplet drop, float since, Vector3 minimum, Vector3 maximum,
+            Vector3 bottom, Vector3 top, float radiusSquared, float minimumSpeed, out Vector3 point, out Vector3 velocity)
+        {
+            point = velocity = default;
+            var history = drop.liquidSweep;
+            float cutoff = Mathf.Max(since, elapsed - LiquidSweepHistory.MaxAge);
+            float minimumTravel = minimumSpeed * history.StepDuration;
+            Vector3 to = drop.position;
+            bool found = false;
+            for (int i = 0; i < history.Count && history.EndTime - i * history.StepDuration > cutoff + .00001f; i++)
+            {
+                var from = history.Previous(i);
+                if (history.IsStraight(i) && (to - from).sqrMagnitude >= minimumTravel * minimumTravel &&
+                    OverlapsLiquidBounds(from, to, minimum, maximum) &&
+                    SegmentDistanceSquared(from, to, bottom, top, out var contact) <= radiusSquared)
+                {
+                    point = contact;
+                    velocity = (to - from) / history.StepDuration;
+                    found = true; // Keep the earliest qualifying contact in this sample.
+                }
+                to = from;
+            }
+            return found;
         }
         public static float SegmentDistanceSquared(Vector3 a,Vector3 b,Vector3 c,Vector3 d,out Vector3 onWater)
         {
@@ -694,6 +802,7 @@ namespace Aquarius.Prototype
                 // Spread remaining units across the original mass instead of returning only its head.
                 int index=Mathf.Min(structure.Snapshot.Count-1,Mathf.FloorToInt((k+.5f)*structure.Snapshot.Count/remaining));
                 var drop = structure.Snapshot[index]; if(manual)drop.manuallyRecovered=true; drop.partialSeparationMask=0;drop.position = structure.Surface.MapMeltedPoint(drop.position+structure.Displacement); drop.velocity = drop.incomingVelocity = Vector3.zero; drop.grounded = false; drop.shapeId = restoredShape; drop.basinReturn = 0; drop.looseAge = 0; drop.looseLifetime = GetLooseLifetime(drop.position);
+                drop.liquidSweep = default;
                 droplets.Add(drop);
             }
             // Puddles that were sleeping on this structure must fall too.
@@ -861,7 +970,7 @@ namespace Aquarius.Prototype
                     var intent=target-drop.position;float distance=intent.magnitude;
                     if(distance>.001f){var direction=intent/distance;float away=Vector3.Dot(drop.velocity,direction);if(away<0)drop.velocity-=direction*(away*(1-Mathf.Exp(-precisionReversalBraking*precision*headFollow*dt)));}
                 }
-                float velocityLimit=held?12*Mathf.Lerp(1,Mathf.Max(1,fastFollowBoost),headFollow)*Mathf.Lerp(1,precisionSpeedMultiplier,precision*headFollow):22;
+                float velocityLimit=held?Mathf.Max(.1f,maximumHeldFollowerSpeed)*Mathf.Lerp(1,Mathf.Max(1,fastFollowBoost),headFollow)*Mathf.Lerp(1,precisionSpeedMultiplier,precision*headFollow):22;
                 var integrated=drop.velocity+acceleration*dt;
                 if(held&&cursorFollowing){
                     // One positional path drives the leading body; there is no second head spring.
@@ -872,7 +981,13 @@ namespace Aquarius.Prototype
                 drop.velocity=Vector3.ClampMagnitude(integrated,velocityLimit);
                 if (!held) drop.velocity *= Mathf.Exp(-0.15f * dt);
                 drop.incomingAge+=dt;if(drop.incomingAge>.08f)drop.incomingVelocity=Vector3.zero;
-                var before=drop.position;MoveWithCollision(ref drop, dt, held);
+                var before = drop.position;
+                var expectedTravel = drop.velocity * dt;
+                MoveWithCollision(ref drop, dt, held);
+                // A chord across a collision deflection or support snap could cross solid rock.
+                bool straightTravel = !drop.obstructed &&
+                    ((drop.position - before) - expectedTravel).sqrMagnitude < .000001f;
+                drop.liquidSweep.Record(before, elapsed, dt, straightTravel);
                 var error=cursorDesired-before;
                 bool stranded=held&&!progressiveFreezeActionActive&&drop.obstructed&&error.sqrMagnitude>strandedDistance*strandedDistance&&Vector3.Dot(drop.position-before,error.normalized)<dt*.15f;
                 drop.strandedAge=stranded?drop.strandedAge+dt:Mathf.Max(0,drop.strandedAge-dt*2);

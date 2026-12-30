@@ -85,6 +85,7 @@ namespace Aquarius.Prototype
             return normal.sqrMagnitude > 0.0001f && TryPickInternal(new Ray(position + normal * 0.15f, -normal), 0.3f, false, out _);
         }
         public bool TryPick(Ray ray, float reach, out float distance)=>TryPickInternal(ray,reach,true,out distance);
+        internal bool TryPickSurface(Ray ray, float reach, out float distance) => TryPickInternal(ray, reach, false, out distance);
         bool TryPickInternal(Ray ray,float reach,bool includeProxy,out float distance)
         {
             distance = 0;

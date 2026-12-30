@@ -1104,6 +1104,9 @@ GameObject:
   - component: {fileID: 19624486}
   - component: {fileID: 980000000002}
   - component: {fileID: 980000000003}
+  - component: {fileID: 980000000004}
+  - component: {fileID: 980000000005}
+  - component: {fileID: 980000000006}
   m_Layer: 0
   m_Name: Drawn water - persistent droplets
   m_TagString: Untagged
@@ -1111,6 +1114,57 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &980000000004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 19624480}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1d3907f041544dec8a707c19827102f1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.HeldWaterGroundShadow
+  shadowShader: {fileID: 4800000, guid: ba6221bbbc1944059febee4a7c9821a2, type: 3}
+  opacity: 0.22
+  radius: 0.43
+  fadeHeight: 7
+--- !u!114 &980000000005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 19624480}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0b825f8520ba4cf6b892626f08c1c227, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.HeldWaterGroundRing
+  ringShader: {fileID: 4800000, guid: ce536178af7b4126a32f02f925a362ac, type: 3}
+  radius: 0.6
+  lineThickness: 0.065
+  color: {r: 0.49, g: 0.84, b: 1, a: 1}
+  opacity: 0.92
+  projectionRange: 35
+--- !u!114 &980000000006
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 19624480}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cff581cfed94a97a3a47c8c9146d650, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.HeldWaterOffscreenIndicator
+  view: {fileID: 1287747888}
+  color: {r: 0.53, g: 0.86, b: 1, a: 0.8}
+  size: 22
+  edgePadding: 24
+  reentryMargin: 0.025
 --- !u!114 &19624481
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1126,7 +1180,7 @@ MonoBehaviour:
   dropletsPerDraw: 160
   dropletBudget: 4096
   emissionRate: 100
-  dropletRadius: 0.08079
+  dropletRadius: 0.08887
   maximumStreamLength: 14
   tailFollowFraction: 0.2
   deliberateSculpting: 1
@@ -1153,8 +1207,8 @@ MonoBehaviour:
   magnetRadius: 0.5
   magnetScanInterval: 0.1
   gravity: 9.81
-  gentleResponse: 17
-  fastResponse: 39
+  gentleResponse: 13.6
+  fastResponse: 31.2
   heldDrag: 7
   closeRangeSculpting: 1
   closeRangeFullDistance: 2
@@ -1162,7 +1216,8 @@ MonoBehaviour:
   closeRangeTailMultiplier: 0.2
   closeRangeHistorySpacing: 0.14
   followResponsiveness: 4.5
-  maximumFollowSpeed: 9
+  maximumFollowSpeed: 6.75
+  maximumHeldFollowerSpeed: 9
   wobbleAmplitude: 0.22
   wobbleSpeed: 0.85
   wobbleCycles: 1.1
@@ -161682,6 +161737,7 @@ GameObject:
   - component: {fileID: 955309998}
   - component: {fileID: 955309997}
   - component: {fileID: 955309996}
+  - component: {fileID: 980000000008}
   - component: {fileID: 955309995}
   - component: {fileID: 955309999}
   - component: {fileID: 955310000}
@@ -161763,6 +161819,26 @@ MonoBehaviour:
   guidedExitDeceleration: 18
   terrainSupportRadius: 0.14
   iceSupportRadius: 0.08
+--- !u!114 &980000000008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 955309994}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 12419aeb08df4113bcb0d52cd91eaf64, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Aquarius.Prototype.WitheredLockBrackets
+  bracketShader: {fileID: 4800000, guid: d858ab383bca4a96817be0c7423d5223, type: 3}
+  color: {r: 0.61, g: 0.87, b: 1, a: 1}
+  opacity: 0.85
+  size: 76
+  acquisitionDuration: 0.18
+  releaseDuration: 0.16
+  breathingPeriod: 2.8
+  breathingAmount: 0.012
 --- !u!114 &955309996
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -161778,6 +161854,23 @@ MonoBehaviour:
   cameraPivot: {fileID: 1287747886}
   controlledWater: {fileID: 19624481}
   bendingLookSmoothing: 0.095
+  enableSoftTargetLock: 1
+  automaticLockEncounter: {fileID: 113517847}
+  lockTrackingResponsiveness: 5
+  lockMaximumTrackingSpeed: 85
+  lockSelectionDistance: 20
+  lockRetentionDistance: 35
+  lockRangeRecoveryDistance: 33
+  lockRetreatMargin: 12
+  lockReleaseDuration: 0.5
+  lockSuccessionAngle: 40
+  lockBreakawayAngle: 65
+  lockAngularAcceleration: 360
+  lockObstructionGrace: 0.5
+  lockRangeGrace: 0.65
+  lockCombatExitGrace: 0.75
+  waterFramingOnset: 0.72
+  maximumWaterFramingDeviation: 12
   reduceLookWhileBending: 1
   enableBendingFocus: 1
   allowBendingCameraLock: 1
@@ -161872,7 +161965,7 @@ MonoBehaviour:
   rapidScrollWindow: 0.18
   scrollMotionStrength: 1
   depthMovementSmoothing: 0.045
-  depthAccelerationResponsiveness: 600
+  depthAccelerationResponsiveness: 480
   depthAccelerationOnset: 0.1
   minimumManipulationDistance: 1
   maximumManipulationDistance: 10
@@ -215221,6 +215314,7 @@ GameObject:
   - component: {fileID: 1287747886}
   - component: {fileID: 1287747888}
   - component: {fileID: 1287747887}
+  - component: {fileID: 980000000007}
   m_Layer: 0
   m_Name: First Person Camera
   m_TagString: MainCamera
@@ -215303,6 +215397,26 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
+--- !u!114 &980000000007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1287747885}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 1
+  m_RequiresOpaqueTextureOption: 2
+  m_Version: 2
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
 --- !u!1 &1291123592
 GameObject:
   m_ObjectHideFlags: 0
@@ -328680,6 +328794,7 @@ MonoBehaviour:
   movement: {fileID: 955310032}
   samplingResponsiveness: 12
   minimumMeaningfulMomentum: 80
+  minimumHeldOffensiveMomentum: 80
   maximumEffectiveMomentum: 800
   preservationDuration: 1.5
   decayRate: 0.9

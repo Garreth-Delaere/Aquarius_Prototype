@@ -56,8 +56,50 @@ namespace Aquarius.Prototype
         FirstPersonLook look;FirstPersonHeadBob focusCamera;WaterDropletRenderer waterDisplay;
         Vector2 focusPoint;bool focusPointReady;
         public Vector2 FocusPoint=>focusPoint;
-        public Quaternion ManipulationRotation=>TargetControlActive&&orientationReady&&FocusActive?Quaternion.Euler(guidePitch,guideYaw,0):view.transform.rotation;
+        public Quaternion ManipulationRotation
+        {
+            get
+            {
+                if (TargetControlActive && orientationReady && FocusActive) return Quaternion.Euler(guidePitch, guideYaw, 0);
+                if (look == null) look = GetComponent<FirstPersonLook>();
+                return look != null ? look.AimRotation(view.transform) : view.transform.rotation;
+            }
+        }
         public Vector3 GuideDirection=>ManipulationRotation*Vector3.forward;
+        public Ray WaterAimRay
+        {
+            get
+            {
+                if (look == null) look = GetComponent<FirstPersonLook>();
+                Quaternion rotation = look != null ? look.AimRotation(view.transform) : view.transform.rotation;
+                return new Ray(view.transform.position, rotation * Vector3.forward);
+            }
+        }
+
+        public Vector3 SeedIndependentAim()
+        {
+            var ray = WaterAimRay;
+            if (water == null || !water.IsHeld || CompleteFreezeActive) return ray.direction;
+            Vector3 heldOffset = ManipulationTarget - ray.origin;
+            float distance = heldOffset.magnitude;
+            if (distance < .001f) return ray.direction;
+
+            // Fold the resting offset into the initial cursor ray without restarting
+            // scroll acceleration or moving the existing guide on lock entry.
+            float minimum = MinimumHoldDistance;
+            float maximum = Mathf.Max(minimum, maximumManipulationDistance);
+            float nextDepth = Mathf.Clamp(distance, minimum, maximum);
+            if (depthReady) requestedHoldDistance = Mathf.Clamp(requestedHoldDistance + nextDepth - holdDistance, minimum, maximum);
+            holdDistance = nextDepth;
+            blendedHeldOffset = safeHeldOffset = Vector2.zero;
+            RebaseAimMomentumSample();
+            return heldOffset / distance;
+        }
+        internal void RebaseAimMomentumSample()
+        {
+            if (momentum == null) momentum = GetComponent<WaterMomentum>();
+            momentum?.RebaseGuideSample();
+        }
         bool FocusActive{get{if(look==null)look=GetComponent<FirstPersonLook>();return look!=null&&look.CameraLocked;}}
         public Vector2 ManipulationHalfArea {
             get{if(focusCamera==null)focusCamera=GetComponent<FirstPersonHeadBob>();if(waterDisplay==null)waterDisplay=water.GetComponent<WaterDropletRenderer>();
@@ -169,7 +211,7 @@ namespace Aquarius.Prototype
             if(!water.IsHeld)completeFreeze=false;
             if(water.IsHeld){completeFreeze=true;return;}
             if(completeFreeze)return;
-            var aimed=FindIce(new Ray(view.transform.position,view.transform.forward));
+            var aimed=FindIce(WaterAimRay);
             if(aimed!=null)MeltWithFeedback(aimed);
         }
         bool MeltWithFeedback(FrozenWaterStructure target)
@@ -244,7 +286,7 @@ namespace Aquarius.Prototype
             bool portableEnabled=portableWater!=null&&portableWater.Available;
             bool guideHeld=bendHeld||(portableEnabled&&(portableDrawHeld||(portableRefillHeld&&water.IsHeld)));
             bool heldAtStart = water.IsHeld;if(!heldAtStart){focusPointReady=false;focusPoint=Vector2.zero;}
-            Ray ray = new Ray(view.transform.position, view.transform.forward);
+            Ray ray = WaterAimRay;
             FrozenWaterStructure aimedIce = FindIce(ray);
             UpdateIceHighlight(aimedIce); AimedWater = false;
             if (!guideHeld) { focusPointReady=false;focusPoint=Vector2.zero;water.Release(); ResetHeldWaterOffset(); }
@@ -295,7 +337,19 @@ namespace Aquarius.Prototype
                     if(!FocusActive)UpdateHeldWaterOffset(dt);
                     if(heldAtStart)UpdateGestureGuide(pointerDelta,dt);
                 }
-                if(momentum==null)momentum=GetComponent<WaterMomentum>();if(momentum!=null)momentum.RecordGuide(CenteredManipulationTarget,dt);
+                if(momentum==null)momentum=GetComponent<WaterMomentum>();
+                if (momentum != null)
+                {
+                    if (momentum.UsesHeldOffenseGate)
+                    {
+                        // Relative guide displacement excludes locomotion and camera-position effects.
+                        // Only applied look or scroll depth can start an offensive gesture.
+                        bool deliberate = pointerDelta.sqrMagnitude > .0001f || Mathf.Abs(wheel) > .001f ||
+                            Mathf.Abs(DepthVelocity) > .05f;
+                        momentum.RecordGuide(GuideDirection * holdDistance, dt, playerRelative:true, deliberate:deliberate);
+                    }
+                    else momentum.RecordGuide(CenteredManipulationTarget,dt);
+                }
                 water.SetPrecisionControl(FocusActive);
                 if(!CompleteFreezeActive&&IsGraspHeld&&targetControl!=null)targetControl.UpdateAimGuidance(ManipulationTarget,dt);
                 Vector3 directedGuide=ManipulationTarget;bool directed=!CompleteFreezeActive&&TargetControlActive&&targetControl.ResolveGuide(ManipulationTarget,dt,out directedGuide);
@@ -334,7 +388,7 @@ namespace Aquarius.Prototype
         public void ResetHeldWaterOffset() { blendedHeldOffset = safeHeldOffset = Vector2.zero;orientationReady=frozenGuideReady=false;targetControl?.Cancel();requestedHoldDistance=holdDistance;depthVelocity=0;depthReady=true;depthAccelerationAge=depthOnsetDuration=0;depthResting=true;scrollAge=10;scrollBurst=scrollIntent=0;scrollDirection=0; }
         public void UpdateHeldWaterOffset(float dt)
         {
-            if (FocusActive || !useHeldWaterOffset || water == null || view == null) { blendedHeldOffset=safeHeldOffset=Vector2.zero; return; }
+            if (FocusActive || (look != null && look.UsesCenteredWaterGuide) || !useHeldWaterOffset || water == null || view == null) { blendedHeldOffset=safeHeldOffset=Vector2.zero; return; }
             float downAngle = -Mathf.Asin(Mathf.Clamp(GuideDirection.y, -1f, 1f)) * Mathf.Rad2Deg;
             float weight = 1f - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(offsetDownFadeStart,
                 Mathf.Max(offsetDownFadeStart + .1f, offsetDownFadeEnd), downAngle));
@@ -426,12 +480,15 @@ namespace Aquarius.Prototype
             foundWater=water.TryPick(ray,reach,out index,out waterDistance)&&!Obstructed(ray,waterDistance);
             foundSource=TryFindSource(ray,out aimedSource,out sourceDistance);
         }
-        public bool CanAcquireWater(Ray ray){
+        public bool CanAcquireWater(Ray ray) => TryGetAcquirablePoint(ray, out _);
+        public bool TryGetAcquirablePoint(Ray ray, out Vector3 point){
+            point = default;
             if(!isActiveAndEnabled||ExternalInputBlocked||water==null||!water.isActiveAndEnabled||water.IsHeld||CompleteFreezeActive)return false;
             if(look==null)look=GetComponent<FirstPersonLook>();if(look!=null&&(look.ExternalInputBlocked||look.ExternalCursorReleased))return false;
             QueryAcquisition(ray,out var loose,out _,out var looseDistance,out var sourceFound,out var aimedSource,out var sourceDistance);
-            if(loose&&(!sourceFound||looseDistance<=sourceDistance))return true;
-            return sourceFound&&aimedSource.CanBeginDraw(water);
+            if(loose&&(!sourceFound||looseDistance<=sourceDistance)){point=ray.GetPoint(looseDistance);return true;}
+            if(!sourceFound||!aimedSource.CanBeginDraw(water))return false;
+            point=ray.GetPoint(sourceDistance);return true;
         }
         public bool TryFindSource(Ray ray, out WaterSource found, out float distance)
         {

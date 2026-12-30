@@ -43,6 +43,12 @@ namespace Aquarius.Prototype {
    if(Vector3.Distance(View.transform.position,point)>range)return false;var delta=point-from;
    bool hit=CastFrom(from,delta.normalized,delta.magnitude,out var h);return !castSaturated&&(!hit||h.collider.GetComponentInParent<FireGhoul>()==g);
   }
+  public bool CanSeeLockAnchor(Vector3 point, Transform target){
+   if(View==null)return false;
+   Vector3 delta=point-View.transform.position;
+   bool hit=Cast(delta.normalized,delta.magnitude,out var nearest);
+   return !castSaturated&&(!hit||(target!=null&&nearest.transform.IsChildOf(target)));
+  }
   bool InCone(FireGhoul g,float tolerance,out float score){
    score=float.MaxValue;if(!LiveTarget(g))return false;
    var delta=TorsoPoint(g,upperChestOffset)-View.transform.position;float distance=delta.magnitude;if(distance<.05f||distance>Mathf.Min(controller.maximumTargetingDistance,Mathf.Max(1,projectionDistance))||Vector3.Dot(delta,View.transform.forward)<=0)return false;
@@ -51,7 +57,9 @@ namespace Aquarius.Prototype {
   bool VisibleTorso(FireGhoul g){var delta=TorsoPoint(g,upperChestOffset)-View.transform.position;bool hit=Cast(delta.normalized,delta.magnitude,out var h);return !castSaturated&&(!hit||h.collider.GetComponentInParent<FireGhoul>()==g);}
   public void SampleAim(){
    HasSurface=false;AimCollider=null;TargetCandidate=null;if(!Available||View==null){latchedTarget=null;return;}
-   float range=Mathf.Max(1,projectionDistance);HasSurface=Cast(View.transform.forward,range,out aimHit);AimPoint=HasSurface?aimHit.point:View.transform.position+View.transform.forward*range;AimCollider=HasSurface?aimHit.collider:null;
+   Ray aimingRay=bending!=null&&bending.view!=null?bending.WaterAimRay:new Ray(View.transform.position,View.transform.forward);
+   float range=Mathf.Max(1,projectionDistance);HasSurface=Cast(aimingRay.direction,range,out aimHit);AimPoint=HasSurface?aimHit.point:aimingRay.GetPoint(range);AimCollider=HasSurface?aimHit.collider:null;
+   if(look.IndependentAimActive){latchedTarget=null;return;}
    if(!SelectionAllowed()){latchedTarget=null;return;}
    FireGhoul best=null;float bestScore=float.MaxValue;
    if(InCone(latchedTarget,Mathf.Max(targetAcquisitionTolerance,targetReleaseTolerance),out var incumbent)&&VisibleTorso(latchedTarget)){best=latchedTarget;bestScore=incumbent;}
@@ -69,6 +77,23 @@ namespace Aquarius.Prototype {
   void LateUpdate(){Refresh(Time.unscaledDeltaTime);}
   public void Refresh(float dt){
    SampleAim();if(!Available||View==null){Hide();return;}
+   if(look.UsesCenteredWaterGuide){
+    // Locked aiming shares the live draw ray and guide. Cosmetic lag or
+    // enemy latching here would put the cursor on a different target.
+    latchBlend=0;Orange=false;
+    Vector3 acquirablePoint=default;
+    WaterAcquirable=bending!=null&&bending.TryGetAcquirablePoint(bending.WaterAimRay,out acquirablePoint);
+    if(bending!=null&&bending.water!=null&&bending.water.IsHeld&&!bending.CompleteFreezeActive)
+     DisplayPoint=bending.ManipulationTarget;
+    else DisplayPoint=WaterAcquirable?acquirablePoint:AimPoint;
+    // Seed ordinary projection from the last locked sphere when release completes.
+    Vector3 displayedRay=DisplayPoint-View.transform.position;
+    displayDistance=displayedRay.magnitude;
+    displayDirection=displayDistance>.001f?displayedRay/displayDistance:View.transform.forward;
+    directionReady=distanceReady=true;
+    DrawSphere(WaterAcquirable?waterColor:neutralColor);
+    return;
+   }
    var actual=View.transform.forward;float elapsed=Mathf.Max(0,dt),blend=1-Mathf.Exp(-elapsed/Mathf.Max(.001f,visualLag));
    if(!directionReady||dt<=0){displayDirection=actual;directionReady=true;}
    else{displayDirection=Vector3.Slerp(displayDirection,actual,blend);displayDirection=Vector3.RotateTowards(actual,displayDirection,Mathf.Max(0,maximumLagDegrees)*Mathf.Deg2Rad,0).normalized;}
@@ -83,8 +108,12 @@ namespace Aquarius.Prototype {
    DisplayPoint=Vector3.Lerp(basePoint,latchPoint,latchBlend);
    // A changing latch must not project its cosmetic sphere through intervening rock either.
    var ray=DisplayPoint-View.transform.position;if(Cast(ray.normalized,ray.magnitude,out var obstruction)&&obstruction.distance<ray.magnitude-.03f&&(TargetCandidate==null||obstruction.collider.GetComponentInParent<FireGhoul>()!=TargetCandidate))DisplayPoint=obstruction.point;
+   Orange=TargetCandidate!=null;WaterAcquirable=!Orange&&bending!=null&&bending.CanAcquireWater(new Ray(View.transform.position,actual));
+   DrawSphere(Orange?enemyColor:WaterAcquirable?waterColor:neutralColor);
+  }
+  void DrawSphere(Color color){
    EnsureVisual();float radius=Mathf.Max(.02f,sphereRadius);visual.transform.position=DisplayPoint-(DisplayPoint-View.transform.position).normalized*(radius*.55f);visual.transform.localScale=Vector3.one*(radius*2);
-   Orange=TargetCandidate!=null;WaterAcquirable=!Orange&&bending!=null&&bending.CanAcquireWater(new Ray(View.transform.position,actual));var color=Orange?enemyColor:WaterAcquirable?waterColor:neutralColor;instance.SetColor("_BaseColor",color);instance.SetColor("_Color",color);orb.enabled=true;
+   instance.SetColor("_BaseColor",color);instance.SetColor("_Color",color);orb.enabled=true;
   }
   void EnsureVisual(){if(orb!=null)return;
    visual=GameObject.CreatePrimitive(PrimitiveType.Sphere);visual.name="Projected aim sphere - cosmetic only";visual.layer=2;visual.hideFlags=HideFlags.DontSave;visual.transform.SetParent(transform,false);

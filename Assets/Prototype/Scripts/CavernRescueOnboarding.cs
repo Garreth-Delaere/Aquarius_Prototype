@@ -82,6 +82,7 @@ namespace Aquarius.Prototype
         public AudioClip shortCry,longCry,recoverySound,cavernAmbience;
         [Header("Opening")]
         public bool playOpening=true,replayOpeningOnReset=false;
+        [HideInInspector] public bool combatPractice;
         [Tooltip("Legacy timed-opening value retained for serialized compatibility; dialogue now waits for Space.")]
         [HideInInspector] public float openingDuration=10.5f;
         [Min(.1f)] public float openingFadeDuration=1.2f;
@@ -140,6 +141,15 @@ namespace Aquarius.Prototype
             if(bending==null)bending=GetComponent<StreamManipulator>();
             if(look==null)look=GetComponent<FirstPersonLook>();
             if(cameraOwner==null)cameraOwner=GetComponent<FirstPersonHeadBob>();
+            if(combatPractice)
+            {
+                combatSurvival=GetComponent<CombatSurvival>();
+                PowersShared=true;
+                Phase=RescuePhase.Rescued;
+                initialized=true;
+                ApplyPresentation();
+                return true;
+            }
             if(player==null||bending==null||bending.view==null||cameraOwner==null||look==null||spirit==null||spiritHome==null||pondRestPoint==null)
             {Debug.LogError("Narrative rescue references are incomplete; approved player controls remain available.",this);enabled=false;return false;}
             body=player.GetComponent<CharacterController>();colors=new MaterialPropertyBlock();baseScale=spirit.localScale;homeRotation=spiritHome.rotation;
@@ -159,7 +169,7 @@ namespace Aquarius.Prototype
         void OnEnable(){if(initialized){StartAmbience();ApplyPresentation();}}
         void Update()
         {
-            if(!Initialize())return;
+            if(!Initialize()||combatPractice)return;
             bool focused=Application.isFocused;
             bool spaceHeld=Keyboard.current!=null&&Keyboard.current.spaceKey.isPressed;
             ProcessSkipInput(Keyboard.current!=null&&(Keyboard.current.enterKey.isPressed||Keyboard.current.numpadEnterKey.isPressed),focused,Time.unscaledDeltaTime);
@@ -563,7 +573,7 @@ namespace Aquarius.Prototype
         }
         void OnGUI()
         {
-            if(!initialized)return;int previousDepth=GUI.depth;GUI.depth=-100;
+            if(!initialized||combatPractice)return;int previousDepth=GUI.depth;GUI.depth=-100;
             var old=GUI.color;
             if(BlackOpacity>0){GUI.color=new Color(0,0,0,BlackOpacity);GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height),Texture2D.whiteTexture);GUI.color=old;}
             if(subtitleStyle==null)subtitleStyle=new GUIStyle(GUI.skin.label){alignment=TextAnchor.MiddleCenter,wordWrap=true,normal={textColor=Color.white}};

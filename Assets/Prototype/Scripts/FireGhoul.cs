@@ -50,11 +50,17 @@ namespace Aquarius.Prototype
         [Min(0)] public float slowLiquidDamage=14,strongLiquidDamage=27;
         [Tooltip("Damage multiplier for low-intensity contacts below the solid impact threshold.")][Range(.1f,1f)] public float weakLiquidDamageMultiplier=.35f;
         [Min(.1f)] public float liquidDamageInterval=.12f;
+        [Header("Liquid contact forgiveness")]
+        [Tooltip("Extra contact reach for fast near misses, in metres. Zero disables glancing hits.")]
+        [SerializeField, Range(0f, .3f)] float liquidGlanceTolerance = .14f;
+        [SerializeField, Min(0f)] float liquidGlanceMinimumSpeed = 6f;
+        [SerializeField, Range(0f, 1f)] float liquidGlanceStrength = .35f;
         [HideInInspector,Min(.1f)] public float minimumDamageSpeed=2.2f;
         [Range(30,150)] [HideInInspector] public float redirectAttackAngle=55;
         [Min(.03f)] [HideInInspector] public float impactRearmTime=.08f;
         [Min(.12f)] [HideInInspector] public float sameDirectionRepeatInterval=.35f;
         WaterImpactAccumulator incomingImpact;
+        WaterMomentum playerMomentum;
         public float AccumulatedWaterMomentum=>incomingImpact!=null?incomingImpact.AccumulatedMomentum:0;
         [Min(1)] public float detectionRange = 14;
         [Min(0)] public float speed = 1.5f, anticipation = .5f, stoppingDistance = 1.8f;
@@ -251,7 +257,16 @@ namespace Aquarius.Prototype
             damageClock=Mathf.Max(0,damageClock-dt);landingRecovery=Mathf.Max(0,landingRecovery-dt);
             AdvanceBalance(dt);
             if(encounter!=null){var camera=encounter.story.bending.view;var v=camera.WorldToViewportPoint(transform.position+Vector3.up);PursuitInView=v.z>0&&v.x>=0&&v.x<=1&&v.y>=0&&v.y<=1;bool close=Vector3.Distance(player.transform.position,transform.position)<=encounter.closeThreatDistance||attackClock>0;float multiplier=PursuitInView||close?1:encounter.offscreenSpeedMultiplier;PursuitSpeedMultiplier=Mathf.Lerp(PursuitSpeedMultiplier,multiplier,1-Mathf.Exp(-encounter.pursuitSpeedResponsiveness*dt));}
-            bool safe = activationArea.Contains(player.transform.position) && player.DownwardSpeed < 4 &&
+            bool insideArea = activationArea.Contains(player.transform.position);
+            if (!insideArea && encounter!=null && encounter.story.combatPractice && Active)
+            {
+                Active=false;
+                desired=Vector3.zero;
+                attackClock=attackExecutionRemaining=0;
+                recovering=false;
+                groundClock=0;
+            }
+            bool safe = insideArea && player.DownwardSpeed < 4 &&
                 (player.HasGroundProbe || playerBody.isGrounded);
             if (!Active && safe && Vector3.Distance(player.transform.position,transform.position) < detectionRange)
             { Active = true; windup = anticipation; }
@@ -417,9 +432,14 @@ namespace Aquarius.Prototype
             Capsule(out var bottom,out var top);
             var config=WaterImpactTuning.Resolve(impactTuning);
             if(incomingImpact==null)incomingImpact=new WaterImpactAccumulator(water.dropletBudget);
+            if(playerMomentum==null&&player!=null)playerMomentum=player.GetComponent<WaterMomentum>();
             Vector3 heldLocomotion = player != null ? player.LocomotionVelocity : Vector3.zero;
             if (playerBody != null) heldLocomotion.y = playerBody.velocity.y;
-            var hit=incomingImpact.Sample(water,bottom,top,body.radius+liquidContactPadding,interval,config,1/Mathf.Max(.2f,knockbackMultiplier),heldLocomotion:heldLocomotion);
+            var hit=incomingImpact.Sample(water,bottom,top,body.radius+liquidContactPadding,interval,config,1/Mathf.Max(.2f,knockbackMultiplier),
+                heldLocomotion:heldLocomotion,useActualSweep:true,glanceReceiver:transform,
+                glanceTolerance:liquidGlanceStrength > 0f ? liquidGlanceTolerance : 0f,
+                glanceMinimumSpeed:liquidGlanceMinimumSpeed,
+                allowHeldOffense:playerMomentum==null||playerMomentum.AllowsHeldOffense);
             if(IsFrozen)incomingImpact.CommitLaunch(); // Restraint cannot store a pending launch for thaw.
             LastLiquidContacts=hit.ContactCount;LastWaterVelocity=hit.Velocity;
             float magnitude=hit.Speed;
@@ -428,6 +448,7 @@ namespace Aquarius.Prototype
             float strength=config.Momentum(magnitude);
             var fullTransfer=motion.normalized*Mathf.Min(maximumWaterKnockback,(magnitude-stationarySpeed)*velocityTransfer)*knockbackMultiplier;
             fullTransfer.y=Mathf.Clamp(fullTransfer.y*verticalTransfer,-2,maximumWaterLift);
+            if (hit.Glancing) fullTransfer *= liquidGlanceStrength;
             var transfer=fullTransfer*hit.Response;
             bool strike=damageClock<=0&&magnitude>=MinimumImpactSpeed&&incomingImpact.DamageReady;
             bool launch=!IsFrozen&&incomingImpact.LaunchReady&&(strike||incomingImpact.DamageCommitted);
@@ -443,12 +464,13 @@ namespace Aquarius.Prototype
             if(strike){
                 incomingImpact.CommitDamage();damageClock=liquidDamageInterval;LiquidDamageCount++;
                 LastImpactTier=ClassifyImpact(magnitude);float damage=DamageForSpeed(magnitude);
+                if (hit.Glancing) damage *= liquidGlanceStrength;
                 if(magnitude<Mathf.Lerp(MinimumImpactSpeed,SolidImpactSpeed,.25f))damage*=Mathf.Clamp01(weakLiquidDamageMultiplier);
                 RemainingHealth=Mathf.Max(0,RemainingHealth-damage);
                 if(!Defeated)appearance?.PlayDamage(LastImpactTier==WaterImpactTier.Weak?WitheredSoundscape.Sound.Twig:WitheredSoundscape.Sound.Fracture,LastImpactTier==WaterImpactTier.Weak?.4f:LastImpactTier==WaterImpactTier.Solid?.7f:1);
                 feedback?.WaterStrike(point,motion,LastImpactTier,config);
                 flash=config.flashDuration;attackClock=attackExecutionRemaining=0;recovering=false;
-                if(magnitude>=hardImpactSpeed){HardImpactCount++;feedback?.HardWaterImpact(point,motion,strength);encounter?.soundscape?.Debris(point,strength);}
+                if(!hit.Glancing&&magnitude>=hardImpactSpeed){HardImpactCount++;feedback?.HardWaterImpact(point,motion,strength);encounter?.soundscape?.Debris(point,strength);}
                 if(Defeated){DefeatFromImpact(point,motion);return;}
             }
             if(launch&&motion.y>-magnitude*.65f){incomingImpact.CommitLaunch();LaunchFromWater(fullTransfer,motion);}

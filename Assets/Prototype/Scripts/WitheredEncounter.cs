@@ -66,13 +66,31 @@ namespace Aquarius.Prototype
         float clock;int nextEntry,nextEnemy,reset;bool initialized;
         void Awake(){Initialize();}
         public void Initialize(){if(initialized)return;reset=story.player.ResetVersion;initialized=true;ResetEncounter();}
-        public void ResetEncounter(bool retryAttempt=false){journey?.ResetJourney();NightWarningIssued=DarknessWarningIssued=CombatAdviceIssued=false;NightProgress=ProgressionPressure=outsideLakeClock=remarkClock=secondWarningAge=0;retry=retryAttempt;SeenIntroduction=retryAttempt&&SeenIntroduction;Stage=EncounterStage.AwaitingLake;phaseClock=0;if(!retryAttempt)remains?.Clear();soundscape?.ResetSounds();atmosphere?.Apply(0);GetComponent<WaterGameFeel>()?.ResetFeedback();if(population!=null)foreach(var g in population)if(g!=null)g.gameObject.SetActive(false);Running=HasBegun=FountainReached=false;clock=initialDelay;nextEntry=nextEnemy=ArrivalCount=0;}
+        public void ResetEncounter(bool retryAttempt=false)
+        {
+            journey?.ResetJourney();
+            NightWarningIssued=DarknessWarningIssued=CombatAdviceIssued=false;
+            NightProgress=ProgressionPressure=outsideLakeClock=remarkClock=secondWarningAge=0;
+            retry=retryAttempt;
+            SeenIntroduction=retryAttempt&&SeenIntroduction;
+            bool practice=story!=null&&story.combatPractice;
+            Stage=practice?EncounterStage.Pursuit:EncounterStage.AwaitingLake;
+            phaseClock=0;
+            if(!retryAttempt||practice)remains?.Clear();
+            soundscape?.ResetSounds();atmosphere?.Apply(0);GetComponent<WaterGameFeel>()?.ResetFeedback();
+            // The practice session owns its pool across both player and survival resets.
+            if(!practice&&population!=null)foreach(var g in population)if(g!=null)g.gameObject.SetActive(false);
+            Running=HasBegun=practice;
+            FountainReached=false;
+            clock=initialDelay;nextEntry=nextEnemy=ArrivalCount=0;
+        }
         public void SuspendForFainting(){Running=false;}
         void Update(){Simulate(Time.deltaTime);}
         public void Simulate(float dt)
         {
             Initialize();if(reset!=story.player.ResetVersion){reset=story.player.ResetVersion;ResetEncounter();}
             if(survival.IsDead){Running=false;return;}
+            if(story.combatPractice){Running=true;return;}
             if(!story.PowersShared||story.ControlsLocked)return;
             if(!HasBegun&&lakeArrivalArea.Contains(story.player.transform.position)&&story.player.transform.position.y<5&&
                (story.player.HasGroundProbe||story.player.GetComponent<CharacterController>().isGrounded))Begin();

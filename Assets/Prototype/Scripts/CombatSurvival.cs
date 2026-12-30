@@ -106,7 +106,7 @@ namespace Aquarius.Prototype
             player.ReviveAt(revivalPoint);encounter?.ResetEncounter(true);
             relocated=true;Health=maximumHealth;RevivalCount++;
             story.companion?.CancelLead();story.companion?.FollowPlayer();
-            story.spirit.position=player.transform.position+player.transform.forward*2+Vector3.up*1.3f;
+            if(story.spirit!=null)story.spirit.position=player.transform.position+player.transform.forward*2+Vector3.up*1.3f;
             feedback?.ResetFeedback();feedback?.Emit(WaterGameFeel.Impact.Revival,player.transform.position,.6f);
         }
         // Historical editor entry retains the new awakening rather than unlocking on relocation.
